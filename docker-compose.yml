@@ -1,0 +1,24 @@
+services:
+  epoch:
+    build: .
+    image: epoch-bot:latest
+    container_name: epoch
+    restart: on-failure:5
+    env_file: .env
+    environment:
+      DATABASE_PATH: /data/epoch.db
+      BACKUP_DIR: /data/backups
+      # CONFIG_PATH: /config/config.yaml
+    volumes:
+      - ./data:/data
+      # - ./config.yaml:/config/config.yaml:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    # To reach a llama.cpp/Ollama server on the host, add:
+    # extra_hosts: ["host.docker.internal:host-gateway"]
+    # and set SI_BASE_URL=http://host.docker.internal:8080/v1 with SI_ALLOW_PRIVATE_ENDPOINT=true

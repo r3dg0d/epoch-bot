@@ -1,0 +1,11 @@
+# Minimal: small community with essential channels.
+# Each category lists the channel keys to create (see src/templates/architecture.ts).
+name: minimal
+description: Essential channels for a small community.
+categories:
+  information: [welcome, rules, verification, announcements, roles]
+  commons: [general, introductions, questions, off-topic]
+  synthetic-intelligence: [si-discussion]
+  voice: [voice-commons, voice-afk]
+  administration:
+    [staff-chat, moderation-logs, verification-logs, security-alerts, member-reports, bot-status]

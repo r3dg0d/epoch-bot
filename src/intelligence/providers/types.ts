@@ -1,0 +1,45 @@
+import type { z } from 'zod';
+import type { SiProviderKind } from '../../configuration/schema.js';
+
+export interface ChatTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export type Effort = 'low' | 'medium' | 'high';
+
+export interface CompletionRequest<T = unknown> {
+  model: string;
+  system: string;
+  messages: ChatTurn[];
+  maxTokens: number;
+  /** When set, the provider must return JSON that validates against this schema. */
+  schema?: z.ZodType<T>;
+  effort?: Effort;
+  timeoutMs?: number;
+}
+
+export interface CompletionResult<T = unknown> {
+  text: string;
+  parsed?: T;
+  promptTokens: number;
+  completionTokens: number;
+  model: string;
+  provider: SiProviderKind;
+}
+
+export class ProviderError extends Error {
+  constructor(
+    message: string,
+    readonly kind: 'unavailable' | 'rate-limited' | 'refused' | 'invalid-output' | 'auth' | 'bad-request',
+    readonly retryable: boolean,
+  ) {
+    super(message);
+    this.name = 'ProviderError';
+  }
+}
+
+export interface LlmProvider {
+  readonly kind: SiProviderKind;
+  complete<T>(req: CompletionRequest<T>): Promise<CompletionResult<T>>;
+}

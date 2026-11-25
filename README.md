@@ -1,0 +1,356 @@
+# EPOCH
+
+**Autonomous community infrastructure for The Next Epoch** — a futurist Discord community about synthetic intelligence (SI), AGI/ASI, transhumanism, radical longevity, digital consciousness, space, and the future of civilization.
+
+> *The future is not something we wait for. It is something we build.*
+
+EPOCH provisions an entire Discord server with one command, verifies new members, moderates with a human in the loop, and runs the **EPOCH Intelligence Network (EIN)** — a continuously running research pipeline that finds, verifies, scores and publishes meaningful scientific developments into the right channels, with sources and evidence labels.
+
+- TypeScript (strict) · Node.js 26 LTS · discord.js 14.28 · SQLite (built-in `node:sqlite`, FTS5) · Zod · Pino · Vitest
+- No paid services required. The SI features are optional and work with OpenRouter, Anthropic, OpenAI-compatible APIs, Ollama or llama.cpp.
+- Packaged as a Nix flake with a hardened NixOS module, plus Docker and plain Node.
+
+---
+
+## Contents
+
+1. [Features](#features)
+2. [Interface mockups](#interface-mockups)
+3. [Discord Developer Portal setup](#discord-developer-portal-setup)
+4. [Permissions and intents](#permissions-and-intents)
+5. [Installation](#installation) — [NixOS](#nixos) · [Docker](#docker) · [Other Linux](#other-linux--plain-node)
+6. [Running `/setup`](#running-setup)
+7. [Verification](#verification)
+8. [Moderation](#moderation)
+9. [EPOCH Intelligence (SI assistant)](#epoch-intelligence-si-assistant)
+10. [EPOCH Intelligence Network (research)](#epoch-intelligence-network-research)
+11. [Backup and recovery](#backup-and-recovery)
+12. [Security and privacy](#security-and-privacy)
+13. [Troubleshooting](#troubleshooting)
+14. [Development](#development)
+
+Full command reference: **[docs/commands.md](docs/commands.md)** · Architecture: **[docs/architecture.md](docs/architecture.md)** · Security model: **[docs/security.md](docs/security.md)**
+
+---
+
+## Features
+
+| Area | What EPOCH does |
+|---|---|
+| **One-command provisioning** | `/setup run` inspects the server, shows a plan, and after one confirmation creates categories, text/voice/forum channels, roles and hierarchy, permission overwrites, the verification gate, welcome/rules/guide/role-menu messages, log channels and AutoMod rules. **Idempotent** (re-running creates nothing new), **resumable** (each step is persisted), **duplicate-safe** (existing same-name channels/roles are adopted, not duplicated), **never deletes** anything. Three presets: Minimal, Standard (default), Full; enable more later with `/setup update`. |
+| **Verification** | Unverified role on join → rules acknowledgement → randomized challenge (visual button challenge or an accessible text-only alternative) → Verified + Member. Challenges are CSPRNG-generated, HMAC-hashed, single-use, user-bound and expire. Configurable account age, attempts, cooldowns, manual review, raid detection and optional automatic (reversible) lockdown. No passwords, tokens, IDs or biometrics — ever. |
+| **Moderation** | Warn / timeout / kick / ban / unban / purge / lock / unlock / slowmode / report / case / history / appeal, numbered persistent cases, hierarchy checks, escalation (only reversible timeouts are automatic; anything heavier goes to the review queue), anti-spam (bursts, duplicates, mention spam, phishing-link heuristics), raid lockdown with exact permission snapshot/restore, one-click false-positive recovery. |
+| **EPOCH Intelligence** | Optional SI assistant: `/ask` `/explain` `/summarize` `/debate` `/forecast`. Per-user limits, budgets, channel allowlists, opt-out, prompt-injection boundaries. It has **no tools and no Discord privileges** — it can only return sanitised text. |
+| **Intelligence Network** | 12 source adapters (RSS/Atom, arXiv, PubMed, Europe PMC, Crossref, OpenAlex, Semantic Scholar, ClinicalTrials.gov, bioRxiv/medRxiv, GitHub releases, public web pages with robots.txt, SearXNG web search) → dedup → classification across 47 topics → evidence grading → optional SI analysis → significance scoring → routing → Discord embeds → FTS5 research library. Daily briefing, weekly *State of Civilization*, monthly report, corrections workflow, review queue for exceptional claims. |
+| **Engagement** | Native Discord polls, scheduled events, anonymous suggestions, statistics, profiles, discussion topics, feedback. No streaks, no unsolicited DMs, no manipulative mechanics. |
+
+---
+
+## Interface mockups
+
+*Clearly labelled mockups (ASCII renderings of real embeds), not screenshots.*
+
+```
+┌─ #welcome ───────────────────────────────────────────────────────────────┐
+│ ▌ WELCOME TO THE NEXT EPOCH                                       (cyan) │
+│ ▌ Humanity stands at the threshold of unprecedented technological       │
+│ ▌ transformation. …                                                     │
+│ ▌ The future is not something we wait for. It is something we build.    │
+│ ▌ EPOCH ◈ The Next Epoch                                                │
+│ [◈ Begin Verification] [Read Community Rules] [Explore Server Guide]    │
+└──────────────────────────────────────────────────────────────────────────┘
+
+┌─ /setup run (ephemeral) ─────────────────────────────────────────────────┐
+│ PROVISIONING PLAN                                                        │
+│ Preset: standard · Mode: setup                                           │
+│ • 29× create role  • 11× create category  • 50× create channel          │
+│ • 5× publish message  • 4× create automod  • 1× reorder role-positions   │
+│ Steps: Create role Founder … Create text channel #si-discussion …        │
+│ [Confirm setup] [Cancel]          Nothing changes until you confirm.     │
+└──────────────────────────────────────────────────────────────────────────┘
+
+┌─ #space-exploration ─────────────────────────────────────────────────────┐
+│ ▌ ◈ SPACE EXPLORATION · Astronomy / Astrobiology                (violet) │
+│ ▌ Euclid breaks own quasar record by 40 million years                   │
+│ ▌ <summary from the source abstract or SI analysis>                     │
+│ ▌ Why it matters · Key findings · Limitations                           │
+│ ▌ Evidence: Official announcement │ Stage: Announcement │ 58/100 ·     │
+│ ▌ Significant advancement (editorial assessment, not a measurement)    │
+│ ▌ Source: ESA · Top news · DOI …                                        │
+│ ▌ EPOCH Intelligence Network · EIN-42 · Summary from source abstract    │
+│ [Read Original Source] [View Related Research] [Request Detailed …]     │
+│ [Discuss Discovery] [Save to Research Library] [Report Inaccuracy]      │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## Discord Developer Portal setup
+
+EPOCH must have **its own** Discord application — never reuse another bot's token.
+
+1. Open <https://discord.com/developers/applications> → **New Application** → name it `EPOCH`.
+2. **General Information** → copy the **Application ID** → this is `DISCORD_CLIENT_ID`.
+3. **Bot** →
+   - **Reset Token** → copy it once → this is `DISCORD_TOKEN` (store it only in your secrets file).
+   - Turn **Public Bot** off unless you intend others to install it.
+   - Under **Privileged Gateway Intents**, enable **Server Members Intent** and **Message Content Intent** (see below).
+4. **Installation** → Installation contexts: **Guild Install** only. Install link: *None* (use the generated URL below).
+5. Generate the least-privilege invite URL and open it:
+   ```bash
+   DISCORD_CLIENT_ID=<id> epoch-invite-url          # Nix
+   DISCORD_CLIENT_ID=<id> npm run invite             # from source (after npm run build)
+   ```
+   or run `/epoch invite` once the bot is online.
+
+## Permissions and intents
+
+**Gateway intents:** `Guilds`, `GuildMembers` *(privileged — join verification, raid detection)*, `GuildMessages`, `MessageContent` *(privileged — anti-spam and phishing-link heuristics; content is inspected in memory and never stored except for 30-day false-positive recovery copies of removed messages)*, `GuildModeration`.
+
+**Bot permissions (no Administrator):** View Channels, Manage Channels, Manage Roles, Manage Server (AutoMod, server identity), Manage Events, Create Events, Kick, Ban, Moderate Members (timeouts), View Audit Log, Send Messages (+ in threads), Create Public Threads, Manage Threads, Manage Messages, Embed Links, Attach Files, Read Message History, Add Reactions, Mention Everyone *(only to ping opt-in notification roles; every message sets `allowedMentions` explicitly and EPOCH never pings @everyone)*, Connect, Speak, Stream, Use Voice Activity, Move Members, Mute Members.
+
+Why each one exists: a role can only grant permissions its creator holds, and channel overwrites can only allow/deny permissions EPOCH itself has. `/setup` reports any missing permission as a blocker before touching anything.
+
+**After inviting:** drag the **EPOCH** role near the top of *Server Settings → Roles*. EPOCH can only manage roles below its own.
+
+---
+
+## Installation
+
+Secrets go in an environment file (see [`.env.example`](.env.example)); everything else may go in `config.yaml` (see [`config.example.yaml`](config.example.yaml)). Environment variables override YAML.
+
+### NixOS
+
+Add the flake and enable the module (this does not happen automatically — EPOCH never edits your system configuration).
+
+```nix
+# flake.nix of your system
+inputs.epoch-bot.url = "github:r3dg0d/epoch-bot";
+
+# in your nixosSystem modules:
+modules = [
+  inputs.epoch-bot.nixosModules.default
+  {
+    services.epoch = {
+      enable = true;
+      environmentFile = "/run/secrets/epoch.env";   # DISCORD_TOKEN, DISCORD_CLIENT_ID, SI_API_KEY …
+      dataDir = "/var/lib/epoch";
+      settings = {
+        timezone = "America/Los_Angeles";
+        setup.preset = "standard";
+        intelligence.enabled = true;
+      };
+    };
+  }
+];
+```
+
+Non-flake configurations can import the module directly:
+
+```nix
+imports = [ (import /path/to/epoch-bot/nix/module.nix (builtins.getFlake "/path/to/epoch-bot")) ];
+```
+
+Create the secrets file (root-only; systemd reads it before dropping privileges):
+
+```bash
+sudo install -m 0400 -o root -g root /dev/stdin /run/secrets/epoch.env <<'EOF'
+DISCORD_TOKEN=…
+DISCORD_CLIENT_ID=…
+EOF
+sudo nixos-rebuild switch
+journalctl -u epoch -f
+```
+
+> `/run` is a tmpfs; for a persistent secret use `/etc/epoch/epoch.env` (mode 0400) or a secrets manager such as sops-nix/agenix.
+
+The module provides: a dedicated `epoch` system user, a persistent `dataDir` (0700), automatic restart (except on configuration errors, exit code 78), journald logging, `MemoryMax`/`CPUQuota` limits (`services.epoch.resources`), and strict sandboxing (`ProtectSystem=strict`, `PrivateUsers`, empty capability set, `@system-service` syscall filter, address-family restrictions). `MemoryDenyWriteExecute` is deliberately off because V8's JIT requires it.
+
+**Local inference on an RTX 4090.** EPOCH talks to any OpenAI-compatible server. With llama.cpp:
+
+```nix
+services.epoch.settings.si = {
+  enabled = true;
+  provider = "llamacpp";
+  baseUrl = "http://127.0.0.1:8080/v1";
+  model = "local";                 # llama-server ignores the name; set it for logs
+  allowPrivateEndpoint = true;     # required for loopback endpoints (SSRF guard)
+};
+services.epoch.settings.intelligence.enabled = true;
+```
+
+EPOCH does not start or manage the model server; check yours with `curl -s http://127.0.0.1:8080/v1/models`. If the GPU is shared with a desktop and a coding model, prefer a small classification model in `si.models.classification` and keep `intelligence.deepAnalysisMinScore` high so the larger model is used sparingly. A paid provider can serve as primary with `si.localFallback` pointing at the local server for when the budget runs out.
+
+Developer tooling: `nix develop` (Node 26, sqlite, nixfmt), `nix build`, `nix flake check` (package, full test suite in the sandbox, and module evaluation).
+
+### Docker
+
+```bash
+cp .env.example .env    # fill in DISCORD_TOKEN and DISCORD_CLIENT_ID
+docker compose up -d --build
+docker compose logs -f
+```
+
+The container runs as the unprivileged `node` user with a read-only root filesystem, no capabilities and `no-new-privileges`; data lives in `./data`.
+
+### Other Linux / plain Node
+
+Requires Node.js ≥ 24 (26 LTS recommended).
+
+```bash
+git clone https://github.com/r3dg0d/epoch-bot && cd epoch-bot
+npm ci && npm run build
+cp .env.example .env && $EDITOR .env
+set -a && . ./.env && set +a && node dist/src/index.js
+```
+
+A systemd unit for non-Nix systems:
+
+```ini
+[Unit]
+Description=EPOCH Discord bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=epoch
+WorkingDirectory=/opt/epoch-bot
+EnvironmentFile=/etc/epoch/epoch.env
+Environment=NODE_ENV=production DATABASE_PATH=/var/lib/epoch/epoch.db BACKUP_DIR=/var/lib/epoch/backups
+ExecStart=/usr/bin/node dist/src/index.js
+Restart=on-failure
+RestartPreventExitStatus=78
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/epoch
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Slash commands are synchronised automatically at startup (globally, or only to `DISCORD_GUILD_ID` when set — instant, good for testing). To register without starting the bot: `npm run deploy-commands` / `epoch-deploy-commands`. Set `EPOCH_SYNC_COMMANDS=false` to disable automatic sync.
+
+---
+
+## Running `/setup`
+
+The intended experience:
+
+1. Create an empty Discord server.
+2. Invite EPOCH with the generated URL and move its role to the top.
+3. Run **`/setup run`** (Discord requires a subcommand when a command has subcommands).
+4. Review the plan and press **Confirm setup**.
+5. The Next Epoch is operational. A provisioning report is posted to `#bot-status`.
+
+| Command | Purpose |
+|---|---|
+| `/setup run [apply-identity]` | Plan + confirm + apply. `apply-identity:true` also renames the server and sets its description. |
+| `/setup preview` | Read-only plan. |
+| `/setup repair` | Recreate missing resources, restore drifted permissions/names/topics, republish lost messages. Also resumes an interrupted run. |
+| `/setup status` | Managed resources, drift, last run and its error. |
+| `/setup update [preset] [enable]` | Switch preset or add a category/channel (e.g. `enable:cosmism`), then apply. Removed channels are *reported*, never deleted. |
+| `/setup backup` / `/setup restore` | Layout backup (settings + resource registry) and host-side database snapshot / restore. |
+
+On **Community** servers, `questions`, `suggestions`, `research-papers` and `project-showcase` become forum channels and `announcements` an announcement channel; elsewhere they are text channels. Resources are tracked by stable template keys and Discord IDs — renaming a channel in Discord does not break EPOCH, and `/setup repair` restores the template name.
+
+---
+
+## Verification
+
+Flow: join → **Unverified** role (only `#welcome`, `#rules`, `#verification` visible) → **Begin Verification** → acknowledge rules → challenge → **Verified** + **Member**, Unverified removed → optional interest/notification role menu.
+
+- **Visual challenge:** press the button matching a named symbol (five shuffled options; each button also has a text label for screen readers).
+- **Accessible alternative:** a short text question in a modal (simple arithmetic in words, or "type the N-th word of …"), no imagery.
+- Configure with `/verification config` or `verification:` in YAML: minimum account age (young accounts go to staff review or wait), max attempts, expiry, cooldown, manual review, raid threshold/window, automatic raid lockdown.
+- Staff tools: `/verification status|reset|approve|deny`, the review queue (`/review list`) and `#verification-logs`.
+- Completing a challenge is **only an anti-bot/anti-spam measure**; it does not prove anyone's real-world identity.
+
+## Moderation
+
+All privileged commands are authorised **server-side** (Discord's default permissions are only a UI hint), from fresh member data, with role-hierarchy checks against both the moderator and EPOCH. Every action becomes a numbered case in `#moderation-logs`.
+
+- **Escalation** (configurable): 3 active warnings → 60-minute timeout; 5 → staff review. EPOCH never kicks or bans automatically.
+- **Anti-spam** (heuristic, in memory): bursts, cross-channel duplicates, mention spam, phishing links (homoglyph brands, masked links, raw IPs, risky TLD + lure). Messages are removed, short timeouts applied, and everything lands in `#security-alerts` with **Approve / Reject** — *Reject* reverts the timeout and restores the message (false-positive recovery).
+- **Lockdown:** `/lockdown enable` snapshots every community channel's overwrites, then denies posting for members (and pauses verification). `/lockdown disable` restores exactly the snapshot for the affected roles, preserving any staff edits made meanwhile. Partial failures are retryable; a crash mid-lockdown is recoverable.
+- `/appeal case:<n>` lets members contest their own cases; accepted appeals revert the case where Discord allows it.
+
+## EPOCH Intelligence (SI assistant)
+
+Disabled by default; the core bot needs no model or API key.
+
+```env
+SI_ENABLED=true
+SI_PROVIDER=anthropic            # openrouter | anthropic | openai | openai-compatible | ollama | llamacpp
+SI_API_KEY=…                     # not needed for ollama/llamacpp
+SI_MODEL=claude-opus-5-5         # or an OpenRouter/OpenAI model id, or your local model
+SI_DAILY_BUDGET_USD=1
+SI_MONTHLY_BUDGET_USD=20
+```
+
+Set `si.pricing` to your provider's per-million-token prices so spend is tracked and limits enforced. Before every paid call EPOCH computes a worst-case cost; if it could exceed the daily or monthly limit the call is **not made** (local fallback or deterministic processing is used instead). The Anthropic provider uses the official SDK with structured outputs and server-side refusal fallbacks enabled.
+
+Guardrails: member text and documents are wrapped in randomly-tagged *untrusted* envelopes, the persona forbids claims of divinity/omniscience/consciousness and requires labelling predictions, outputs are stripped of mentions, and the assistant has no tools — nothing it says can trigger a privileged action. Admins control it with `/config si` (enable, channel allowlist, history); members with `/si privacy`.
+
+## EPOCH Intelligence Network (research)
+
+```env
+INTELLIGENCE_ENABLED=true
+INTELLIGENCE_CONTACT_EMAIL=            # optional: polite-pool contact for Crossref/OpenAlex/NCBI
+NCBI_API_KEY= SEMANTIC_SCHOLAR_API_KEY=   # optional: higher rate limits
+```
+
+**Pipeline:** *Discovery → Extraction → Deduplication → Classification → Verification → SI Analysis → Significance → Routing → Discord Distribution → Archival.* Every stage after ingestion is a row in a durable SQLite job queue, so restarts lose nothing, failures retry with exponential backoff, and posts are never duplicated (publication slots are reserved before sending, and a crash after sending is detected by looking for the item's `EIN-<id>` footer).
+
+- **Sources** (defaults seeded per server; manage with `/source add|remove|toggle|priority|test|list`): arXiv (AI/ML, robotics, neuro, quantum), PubMed (ageing), Europe PMC (BCIs), ClinicalTrials.gov, bioRxiv, medRxiv, OpenAlex, Crossref, Semantic Scholar, NASA and ESA feeds, GitHub releases. Polling tiers: official 15 min, general 30 min, databases 2 h, long-form 6 h, with adaptive backoff. Metadata and abstracts only — never full articles, never paywall bypassing; web pages honour robots.txt.
+- **Topics:** 47 topics with keywords/exclusions mapped many-to-many onto provisioned channels; one canonical post plus optional short cross-references. Manage with `/topic add|remove|configure|list`. New topical channels trigger an approval suggestion.
+- **Evidence** is classified deterministically (peer-reviewed, preprint, clinical trial with phase, animal study, cell culture, official announcement, …). A model can only make the classification *weaker*, never stronger. Medical items state when results are not demonstrated in humans.
+- **Significance (0–100)** is an *editorial assessment*: weighted novelty, evidence, impact, replication, relevance, maturity and credibility, with hard caps (no SI analysis ≤ 70, unverified ≤ 45, preprint ≤ 85, preclinical medical ≤ 75, anything without peer review or replication ≤ 90). Scores ≥ 95 require staff approval; `#major-breakthroughs` additionally requires strong evidence and a credible source. Role pings require an explicit admin opt-in.
+- **Cost ladder:** deterministic filtering first, a cheap model for routine items, the strong model only when the pre-score warrants it, cached results, hard budgets, deterministic fallback.
+- **Briefings:** daily (09:00), weekly *THE NEXT EPOCH — STATE OF CIVILIZATION* (Sunday 10:00), monthly (1st, 10:00) in your `TIMEZONE`, persisted and idempotent; missed runs are caught up once. Empty periods say so — nothing is manufactured. Measured items and SI synthesis (forecasts prefixed "Forecast:") are kept separate.
+- **Library:** `/research search` (SQLite FTS5), `/research latest|related|analyze|digest|saved`, report archive in `/intelligence history`.
+- **Corrections:** retraction notices are detected automatically and queued; `/intelligence correct` flags the record, edits every announcement in place, optionally posts a correction notice, and keeps an audit trail.
+- **Dashboard:** `/intelligence status` (sources, failures, throughput, duplicates prevented, queue, review backlog, spend, schedules, uptime) and `/intelligence budget`.
+
+Check your sources against the live APIs at any time: `epoch-check-sources` (Nix) or `node dist/scripts/check-sources.js`.
+
+## Backup and recovery
+
+- **Automatic:** a consistent SQLite snapshot (`VACUUM INTO`) is written daily to `BACKUP_DIR` (default `<dataDir>/backups`), mode 0600, keeping the newest 14.
+- **On demand:** `/setup backup` writes a snapshot and returns a layout JSON (settings + managed-resource registry; no member data).
+- **Restore the database:** stop the service, copy a snapshot over `epoch.db` (remove `epoch.db-wal`/`-shm`), start it.
+- **Restore a layout:** `/setup restore file:<json>` → confirm → `/setup repair`.
+- **Disaster recovery:** if the database is lost entirely, `/setup run` re-adopts every existing channel and role by name — nothing is duplicated.
+
+## Security and privacy
+
+See **[docs/security.md](docs/security.md)** for the full threat model. Highlights: least-privilege invite (no Administrator), server-side authorisation on every interaction, single-use user-bound confirmation tokens against component replay, parameterised SQL everywhere, SSRF-hardened HTTP client (scheme/credential checks, private-address blocking at *connect time* to defeat DNS rebinding, redirect re-validation, size and time limits), secret redaction in logs, data-retention jobs, `/config forget-member`, no self-bot or user-token automation.
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| Exits immediately with code 78 | Configuration error — the log names the missing/invalid key. |
+| `Used disallowed intents` / login fails with code 78 | Enable **Server Members** and **Message Content** intents in the Developer Portal. |
+| `/setup` shows *missing permissions* | Re-invite with the generated URL (`/epoch invite`). |
+| Roles not reordered / "cannot be managed" warnings | Move EPOCH's role above the roles it manages. |
+| Slash commands missing | Global registration can take a while to propagate; set `DISCORD_GUILD_ID` for instant per-server registration. |
+| Local model "endpoint blocked" | Set `SI_ALLOW_PRIVATE_ENDPOINT=true` for loopback/LAN servers. |
+| A source keeps failing | `/intelligence sources` shows the error; `/source test` previews; many APIs rate-limit without a key. |
+| Members can't see channels after verifying | `/setup repair` restores permission overwrites; check the member has **Verified**. |
+
+## Development
+
+```bash
+nix develop            # or any Node ≥ 24
+npm ci
+npm run check          # typecheck + lint + prettier + tests + build
+npm test               # vitest
+```
+
+Tests are **mocked**: Discord is replaced by an in-memory guild implementing the provisioning gateway, model providers by stubs or a local fake OpenAI-compatible server, and research sources by fixtures. They cover provisioning idempotency and crash recovery, permission calculation, verification (success, failure, expiry, replay, cooldown, review), authorisation and hierarchy, lockdown restore, migrations, configuration, SSRF, the SI gateway (fallbacks, budgets, invalid output), deduplication, classification, evidence, scoring caps, the full intelligence pipeline (prompt injection, posting limits, pause, restart recovery, crash-safe publishing, corrections, briefings) and the scheduler. See [docs/architecture.md](docs/architecture.md#testing) for what still requires live testing on a real server.
+
+## License
+
+[MIT](LICENSE)

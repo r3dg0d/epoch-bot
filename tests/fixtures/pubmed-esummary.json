@@ -1,0 +1,23 @@
+{
+  "result": {
+    "uids": ["40000001", "40000002"],
+    "40000001": {
+      "uid": "40000001",
+      "title": "Senolytic treatment extends healthspan in aged mice.",
+      "sortpubdate": "2026/11/20 00:00",
+      "fulljournalname": "Nature Aging",
+      "pubtype": ["Journal Article"],
+      "authors": [{ "name": "Smith J" }, { "name": "Lee K" }],
+      "articleids": [{ "idtype": "doi", "value": "10.1038/s43587-026-00001-x" }]
+    },
+    "40000002": {
+      "uid": "40000002",
+      "title": "Retracted: Rapamycin reverses aging in humans",
+      "sortpubdate": "2026/11/21 00:00",
+      "fulljournalname": "Journal of Doubt",
+      "pubtype": ["Retraction of Publication"],
+      "authors": [],
+      "articleids": []
+    }
+  }
+}

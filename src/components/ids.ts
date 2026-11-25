@@ -1,0 +1,48 @@
+/**
+ * Component custom IDs: `ep:<namespace>:<action>[:<arg>...]`.
+ * Persistent controls (verification, role menus) carry no secrets and re-check authorisation on every use.
+ * Privileged one-shot controls carry an opaque single-use token bound to the invoking user (see security/tokens.ts).
+ */
+export const CID = {
+  verifyBegin: 'ep:verify:begin',
+  verifyAck: 'ep:verify:ack',
+  verifyPick: (challengeId: string, option: number) => `ep:verify:pick:${challengeId}:${option}`,
+  verifyText: (challengeId: string) => `ep:verify:text:${challengeId}`,
+  verifyModal: (challengeId: string) => `ep:verify:modal:${challengeId}`,
+  rulesShow: 'ep:info:rules',
+  guideShow: 'ep:info:guide',
+  rolesInterest: 'ep:roles:interest',
+  rolesNotify: 'ep:roles:notify',
+  confirm: (token: string) => `ep:token:confirm:${token}`,
+  cancel: (token: string) => `ep:token:cancel:${token}`,
+  review: (action: 'approve' | 'reject', id: number) => `ep:review:${action}:${id}`,
+  einRelated: (id: number) => `ep:ein:related:${id}`,
+  einAnalyze: (id: number) => `ep:ein:analyze:${id}`,
+  einDiscuss: (id: number) => `ep:ein:discuss:${id}`,
+  einSave: (id: number) => `ep:ein:save:${id}`,
+  einReport: (id: number) => `ep:ein:report:${id}`,
+  einReportModal: (id: number) => `ep:ein:reportmodal:${id}`,
+  appealModal: (caseNumber: number) => `ep:appeal:modal:${caseNumber}`,
+  suggestModal: 'ep:suggest:modal',
+} as const;
+
+export interface ParsedId {
+  ns: string;
+  action: string;
+  args: string[];
+}
+
+const SAFE = /^ep:[a-z]+:[a-z]+(?::[A-Za-z0-9_-]{1,64}){0,3}$/;
+
+/** Parse and validate a custom ID; rejects anything not produced by EPOCH. */
+export function parseCustomId(id: string): ParsedId | null {
+  if (id.length > 100 || !SAFE.test(id)) return null;
+  const [, ns, action, ...args] = id.split(':');
+  return { ns: ns!, action: action!, args };
+}
+
+export function intArg(p: ParsedId, i: number): number | null {
+  const v = p.args[i];
+  if (!v || !/^\d{1,12}$/.test(v)) return null;
+  return Number(v);
+}

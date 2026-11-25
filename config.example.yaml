@@ -1,0 +1,106 @@
+# EPOCH configuration (non-secret). Copy to config.yaml or set CONFIG_PATH.
+# Environment variables override these values. Defaults are shown.
+
+timezone: UTC # IANA zone used for briefings/schedules
+logLevel: info
+
+branding:
+  serverName: The Next Epoch
+  description: A community exploring synthetic intelligence, transhumanism, technological transcendence, and the future of intelligent life.
+  motto: The future is not something we wait for. It is something we build.
+  colors: # obsidian black, electric cyan, deep violet, silver
+    obsidian: '#0b0d12'
+    cyan: '#00e5ff'
+    violet: '#6a2cff'
+    silver: '#c0c7d1'
+    success: '#2ee6a6'
+    warning: '#ffb020'
+    danger: '#ff3d71'
+
+setup:
+  preset: standard # minimal | standard | full
+
+verification:
+  enabled: true
+  minAccountAgeDays: 7
+  maxAttempts: 3
+  challengeTtlSeconds: 300
+  retryCooldownSeconds: 600
+  manualReview: false # every verification goes to staff
+  youngAccountsToReview: true # accounts below the minimum age go to staff instead of waiting
+  raid:
+    windowSeconds: 60
+    joinThreshold: 10
+    autoLockdown: false # reversible; staff are alerted either way
+
+moderation:
+  escalation: # only reversible timeouts are automatic
+    - { warnings: 3, action: timeout, durationMinutes: 60 }
+    - { warnings: 5, action: review }
+  antiSpam:
+    enabled: true
+    windowSeconds: 8
+    maxMessages: 7
+    maxMentions: 6
+    duplicateThreshold: 4
+    suspiciousLinkAction: delete # delete | flag  (always queued for human review)
+    burstTimeoutMinutes: 5 # 0 disables the automatic short timeout
+  purgeMax: 100
+
+si:
+  enabled: false
+  provider: openrouter # openrouter | anthropic | openai | openai-compatible | ollama | llamacpp
+  model: '' # e.g. claude-opus-5-5 (anthropic) or an OpenRouter model id
+  # baseUrl: http://127.0.0.1:8080/v1   # llama-server; Ollama: http://127.0.0.1:11434/v1
+  allowPrivateEndpoint: false
+  models: # optional per-purpose models (cost ladder)
+    classification: '' # cheap/local model for triage
+    summarization: ''
+    verification: ''
+    analysis: '' # strongest model, used only when warranted
+  fallbackModels: []
+  # localFallback: { provider: llamacpp, baseUrl: "http://127.0.0.1:8080/v1", model: local }
+  perUserPerHour: 12
+  maxInputChars: 4000
+  maxOutputTokens: 900
+  dailyBudgetUsd: 1
+  monthlyBudgetUsd: 20
+  pricing: { inputPerMTokUsd: 0, outputPerMTokUsd: 0 } # set to your provider's prices for spend tracking
+  historyEnabled: false
+  historyTurns: 6
+  timeoutMs: 60000
+
+research:
+  enabled: false
+
+intelligence:
+  enabled: false
+  thresholds:
+    publish: 40 # 0–39 routine developments are archived, not posted
+    breakthrough: 85 # plus strong evidence + credible source for #major-breakthroughs
+    exceptionalReview: 95 # staff must approve before publication
+  maxPostsPerHour: 12
+  useSiAnalysis: true
+  deepAnalysisMinScore: 60
+  breakthroughMentions: false # admin approval required to ping notification roles
+  schedules: # cron, in `timezone`
+    daily: '0 9 * * *'
+    weekly: '0 10 * * 0'
+    monthly: '0 10 1 * *'
+  maxItemsPerPoll: 50
+  workerConcurrency: 2
+
+retention:
+  verificationEventsDays: 180
+  joinEventsDays: 14
+  conversationDays: 7
+  auditDays: 365
+  challengeHours: 24
+
+backups:
+  dir: ./data/backups
+
+http:
+  userAgent: EPOCH-bot/1.0
+  timeoutMs: 20000
+  maxResponseBytes: 5000000

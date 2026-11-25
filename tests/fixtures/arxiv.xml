@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">
+  <entry>
+    <id>http://arxiv.org/abs/2611.01234v2</id>
+    <published>2026-11-22T18:00:00Z</published>
+    <title>Scalable Oversight via Debate Improves
+      Alignment of Large Language Models</title>
+    <summary>We study scalable oversight using debate between large language models. Across three benchmarks, debate improves judge accuracy by 12 points. Limitations include synthetic tasks.</summary>
+    <author><name>Ada Example</name><arxiv:affiliation>Example University</arxiv:affiliation></author>
+    <author><name>Bo Sample</name></author>
+    <arxiv:doi>10.48550/arXiv.2611.01234</arxiv:doi>
+  </entry>
+</feed>

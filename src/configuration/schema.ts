@@ -1,0 +1,234 @@
+import { z } from 'zod';
+
+/** Hex colour like `#00e5ff` → integer understood by Discord embeds. */
+const hexColor = z
+  .string()
+  .regex(/^#?[0-9a-fA-F]{6}$/, 'expected a 6-digit hex colour')
+  .transform((v) => Number.parseInt(v.replace('#', ''), 16));
+
+export const PRESETS = ['minimal', 'standard', 'full'] as const;
+export type PresetName = (typeof PRESETS)[number];
+
+export const SI_PROVIDERS = [
+  'openrouter',
+  'anthropic',
+  'openai',
+  'openai-compatible',
+  'ollama',
+  'llamacpp',
+] as const;
+export type SiProviderKind = (typeof SI_PROVIDERS)[number];
+
+const boolish = z.union([z.boolean(), z.enum(['true', 'false', '1', '0', 'yes', 'no'])]).transform((v) => {
+  if (typeof v === 'boolean') return v;
+  return v === 'true' || v === '1' || v === 'yes';
+});
+const intish = (min: number, max: number) => z.coerce.number().int().min(min).max(max);
+const numish = (min: number, max: number) => z.coerce.number().min(min).max(max);
+
+const brandingSchema = z.object({
+  serverName: z.string().min(2).max(100).default('The Next Epoch'),
+  description: z
+    .string()
+    .max(300)
+    .default(
+      'A community exploring synthetic intelligence, transhumanism, technological transcendence, and the future of intelligent life.',
+    ),
+  motto: z.string().max(200).default('The future is not something we wait for. It is something we build.'),
+  colors: z
+    .object({
+      obsidian: hexColor.default(0x0b0d12),
+      cyan: hexColor.default(0x00e5ff),
+      violet: hexColor.default(0x6a2cff),
+      silver: hexColor.default(0xc0c7d1),
+      success: hexColor.default(0x2ee6a6),
+      warning: hexColor.default(0xffb020),
+      danger: hexColor.default(0xff3d71),
+    })
+    .default({
+      obsidian: 0x0b0d12,
+      cyan: 0x00e5ff,
+      violet: 0x6a2cff,
+      silver: 0xc0c7d1,
+      success: 0x2ee6a6,
+      warning: 0xffb020,
+      danger: 0xff3d71,
+    }),
+});
+
+const verificationSchema = z.object({
+  enabled: boolish.default(true),
+  minAccountAgeDays: intish(0, 3650).default(7),
+  maxAttempts: intish(1, 20).default(3),
+  challengeTtlSeconds: intish(30, 3600).default(300),
+  retryCooldownSeconds: intish(0, 86_400).default(600),
+  /** When true, every completed challenge lands in the staff review queue instead of auto-granting. */
+  manualReview: boolish.default(false),
+  /** Accounts younger than minAccountAgeDays go to manual review (true) or are refused (false). */
+  youngAccountsToReview: boolish.default(true),
+  raid: z
+    .object({
+      windowSeconds: intish(10, 3600).default(60),
+      joinThreshold: intish(3, 1000).default(10),
+      /** Automatically enable lockdown when a raid is detected (reversible; staff are alerted). */
+      autoLockdown: boolish.default(false),
+    })
+    .default({ windowSeconds: 60, joinThreshold: 10, autoLockdown: false }),
+});
+
+const escalationStep = z.object({
+  warnings: intish(1, 100),
+  action: z.enum(['timeout', 'review']),
+  durationMinutes: intish(1, 40_320).optional(),
+});
+
+const moderationSchema = z.object({
+  escalation: z.array(escalationStep).default([
+    { warnings: 3, action: 'timeout', durationMinutes: 60 },
+    { warnings: 5, action: 'review' },
+  ]),
+  antiSpam: z
+    .object({
+      enabled: boolish.default(true),
+      windowSeconds: intish(2, 120).default(8),
+      maxMessages: intish(3, 100).default(7),
+      maxMentions: intish(2, 100).default(6),
+      duplicateThreshold: intish(2, 50).default(4),
+      /** Suspicious links are deleted and queued for review — never auto-ban. */
+      suspiciousLinkAction: z.enum(['delete', 'flag']).default('delete'),
+      /** Short, reversible timeout applied on spam bursts. 0 disables. */
+      burstTimeoutMinutes: intish(0, 60).default(5),
+    })
+    .default({
+      enabled: true,
+      windowSeconds: 8,
+      maxMessages: 7,
+      maxMentions: 6,
+      duplicateThreshold: 4,
+      suspiciousLinkAction: 'delete',
+      burstTimeoutMinutes: 5,
+    }),
+  purgeMax: intish(1, 100).default(100),
+});
+
+const modelRoles = z.object({
+  classification: z.string().optional(),
+  summarization: z.string().optional(),
+  verification: z.string().optional(),
+  analysis: z.string().optional(),
+});
+
+const siSchema = z.object({
+  enabled: boolish.default(false),
+  provider: z.enum(SI_PROVIDERS).default('openrouter'),
+  apiKey: z.string().optional(),
+  model: z.string().optional(),
+  baseUrl: z.url().optional(),
+  /** Allow loopback/LAN endpoints (llama.cpp, Ollama on localhost). Set only by the operator. */
+  allowPrivateEndpoint: boolish.default(false),
+  models: modelRoles.default({}),
+  fallbackModels: z.array(z.string()).default([]),
+  /** Optional secondary local provider used when the primary is down or the budget is exhausted. */
+  localFallback: z
+    .object({
+      provider: z.enum(SI_PROVIDERS),
+      baseUrl: z.url(),
+      model: z.string(),
+    })
+    .optional(),
+  perUserPerHour: intish(1, 1000).default(12),
+  maxInputChars: intish(200, 32_000).default(4000),
+  maxOutputTokens: intish(64, 8192).default(900),
+  dailyBudgetUsd: numish(0, 100_000).default(1),
+  monthlyBudgetUsd: numish(0, 1_000_000).default(20),
+  pricing: z
+    .object({ inputPerMTokUsd: numish(0, 1000).default(0), outputPerMTokUsd: numish(0, 1000).default(0) })
+    .default({ inputPerMTokUsd: 0, outputPerMTokUsd: 0 }),
+  historyEnabled: boolish.default(false),
+  historyTurns: intish(0, 20).default(6),
+  timeoutMs: intish(1000, 600_000).default(60_000),
+});
+
+const intelligenceSchema = z.object({
+  enabled: boolish.default(false),
+  thresholds: z
+    .object({
+      publish: intish(0, 100).default(40),
+      breakthrough: intish(0, 100).default(85),
+      exceptionalReview: intish(0, 100).default(95),
+    })
+    .default({ publish: 40, breakthrough: 85, exceptionalReview: 95 }),
+  maxPostsPerHour: intish(1, 200).default(12),
+  /** Use SI analysis when available; deterministic analysis is always the fallback. */
+  useSiAnalysis: boolish.default(true),
+  deepAnalysisMinScore: intish(0, 100).default(60),
+  breakthroughMentions: boolish.default(false),
+  schedules: z
+    .object({
+      daily: z.string().default('0 9 * * *'),
+      weekly: z.string().default('0 10 * * 0'),
+      monthly: z.string().default('0 10 1 * *'),
+    })
+    .default({ daily: '0 9 * * *', weekly: '0 10 * * 0', monthly: '0 10 1 * *' }),
+  contactEmail: z.email().optional(),
+  apiKeys: z
+    .object({
+      ncbi: z.string().optional(),
+      nasa: z.string().optional(),
+      semanticScholar: z.string().optional(),
+      github: z.string().optional(),
+    })
+    .default({}),
+  maxItemsPerPoll: intish(1, 500).default(50),
+  workerConcurrency: intish(1, 16).default(2),
+});
+
+const retentionSchema = z.object({
+  verificationEventsDays: intish(1, 3650).default(180),
+  joinEventsDays: intish(1, 365).default(14),
+  conversationDays: intish(0, 365).default(7),
+  auditDays: intish(30, 3650).default(365),
+  challengeHours: intish(1, 720).default(24),
+});
+
+export const appConfigSchema = z.object({
+  discord: z.object({
+    token: z.string().optional(),
+    clientId: z
+      .string()
+      .regex(/^\d{17,20}$/)
+      .optional(),
+    guildId: z
+      .string()
+      .regex(/^\d{17,20}$/)
+      .optional(),
+  }),
+  database: z
+    .object({ path: z.string().min(1).default('./data/epoch.db') })
+    .default({ path: './data/epoch.db' }),
+  logLevel: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  timezone: z.string().default('UTC'),
+  branding: brandingSchema.default(brandingSchema.parse({})),
+  setup: z.object({ preset: z.enum(PRESETS).default('standard') }).default({ preset: 'standard' }),
+  verification: verificationSchema.default(verificationSchema.parse({})),
+  moderation: moderationSchema.default(moderationSchema.parse({})),
+  si: siSchema.default(siSchema.parse({})),
+  research: z.object({ enabled: boolish.default(false) }).default({ enabled: false }),
+  intelligence: intelligenceSchema.default(intelligenceSchema.parse({})),
+  retention: retentionSchema.default(retentionSchema.parse({})),
+  backups: z.object({ dir: z.string().default('./data/backups') }).default({ dir: './data/backups' }),
+  http: z
+    .object({
+      userAgent: z.string().default('EPOCH-bot/1.0'),
+      timeoutMs: intish(1000, 120_000).default(20_000),
+      maxResponseBytes: intish(10_000, 50_000_000).default(5_000_000),
+    })
+    .default({
+      userAgent: 'EPOCH-bot/1.0',
+      timeoutMs: 20_000,
+      maxResponseBytes: 5_000_000,
+    }),
+});
+
+export type AppConfig = z.infer<typeof appConfigSchema>;
+export type BrandColors = AppConfig['branding']['colors'];

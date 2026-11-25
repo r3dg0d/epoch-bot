@@ -1,0 +1,53 @@
+{
+  "name": "epoch-bot",
+  "version": "1.0.0",
+  "description": "EPOCH — autonomous Discord community infrastructure and intelligence network for The Next Epoch",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/src/index.js",
+  "bin": {
+    "epoch-bot": "dist/src/index.js"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "files": [
+    "dist",
+    "migrations",
+    "presets",
+    "config.example.yaml"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/src/index.js",
+    "dev": "tsc -p tsconfig.build.json && node dist/src/index.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "deploy-commands": "node dist/scripts/deploy-commands.js",
+    "invite": "node dist/scripts/invite-url.js",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm test && npm run build"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.14.0",
+    "croner": "11.0.1",
+    "discord.js": "14.28.1",
+    "fast-xml-parser": "5.12.1",
+    "pino": "10.4.0",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "26.6.7",
+    "eslint": "10.15.0",
+    "pino-pretty": "13.2.0",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.1"
+  }
+}

@@ -1,0 +1,25 @@
+# Standard (default): balanced community architecture.
+name: standard
+description: Balanced architecture covering every major topic area.
+categories:
+  information: [welcome, rules, verification, announcements, server-guide, roles]
+  commons: [general, introductions, questions, suggestions, memes, off-topic]
+  synthetic-intelligence:
+    [si-discussion, agi-and-asi, singularity, local-models, si-development, robotics, alignment-and-safety]
+  transhumanism: [transhumanism, longevity, human-augmentation, brain-computer-interfaces]
+  digital-transcendence: [consciousness, mind-uploading, full-dive-vr]
+  philosophy: [philosophy, accelerationism, future-economics, debates]
+  science: [scientific-discoveries, research-papers, space-exploration, emerging-technologies]
+  intelligence-network: [daily-intelligence, major-breakthroughs]
+  build: [project-showcase, developers, collaboration]
+  voice: [voice-commons, voice-future-talk, voice-research-lab, voice-afk]
+  administration:
+    [
+      staff-chat,
+      moderation-logs,
+      verification-logs,
+      security-alerts,
+      member-reports,
+      intelligence-review,
+      bot-status,
+    ]

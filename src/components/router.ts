@@ -1,0 +1,442 @@
+import {
+  ActionRowBuilder,
+  MessageFlags,
+  ModalBuilder,
+  TextInputBuilder,
+  TextInputStyle,
+  ThreadAutoArchiveDuration,
+  type ButtonInteraction,
+  type ModalSubmitInteraction,
+  type StringSelectMenuInteraction,
+} from 'discord.js';
+import type { AppContext } from '../context.js';
+import { applyConfirmedRestore, applyConfirmedSetup } from '../commands/setup.js';
+import { enableLockdown } from '../commands/moderation.js';
+import { analyzeItem, itemLine } from '../commands/intelligence.js';
+import { defer, freshActor, logTo, ok, reply, replyError, warn } from '../commands/util.js';
+import { revertCase } from '../moderation/actions.js';
+import { atLeast } from '../security/authz.js';
+import { ROLES } from '../templates/architecture.js';
+import { DEFAULT_RULES } from '../templates/content.js';
+import { guideEmbed, rulesEmbed } from '../templates/messages.js';
+import {
+  acknowledgeRules,
+  openTextChallenge,
+  pickVisual,
+  startVerification,
+  submitTextChallenge,
+} from '../verification/flow.js';
+import { field, sanitizeInline, truncate } from '../services/embeds.js';
+import { CID, intArg, parseCustomId } from './ids.js';
+
+const SELECTABLE = {
+  [CID.rolesInterest]: new Set(ROLES.filter((r) => r.group === 'interest').map((r) => r.key)),
+  [CID.rolesNotify]: new Set(ROLES.filter((r) => r.group === 'notification').map((r) => r.key)),
+} as Record<string, Set<string>>;
+
+export async function handleButton(ctx: AppContext, i: ButtonInteraction<'cached'>): Promise<unknown> {
+  const p = parseCustomId(i.customId);
+  if (!p) return replyError(ctx, i, 'Unknown control.');
+  const key = `${p.ns}:${p.action}`;
+  switch (key) {
+    case 'verify:begin':
+      return startVerification(ctx, i);
+    case 'verify:ack':
+      return acknowledgeRules(ctx, i);
+    case 'verify:pick': {
+      const option = intArg(p, 1);
+      if (!p.args[0] || option === null) return replyError(ctx, i, 'Invalid challenge.');
+      return pickVisual(ctx, i, p.args[0], option);
+    }
+    case 'verify:text':
+      return openTextChallenge(ctx, i, p.args[0] ?? '');
+    case 'info:rules':
+      return i.reply({
+        embeds: [rulesEmbed(ctx.cfg, ctx.settings.get(i.guildId).rules ?? DEFAULT_RULES)],
+        flags: MessageFlags.Ephemeral,
+      });
+    case 'info:guide':
+      return i.reply({
+        embeds: [
+          guideEmbed(ctx.cfg, {
+            guildId: i.guildId,
+            channelId: (k) => ctx.store.channelId(i.guildId, k),
+            roleId: (k) => ctx.store.roleId(i.guildId, k),
+          }),
+        ],
+        flags: MessageFlags.Ephemeral,
+      });
+  }
+  if (p.ns === 'token' && (p.action === 'confirm' || p.action === 'cancel') && p.args[0])
+    return handleToken(ctx, i, p.action, p.args[0]);
+  if (p.ns === 'review') return handleReview(ctx, i, p.action as 'approve' | 'reject', intArg(p, 0));
+  if (p.ns === 'ein') return handleEin(ctx, i, p.action, intArg(p, 0));
+  return replyError(ctx, i, 'Unknown control.');
+}
+
+async function handleToken(
+  ctx: AppContext,
+  i: ButtonInteraction<'cached'>,
+  kind: 'confirm' | 'cancel',
+  token: string,
+) {
+  const info = ctx.tokens.peek(token);
+  if (!info || info.guildId !== i.guildId) return replyError(ctx, i, 'This confirmation is not valid.');
+  if (info.userId !== i.user.id)
+    return replyError(ctx, i, 'Only the person who started this action can confirm it.');
+  if (info.used || info.expired)
+    return i.update({
+      embeds: [
+        warn(ctx, 'Expired', 'This confirmation has expired or was already used. Run the command again.'),
+      ],
+      components: [],
+    });
+  if (kind === 'cancel') {
+    ctx.tokens.revoke(token, i.guildId, i.user.id);
+    return i.update({ embeds: [ok(ctx, 'Cancelled', 'Nothing was changed.')], components: [] });
+  }
+  // Re-check privilege at confirmation time (roles may have changed since the command ran).
+  const who = await freshActor(ctx, i);
+  if (!atLeast(who.level, 'admin')) return replyError(ctx, i, 'You no longer have permission to do this.');
+  const payload = ctx.tokens.consume<Record<string, unknown>>(token, i.guildId, i.user.id, info.action);
+  if (!payload) return replyError(ctx, i, 'This confirmation was already used.');
+  switch (info.action) {
+    case 'setup.apply':
+      return applyConfirmedSetup(ctx, i, payload as { mode: 'setup'; applyIdentity: boolean });
+    case 'setup.restore':
+      return applyConfirmedRestore(ctx, i, payload);
+    case 'lockdown.enable': {
+      await i.update({ embeds: [ok(ctx, 'Enabling lockdown…')], components: [] });
+      const res = await enableLockdown(
+        ctx,
+        i.guild,
+        i.user.id,
+        typeof payload.reason === 'string' ? payload.reason : 'manual lockdown',
+      );
+      return i.editReply({
+        embeds: [
+          res.already
+            ? warn(ctx, 'Already active')
+            : ok(
+                ctx,
+                'Lockdown enabled',
+                `${res.locked} channel(s) locked${res.failed.length ? `, ${res.failed.length} failed` : ''}. Lift with \`/lockdown disable\`.`,
+              ),
+        ],
+      });
+    }
+  }
+  return replyError(ctx, i, 'Unknown action.');
+}
+
+async function handleReview(
+  ctx: AppContext,
+  i: ButtonInteraction<'cached'>,
+  decision: 'approve' | 'reject',
+  id: number | null,
+) {
+  if (id === null) return replyError(ctx, i, 'Invalid review item.');
+  const item = ctx.reviews.get(i.guildId, id);
+  if (!item) return replyError(ctx, i, 'Review item not found.');
+  const who = await freshActor(ctx, i);
+  const needed = item.kind === 'intelligence' ? 'curator' : 'moderator';
+  if (!atLeast(who.level, needed)) return replyError(ctx, i, `This requires **${needed}** access.`);
+  if (!ctx.reviews.resolve(i.guildId, id, decision === 'approve' ? 'approved' : 'rejected', i.user.id))
+    return replyError(ctx, i, 'Already resolved by another staff member.');
+  let outcome = decision === 'approve' ? 'Approved.' : 'Rejected.';
+  switch (item.kind) {
+    case 'verification':
+      if (decision === 'approve') await ctx.verification.approve(i.guildId, item.subjectId, i.user.id);
+      else await ctx.verification.deny(i.guildId, item.subjectId, i.user.id, 'rejected in review queue');
+      outcome = decision === 'approve' ? `<@${item.subjectId}> verified.` : `<@${item.subjectId}> denied.`;
+      break;
+    case 'intelligence': {
+      const [kind, raw] = item.subjectId.split(':');
+      const itemId = Number(raw);
+      if (kind === 'item') {
+        if (decision === 'approve') ctx.intelligence.pipeline.approveReview(i.guildId, itemId);
+        else ctx.intelligence.pipeline.rejectReview(i.guildId, itemId);
+        outcome =
+          decision === 'approve'
+            ? `Item #${itemId} approved for publication.`
+            : `Item #${itemId} will not be published.`;
+      } else if (kind === 'correction') {
+        outcome =
+          decision === 'approve'
+            ? `Use \`/intelligence correct item:${itemId}\` to publish the correction.`
+            : 'Dismissed.';
+      }
+      break;
+    }
+    case 'report':
+      ctx.db.run('UPDATE mod_reports SET status = ?, handled_by = ? WHERE guild_id = ? AND id = ?', [
+        decision === 'approve' ? 'resolved' : 'dismissed',
+        i.user.id,
+        i.guildId,
+        Number(item.subjectId),
+      ]);
+      break;
+    case 'appeal': {
+      const appeal = ctx.db.get<{ case_number: number; user_id: string }>(
+        'SELECT case_number, user_id FROM appeals WHERE guild_id = ? AND id = ?',
+        [i.guildId, Number(item.subjectId)],
+      );
+      ctx.db.run(
+        'UPDATE appeals SET status = ?, decided_by = ?, decided_at = ? WHERE guild_id = ? AND id = ?',
+        [
+          decision === 'approve' ? 'accepted' : 'rejected',
+          i.user.id,
+          Date.now(),
+          i.guildId,
+          Number(item.subjectId),
+        ],
+      );
+      if (appeal && decision === 'approve') {
+        const c = ctx.cases.get(i.guildId, appeal.case_number);
+        if (c && !c.revertedAt) outcome = `Appeal accepted. ${await revertCase(ctx, i.guild, c, i.user.id)}`;
+      }
+      break;
+    }
+    case 'automod': {
+      if (decision === 'reject') {
+        // False positive: lift any automatic measure and restore the removed content for the record.
+        const caseNumber = Number(item.payload.caseNumber);
+        const c = Number.isFinite(caseNumber) ? ctx.cases.get(i.guildId, caseNumber) : undefined;
+        if (c && !c.revertedAt) await revertCase(ctx, i.guild, c, i.user.id);
+        const channelId = typeof item.payload.channelId === 'string' ? item.payload.channelId : null;
+        const content = typeof item.payload.content === 'string' ? item.payload.content : null;
+        if (channelId && content) {
+          const ch = await i.guild.channels.fetch(channelId).catch(() => null);
+          if (ch?.isSendable())
+            await ch.send({
+              embeds: [
+                ok(ctx, 'Restored message', truncate(sanitizeInline(content), 3500)).setFooter({
+                  text: `Originally posted by ${item.subjectId} · removed in error by EPOCH anti-spam`,
+                }),
+              ],
+              allowedMentions: { parse: [] },
+            });
+        }
+        outcome = 'Marked as a false positive: measures reverted and content restored.';
+      }
+      break;
+    }
+    case 'channel-suggestion': {
+      const row = ctx.db.get<{ suggested: string }>(
+        'SELECT suggested FROM ein_channel_suggestions WHERE guild_id = ? AND channel_id = ?',
+        [i.guildId, item.subjectId],
+      );
+      if (row && decision === 'approve') {
+        for (const slug of JSON.parse(row.suggested) as string[]) {
+          const t = ctx.research.topic(i.guildId, slug);
+          if (t && !t.channels.includes(item.subjectId))
+            ctx.research.upsertTopic(i.guildId, { ...t, channels: [...t.channels, item.subjectId] });
+        }
+      }
+      ctx.db.run('UPDATE ein_channel_suggestions SET status = ? WHERE guild_id = ? AND channel_id = ?', [
+        decision === 'approve' ? 'accepted' : 'dismissed',
+        i.guildId,
+        item.subjectId,
+      ]);
+      break;
+    }
+  }
+  await i.update({ components: [] }).catch(() => undefined);
+  await i.followUp({
+    embeds: [ok(ctx, `Review #${id} · ${decision}d`, outcome)],
+    flags: MessageFlags.Ephemeral,
+  });
+  await logTo(
+    ctx,
+    i.guildId,
+    item.kind === 'intelligence' ? 'intelligence-review' : 'moderation-logs',
+    ok(ctx, `Review #${id} ${decision}d`, `${item.kind} · by <@${i.user.id}>\n${outcome}`),
+  );
+  return undefined;
+}
+
+async function handleEin(ctx: AppContext, i: ButtonInteraction<'cached'>, action: string, id: number | null) {
+  if (id === null) return replyError(ctx, i, 'Invalid item.');
+  const item = ctx.research.item(i.guildId, id);
+  if (!item) return replyError(ctx, i, 'That item is no longer in the library.');
+  switch (action) {
+    case 'related': {
+      await defer(i);
+      return reply(
+        i,
+        ok(
+          ctx,
+          `Related to #${id}`,
+          ctx.research.related(i.guildId, item).map(itemLine).join('\n') || 'Nothing related found.',
+        ),
+      );
+    }
+    case 'analyze': {
+      const rl = ctx.limiter.hit(`ein-analyze:${i.guildId}:${i.user.id}`, 5, 3_600_000);
+      if (!rl.ok) return replyError(ctx, i, 'Analysis limit reached — try again later.');
+      await defer(i);
+      return analyzeItem(ctx, i, id);
+    }
+    case 'save':
+      ctx.db.run(
+        'INSERT OR IGNORE INTO ein_saved (guild_id, user_id, item_id, created_at) VALUES (?, ?, ?, ?)',
+        [i.guildId, i.user.id, id, Date.now()],
+      );
+      return i.reply({
+        embeds: [ok(ctx, 'Saved', 'Find it with `/research saved`.')],
+        flags: MessageFlags.Ephemeral,
+      });
+    case 'discuss': {
+      const msg = i.message;
+      if (msg.hasThread && msg.thread)
+        return i.reply({ content: `Discussion: ${msg.thread.url}`, flags: MessageFlags.Ephemeral });
+      const rl = ctx.limiter.hit(`ein-discuss:${i.guildId}:${i.user.id}`, 3, 600_000);
+      if (!rl.ok) return replyError(ctx, i, 'Please wait before opening another discussion.');
+      const thread = await msg.startThread({
+        name: truncate(item.title, 95),
+        autoArchiveDuration: ThreadAutoArchiveDuration.OneWeek,
+        reason: `Discussion requested by ${i.user.tag}`,
+      });
+      return i.reply({ content: `Discussion opened: ${thread.url}`, flags: MessageFlags.Ephemeral });
+    }
+    case 'report': {
+      const modal = new ModalBuilder()
+        .setCustomId(CID.einReportModal(id))
+        .setTitle('Report inaccuracy')
+        .addComponents(
+          new ActionRowBuilder<TextInputBuilder>().addComponents(
+            new TextInputBuilder()
+              .setCustomId('detail')
+              .setLabel('What is inaccurate? Include a source if possible.')
+              .setStyle(TextInputStyle.Paragraph)
+              .setMinLength(10)
+              .setMaxLength(1000)
+              .setRequired(true),
+          ),
+        );
+      return i.showModal(modal);
+    }
+  }
+  return replyError(ctx, i, 'Unknown action.');
+}
+
+export async function handleSelect(ctx: AppContext, i: StringSelectMenuInteraction<'cached'>) {
+  const allowed = SELECTABLE[i.customId];
+  if (!allowed) return replyError(ctx, i, 'Unknown menu.');
+  const rl = ctx.limiter.hit(`roles:${i.guildId}:${i.user.id}`, 8, 60_000);
+  if (!rl.ok) return replyError(ctx, i, 'Too many changes — wait a minute.');
+  const verified = ctx.store.roleId(i.guildId, 'verified');
+  if (verified && !i.member.roles.cache.has(verified))
+    return replyError(ctx, i, 'Verify your account first.');
+  // Only template keys from the matching group are honoured; anything else is ignored.
+  const chosen = new Set(i.values.filter((v) => allowed.has(v)));
+  const add: string[] = [];
+  const remove: string[] = [];
+  for (const key of allowed) {
+    const id = ctx.store.roleId(i.guildId, key);
+    if (!id) continue;
+    const has = i.member.roles.cache.has(id);
+    if (chosen.has(key) && !has) add.push(id);
+    if (!chosen.has(key) && has) remove.push(id);
+  }
+  if (add.length) await i.member.roles.add(add, 'EPOCH: self-assigned role');
+  if (remove.length) await i.member.roles.remove(remove, 'EPOCH: self-assigned role');
+  return i.reply({
+    embeds: [ok(ctx, 'Roles updated', `${add.length} added · ${remove.length} removed`)],
+    flags: MessageFlags.Ephemeral,
+  });
+}
+
+export async function handleModal(ctx: AppContext, i: ModalSubmitInteraction<'cached'>) {
+  const p = parseCustomId(i.customId);
+  if (!p) return replyError(ctx, i, 'Unknown form.');
+  if (p.ns === 'verify' && p.action === 'modal' && p.args[0]) return submitTextChallenge(ctx, i, p.args[0]);
+  if (p.ns === 'ein' && p.action === 'reportmodal') {
+    const id = intArg(p, 0);
+    const item = id !== null ? ctx.research.item(i.guildId, id) : undefined;
+    if (!item) return replyError(ctx, i, 'Item not found.');
+    const rl = ctx.limiter.hit(`ein-report:${i.guildId}:${i.user.id}`, 5, 3_600_000);
+    if (!rl.ok) return replyError(ctx, i, 'Please wait before sending more reports.');
+    const detail = i.fields.getTextInputValue('detail');
+    const reviewId = ctx.reviews.add(
+      i.guildId,
+      'intelligence',
+      `correction:${item.id}`,
+      `Inaccuracy reported for #${item.id} “${item.title.slice(0, 100)}”: ${detail.slice(0, 300)}`,
+      { reporter: i.user.id },
+    );
+    const e = warn(
+      ctx,
+      `Inaccuracy report · review #${reviewId}`,
+      `${itemLine(item)}\n\n${sanitizeInline(detail)}`,
+    );
+    field(e, 'Reporter', `<@${i.user.id}>`);
+    await logTo(ctx, i.guildId, 'intelligence-review', e);
+    return i.reply({
+      embeds: [
+        ok(ctx, 'Thank you', 'Curators will review this item. Corrections are published when warranted.'),
+      ],
+      flags: MessageFlags.Ephemeral,
+    });
+  }
+  if (p.ns === 'appeal' && p.action === 'modal') {
+    const n = intArg(p, 0);
+    const c = n !== null ? ctx.cases.get(i.guildId, n) : undefined;
+    if (!c || c.targetId !== i.user.id) return replyError(ctx, i, 'You can only appeal your own cases.');
+    const statement = i.fields.getTextInputValue('statement');
+    const res = ctx.db.run(
+      'INSERT OR IGNORE INTO appeals (guild_id, case_number, user_id, statement, created_at) VALUES (?, ?, ?, ?, ?)',
+      [i.guildId, c.caseNumber, i.user.id, statement, Date.now()],
+    );
+    if (res.changes !== 1) return replyError(ctx, i, 'You already appealed this case.');
+    const reviewId = ctx.reviews.add(
+      i.guildId,
+      'appeal',
+      String(res.lastInsertRowid),
+      `Appeal of case #${c.caseNumber} by <@${i.user.id}>`,
+    );
+    const { reviewButtons } = await import('../moderation/actions.js');
+    await logTo(
+      ctx,
+      i.guildId,
+      'member-reports',
+      warn(ctx, `Appeal · case #${c.caseNumber} · review #${reviewId}`, sanitizeInline(statement)),
+      reviewButtons(reviewId),
+    );
+    return i.reply({
+      embeds: [
+        ok(ctx, 'Appeal submitted', 'Staff will review it. You will see the outcome reflected in your case.'),
+      ],
+      flags: MessageFlags.Ephemeral,
+    });
+  }
+  if (p.ns === 'suggest' && p.action === 'modal') {
+    const anon = p.args[0] !== '0';
+    const content = i.fields.getTextInputValue('content');
+    const id = ctx.engagement.addSuggestion(i.guildId, i.user.id, content, anon);
+    const chId = ctx.store.channelId(i.guildId, 'suggestions');
+    const e = ok(ctx, `Suggestion #${id}`, sanitizeInline(content)).setFooter({
+      text: anon ? 'Submitted anonymously via /suggest' : `Suggested by ${i.user.tag}`,
+    });
+    if (chId) {
+      const ch = await i.guild.channels.fetch(chId).catch(() => null);
+      if (ch?.isThreadOnly()) {
+        const post = await ch.threads.create({
+          name: `Suggestion #${id}`,
+          message: { embeds: [e], allowedMentions: { parse: [] } },
+        });
+        ctx.engagement.setSuggestionMessage(id, post.id);
+      } else if (ch?.isSendable()) {
+        const m = await ch.send({ embeds: [e], allowedMentions: { parse: [] } });
+        ctx.engagement.setSuggestionMessage(id, m.id);
+      }
+    }
+    return i.reply({
+      embeds: [
+        ok(ctx, 'Suggestion submitted', anon ? 'Posted anonymously. Thank you!' : 'Posted. Thank you!'),
+      ],
+      flags: MessageFlags.Ephemeral,
+    });
+  }
+  return replyError(ctx, i, 'Unknown form.');
+}

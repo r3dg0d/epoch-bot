@@ -1,0 +1,130 @@
+import { PermissionFlagsBits as P } from 'discord.js';
+
+export const LEVELS = ['member', 'curator', 'moderator', 'admin', 'owner'] as const;
+export type Level = (typeof LEVELS)[number];
+
+export interface Actor {
+  userId: string;
+  isOwner: boolean;
+  permissions: bigint;
+  roleIds: string[];
+  highestRolePosition: number;
+}
+
+export interface StaffRoleIds {
+  founder?: string | undefined;
+  administrator?: string | undefined;
+  moderator?: string | undefined;
+  curator?: string | undefined;
+}
+
+/**
+ * Derive an actor's privilege level from server-side state only (guild ownership, resolved permissions,
+ * and managed staff role IDs). Never from anything the client sends in an interaction payload.
+ */
+export function levelOf(actor: Actor, staff: StaffRoleIds): Level {
+  if (actor.isOwner) return 'owner';
+  const has = (id?: string) => !!id && actor.roleIds.includes(id);
+  if (
+    (actor.permissions & P.Administrator) === P.Administrator ||
+    has(staff.founder) ||
+    has(staff.administrator)
+  )
+    return 'admin';
+  if (has(staff.moderator) || (actor.permissions & P.ModerateMembers) === P.ModerateMembers)
+    return 'moderator';
+  if (has(staff.curator)) return 'curator';
+  return 'member';
+}
+
+export const atLeast = (level: Level, required: Level) => LEVELS.indexOf(level) >= LEVELS.indexOf(required);
+
+export interface Target {
+  userId: string;
+  isOwner: boolean;
+  isBot: boolean;
+  highestRolePosition: number;
+  /** false when the user is not (or no longer) a guild member — e.g. ban of a departed user. */
+  isMember: boolean;
+}
+
+export type ModerationCheck = { ok: true } | { ok: false; reason: string };
+
+/**
+ * Hierarchy rules for punitive actions (mirrors Discord's own rules, enforced before any API call):
+ * nobody can act on themselves, the owner, EPOCH, or anyone at/above their own or EPOCH's top role.
+ */
+export function canModerate(
+  actor: Actor,
+  target: Target,
+  botUserId: string,
+  botHighestPosition: number,
+): ModerationCheck {
+  if (actor.userId === target.userId) return { ok: false, reason: 'You cannot moderate yourself.' };
+  if (target.userId === botUserId) return { ok: false, reason: 'EPOCH cannot moderate itself.' };
+  if (target.isOwner) return { ok: false, reason: 'The server owner cannot be moderated.' };
+  if (!target.isMember) return { ok: true };
+  if (!actor.isOwner && target.highestRolePosition >= actor.highestRolePosition) {
+    return { ok: false, reason: 'That member’s highest role is equal to or above yours.' };
+  }
+  if (target.highestRolePosition >= botHighestPosition) {
+    return { ok: false, reason: 'That member’s highest role is equal to or above EPOCH’s role.' };
+  }
+  return { ok: true };
+}
+
+/** Minimum level per command (server-side source of truth; Discord default permissions are only a UI hint). */
+export const COMMAND_LEVELS: Record<string, Level> = {
+  setup: 'admin',
+  verification: 'moderator',
+  'verification.status': 'moderator',
+  'verification.reset': 'moderator',
+  'verification.approve': 'moderator',
+  'verification.deny': 'moderator',
+  'verification.config': 'admin',
+  warn: 'moderator',
+  timeout: 'moderator',
+  untimeout: 'moderator',
+  kick: 'moderator',
+  ban: 'moderator',
+  unban: 'moderator',
+  purge: 'moderator',
+  lock: 'moderator',
+  unlock: 'moderator',
+  slowmode: 'moderator',
+  case: 'moderator',
+  history: 'moderator',
+  'case.revert': 'moderator',
+  review: 'moderator',
+  lockdown: 'admin',
+  config: 'admin',
+  'intelligence.status': 'curator',
+  'intelligence.latest': 'member',
+  'intelligence.scan': 'curator',
+  'intelligence.pause': 'admin',
+  'intelligence.resume': 'admin',
+  'intelligence.config': 'admin',
+  'intelligence.budget': 'curator',
+  'intelligence.sources': 'curator',
+  'intelligence.history': 'member',
+  'intelligence.review': 'curator',
+  'intelligence.correct': 'curator',
+  'research.config': 'admin',
+  'research.sources': 'member',
+  source: 'admin',
+  'topic.add': 'admin',
+  'topic.remove': 'admin',
+  'topic.configure': 'admin',
+  'topic.list': 'member',
+  'topic.random': 'member',
+  'briefing.daily': 'curator',
+  'briefing.weekly': 'curator',
+  'briefing.monthly': 'curator',
+  'event.create': 'moderator',
+  'event.list': 'member',
+  poll: 'member',
+};
+
+export function requiredLevel(command: string, sub?: string | null): Level {
+  return (sub ? COMMAND_LEVELS[`${command}.${sub}`] : undefined) ?? COMMAND_LEVELS[command] ?? 'member';
+}
