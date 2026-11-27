@@ -23,10 +23,11 @@ function gw(
       SI_ENABLED: 'true',
       SI_PROVIDER: 'openrouter',
       SI_API_KEY: 'sk-test',
-      SI_MODEL: 'primary-model',
+      SI_MODEL: opts.price === 0 ? 'primary-model:free' : 'primary-model',
       SI_DAILY_BUDGET_USD: String(opts.daily ?? 1),
     },
-    'si:\n  fallbackModels: [backup-model]\n',
+    // Paid (priced) test models: the loader only accepts unpriced OpenRouter models when they are ":free".
+    `si:\n  fallbackModels: [${opts.price === 0 ? 'backup-model:free' : 'backup-model'}]\n  pricing: { inputPerMTokUsd: ${opts.price ?? 1000}, outputPerMTokUsd: ${opts.price ?? 1000} }\n`,
   );
   env.cfg.si.pricing = { inputPerMTokUsd: opts.price ?? 1000, outputPerMTokUsd: opts.price ?? 1000 };
   const gateway = new SiGateway(env.db, env.cfg, env.log, {
@@ -76,9 +77,16 @@ describe('SI gateway', () => {
   it('falls back to a free local model when the paid budget is exhausted', async () => {
     const local = new StubProvider(() => 'from local llama.cpp');
     const { gateway } = gw(new StubProvider(() => 'paid'), { daily: 0, local });
-    const res = await gateway.complete('assistant', G, 'u', req);
+    const res = await gateway.complete('classification', G, 'u', req);
     expect(res.text).toBe('from local llama.cpp');
     expect(gateway.budgetStatus().day.spent).toBe(0);
+  });
+
+  it('never delegates deep analysis to the small local model', async () => {
+    const local = new StubProvider(() => 'from local llama.cpp');
+    const { gateway } = gw(new StubProvider(() => new ProviderError('down', 'unavailable', true)), { local });
+    await expect(gateway.complete('analysis', G, null, req)).rejects.toThrow('down');
+    expect(local.calls).toHaveLength(0);
   });
 
   it('caches deterministic analysis results', async () => {
@@ -100,7 +108,7 @@ describe('SI gateway', () => {
 describe('OpenAI-compatible provider (llama.cpp / Ollama / OpenRouter)', () => {
   let server: ReturnType<typeof createServer>;
   let base = '';
-  let mode: 'ok' | '500' | 'reject-format' | 'garbage' = 'ok';
+  let mode: 'ok' | '500' | 'reject-format' | 'garbage' | 'reasoning-only' = 'ok';
   const seen: Array<Record<string, unknown>> = [];
   beforeAll(async () => {
     server = createServer((rq, rs) => {
@@ -112,11 +120,16 @@ describe('OpenAI-compatible provider (llama.cpp / Ollama / OpenRouter)', () => {
         if (mode === '500') return void rs.writeHead(500).end('boom');
         if (mode === 'reject-format' && json.response_format)
           return void rs.writeHead(400).end('{"error":"response_format unsupported"}');
-        const content = mode === 'garbage' ? 'sure! here you go' : '```json\n{"answer": 42}\n```';
+        const content =
+          mode === 'reasoning-only'
+            ? null
+            : mode === 'garbage'
+              ? 'sure! here you go'
+              : '```json\n{"answer": 42}\n```';
         rs.writeHead(200, { 'content-type': 'application/json' }).end(
           JSON.stringify({
             model: 'qwen-local',
-            choices: [{ message: { content }, finish_reason: 'stop' }],
+            choices: [{ message: { content }, finish_reason: mode === 'reasoning-only' ? 'length' : 'stop' }],
             usage: { prompt_tokens: 12, completion_tokens: 5 },
           }),
         );
@@ -159,6 +172,35 @@ describe('OpenAI-compatible provider (llama.cpp / Ollama / OpenRouter)', () => {
     await expect(provider(true).complete({ ...req, model: 'm', schema })).rejects.toMatchObject({
       kind: 'invalid-output',
     });
+  });
+  it('treats an empty answer (allowance spent on hidden reasoning) as a retryable failure', async () => {
+    mode = 'reasoning-only';
+    await expect(provider(true).complete({ ...req, model: 'm' })).rejects.toMatchObject({
+      kind: 'invalid-output',
+      retryable: true,
+    });
+  });
+  it('disables OpenRouter reasoning by default so answers are not crowded out', async () => {
+    mode = 'ok';
+    seen.length = 0;
+    const or = (reasoning?: 'off' | 'low' | 'default') =>
+      new OpenAICompatibleProvider('openrouter', {
+        baseUrl: base,
+        allowPrivate: true,
+        userAgent: 'test',
+        apiKey: 'k',
+        ...(reasoning ? { reasoning } : {}),
+      });
+    await or('off').complete({ ...req, model: 'm' });
+    await or('low').complete({ ...req, model: 'm' });
+    await or('default').complete({ ...req, model: 'm' });
+    await provider(true).complete({ ...req, model: 'm' }); // llama.cpp never gets the OpenRouter field
+    expect(seen.map((s) => s.reasoning)).toEqual([
+      { enabled: false },
+      { effort: 'low' },
+      undefined,
+      undefined,
+    ]);
   });
 });
 

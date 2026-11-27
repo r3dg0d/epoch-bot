@@ -4,6 +4,8 @@ import type { AppConfig, SiProviderKind } from '../configuration/schema.js';
 import type { Database } from '../database/db.js';
 import { AnthropicProvider } from './providers/anthropic.js';
 import { OpenAICompatibleProvider } from './providers/openaiCompatible.js';
+import { z } from 'zod';
+import { CircuitBreakers, type ModelCatalog } from './catalog.js';
 import {
   ProviderError,
   type CompletionRequest,
@@ -23,6 +25,16 @@ export class BudgetExceededError extends Error {
     super(`SI ${scope} budget exhausted ($${spent.toFixed(4)} of $${limit.toFixed(2)})`);
     this.name = 'BudgetExceededError';
   }
+}
+
+/** Compact, model-readable description of a Zod output contract (appended to schema-bound prompts). */
+export function schemaInstructions(schema: z.ZodType): string {
+  const js = z.toJSONSchema(schema, { io: 'input' });
+  return (
+    'Respond with ONE JSON object and nothing else (no prose, no code fences). It must use exactly these keys and types; ' +
+    'use null or [] where information is not available in the provided material:\n' +
+    JSON.stringify(js)
+  );
 }
 
 export class SiDisabledError extends Error {
@@ -48,6 +60,7 @@ export function buildProvider(
     apiKey: LOCAL.includes(kind) ? undefined : cfg.si.apiKey,
     allowPrivate: cfg.si.allowPrivateEndpoint,
     userAgent: cfg.http.userAgent,
+    reasoning: cfg.si.reasoning,
   });
 }
 
@@ -65,16 +78,24 @@ interface Route {
 export class SiGateway {
   private primary: LlmProvider | null = null;
   private local: Route | null = null;
+  /** Zero-cost enforcement (production): remote routes must be verified free in the live catalog. */
+  catalog: ModelCatalog | null = null;
+  readonly breakers: CircuitBreakers;
+  /** Models that reject `reasoning: { enabled: false }` (learned at runtime). */
+  private readonly reasoningMandatory = new Set<string>();
 
   constructor(
     private readonly db: Database,
     private readonly cfg: AppConfig,
     private readonly log: Logger,
-    providers?: { primary?: LlmProvider | null; local?: Route | null },
+    providers?: { primary?: LlmProvider | null; local?: Route | null; catalog?: ModelCatalog | null },
+    private readonly clock: () => number = Date.now,
   ) {
+    this.breakers = new CircuitBreakers(clock);
     if (providers) {
       this.primary = providers.primary ?? null;
       this.local = providers.local ?? null;
+      this.catalog = providers.catalog ?? null;
       return;
     }
     if (cfg.si.enabled) this.primary = buildProvider(cfg.si.provider, cfg);
@@ -211,8 +232,65 @@ export class SiGateway {
       for (const fb of this.cfg.si.fallbackModels)
         if (fb !== model) out.push({ provider: this.primary, model: fb, local });
     }
-    if (this.local) out.push(this.local);
+    // The local model is small: only tasks it can reliably do (configurable), never deep analysis.
+    if (this.local && this.cfg.si.localPurposes.includes(purpose)) out.push(this.local);
     return out;
+  }
+
+  /** Requests made today (UTC) by provider/model — for per-provider request budgets. */
+  requestsToday(provider: string, model?: string, now = this.clock()): number {
+    const d = new Date(now);
+    const dayStart = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+    return (
+      this.db.get<{ n: number }>(
+        `SELECT COUNT(*) AS n FROM si_usage WHERE provider = ? ${model ? 'AND model = ?' : ''} AND created_at >= ?`,
+        model ? [provider, model, dayStart] : [provider, dayStart],
+      )?.n ?? 0
+    );
+  }
+
+  /** Why a route may not be used right now (null = usable). Recorded in the route audit log. */
+  private routeBlock(route: Route): string | null {
+    const key = `${route.provider.kind}:${route.model}`;
+    if (!route.local && this.catalog && this.cfg.si.zeroCost) {
+      const v = this.catalog.verdict(route.model);
+      if (!v.allowed) return `rejected:${v.reason}`;
+    }
+    if (this.breakers.isOpen(key)) return 'circuit-open';
+    if (!route.local) {
+      const b = this.cfg.si.requestBudgets;
+      if (this.requestsToday(route.provider.kind) >= b.perProviderPerDay) return 'request-budget:provider';
+      if (this.requestsToday(route.provider.kind, route.model) >= b.perModelPerDay)
+        return 'request-budget:model';
+    }
+    return null;
+  }
+
+  private routeEvent(route: Route, purpose: Purpose, event: string, detail: string | null = null) {
+    this.db.run(
+      'INSERT INTO si_route_events (provider, model, purpose, event, detail, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [route.provider.kind, route.model, purpose, event, detail?.slice(0, 300) ?? null, this.clock()],
+    );
+  }
+
+  routeEvents(sinceMs: number) {
+    return this.db.all<{ provider: string; model: string; event: string; n: number }>(
+      'SELECT provider, model, event, COUNT(*) AS n FROM si_route_events WHERE created_at >= ? GROUP BY 1,2,3 ORDER BY n DESC',
+      [sinceMs],
+    );
+  }
+
+  /** Route table for /epoch models: configured order, verdicts and live state. */
+  routeStatus(purpose: Purpose = 'analysis') {
+    return this.routes(purpose).map((r) => ({
+      provider: r.provider.kind,
+      model: r.model,
+      local: r.local,
+      block: this.routeBlock(r),
+      verdict: !r.local && this.catalog ? this.catalog.verdict(r.model) : null,
+      contextLength: this.catalog?.get(r.model)?.contextLength ?? null,
+      requestsToday: this.requestsToday(r.provider.kind, r.model),
+    }));
   }
 
   /**
@@ -247,6 +325,11 @@ export class SiGateway {
     let lastErr: unknown = null;
     let budgetErr: BudgetExceededError | null = null;
     for (const route of routes) {
+      const block = this.routeBlock(route);
+      if (block) {
+        this.routeEvent(route, purpose, block);
+        continue;
+      }
       if (!route.local) {
         try {
           // Worst case: ≤1 token per input character (+ chat-template overhead) and the full output allowance.
@@ -257,12 +340,31 @@ export class SiGateway {
           continue;
         }
       }
-      try {
-        const res = await route.provider.complete<T>({
+      const key = `${route.provider.kind}:${route.model}`;
+      const call = (reasoning: 'off' | 'default', maxTokens: number) =>
+        route.provider.complete<T>({
           ...req,
+          // Show the model the exact output contract (models otherwise invent their own field names).
+          ...(req.schema ? { system: `${req.system}\n\n${schemaInstructions(req.schema)}` } : {}),
+          maxTokens,
           model: route.model,
           timeoutMs: req.timeoutMs ?? this.cfg.si.timeoutMs,
+          reasoning,
+          strictSchema: !!req.schema && !!this.catalog?.supports(route.model, 'structured_outputs'),
         });
+      try {
+        let res: CompletionResult<T>;
+        const mandatory = this.reasoningMandatory.has(route.model);
+        try {
+          res = await call(mandatory ? 'default' : 'off', mandatory ? req.maxTokens * 3 : req.maxTokens);
+        } catch (e) {
+          if (!(e instanceof ProviderError && /reasoning is mandatory/i.test(e.message))) throw e;
+          // Some models cannot disable reasoning: remember, and retry once with a larger allowance.
+          this.reasoningMandatory.add(route.model);
+          this.record(guildId, userId, purpose, route, null, false);
+          res = await call('default', req.maxTokens * 3);
+        }
+        this.breakers.success(key);
         this.record(guildId, userId, purpose, route, res, true);
         if (cacheKey) {
           this.db.run(
@@ -274,6 +376,9 @@ export class SiGateway {
       } catch (err) {
         lastErr = err;
         this.record(guildId, userId, purpose, route, null, false);
+        const kind = err instanceof ProviderError ? err.kind : 'unavailable';
+        if (kind === 'rate-limited' || kind === 'unavailable') this.breakers.failure(key);
+        this.routeEvent(route, purpose, `error:${kind}`, (err as Error).message);
         this.log.warn(
           { provider: route.provider.kind, model: route.model, err: (err as Error).message },
           'SI route failed',

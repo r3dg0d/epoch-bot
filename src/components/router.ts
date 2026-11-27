@@ -1,3 +1,6 @@
+import { DiscordInitGateway } from '../discord/initGateway.js';
+import { applyConfirmedInit, applyConfirmedReset } from '../initialization/commands.js';
+import { ROLE_GROUPS } from '../initialization/templates.js';
 import {
   ActionRowBuilder,
   MessageFlags,
@@ -11,14 +14,16 @@ import {
 } from 'discord.js';
 import type { AppContext } from '../context.js';
 import { applyConfirmedRestore, applyConfirmedSetup } from '../commands/setup.js';
+import { applyCommunitySetup, type Scope } from '../community/setup.js';
+import { handleCommunityButton, handleCommunityModal } from '../community/components.js';
+import { applyConfirmedEmoji } from '../emojis/commands.js';
+import { applyConfirmedExpressions } from '../expressions/commands.js';
 import { enableLockdown } from '../commands/moderation.js';
 import { analyzeItem, itemLine } from '../commands/intelligence.js';
 import { defer, freshActor, logTo, ok, reply, replyError, warn } from '../commands/util.js';
 import { revertCase } from '../moderation/actions.js';
 import { atLeast } from '../security/authz.js';
 import { ROLES } from '../templates/architecture.js';
-import { DEFAULT_RULES } from '../templates/content.js';
-import { guideEmbed, rulesEmbed } from '../templates/messages.js';
 import {
   acknowledgeRules,
   openTextChallenge,
@@ -30,8 +35,18 @@ import { field, sanitizeInline, truncate } from '../services/embeds.js';
 import { CID, intArg, parseCustomId } from './ids.js';
 
 const SELECTABLE = {
+  // Legacy single interest menu (messages published before the themed menus) stays functional.
   [CID.rolesInterest]: new Set(ROLES.filter((r) => r.group === 'interest').map((r) => r.key)),
   [CID.rolesNotify]: new Set(ROLES.filter((r) => r.group === 'notification').map((r) => r.key)),
+  // Themed menus: each only ever adds/removes the roles it lists.
+  ...Object.fromEntries(
+    ROLE_GROUPS.filter((g) => g.customId !== CID.rolesNotify).map((g) => [
+      g.customId,
+      new Set(
+        g.roles.map(([k]) => k).filter((k) => ROLES.some((r) => r.key === k && r.group === 'interest')),
+      ),
+    ]),
+  ),
 } as Record<string, Set<string>>;
 
 export async function handleButton(ctx: AppContext, i: ButtonInteraction<'cached'>): Promise<unknown> {
@@ -51,22 +66,27 @@ export async function handleButton(ctx: AppContext, i: ButtonInteraction<'cached
     case 'verify:text':
       return openTextChallenge(ctx, i, p.args[0] ?? '');
     case 'info:rules':
-      return i.reply({
-        embeds: [rulesEmbed(ctx.cfg, ctx.settings.get(i.guildId).rules ?? DEFAULT_RULES)],
-        flags: MessageFlags.Ephemeral,
-      });
     case 'info:guide':
+    case 'info:verifyhelp': {
+      const key =
+        p.action === 'rules' ? 'rules' : p.action === 'guide' ? 'server-guide' : 'verification-help';
+      const m = await ctx.init.renderLive(new DiscordInitGateway(i.guild), key);
+      return i.reply({ embeds: m.embeds, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+    }
+    case 'info:roles': {
+      const verified = ctx.store.roleId(i.guildId, 'verified');
+      if (verified && !i.member.roles.cache.has(verified))
+        return replyError(ctx, i, 'Complete verification first — then you can choose your interests.');
+      const m = await ctx.init.renderLive(new DiscordInitGateway(i.guild), 'roles-menu');
       return i.reply({
-        embeds: [
-          guideEmbed(ctx.cfg, {
-            guildId: i.guildId,
-            channelId: (k) => ctx.store.channelId(i.guildId, k),
-            roleId: (k) => ctx.store.roleId(i.guildId, k),
-          }),
-        ],
+        embeds: m.embeds,
+        components: m.components,
         flags: MessageFlags.Ephemeral,
+        allowedMentions: { parse: [] },
       });
+    }
   }
+  if (p.ns === 'promo' || p.ns === 'partner' || p.ns === 'cdash') return handleCommunityButton(ctx, i, p);
   if (p.ns === 'token' && (p.action === 'confirm' || p.action === 'cancel') && p.args[0])
     return handleToken(ctx, i, p.action, p.args[0]);
   if (p.ns === 'review') return handleReview(ctx, i, p.action as 'approve' | 'reject', intArg(p, 0));
@@ -103,8 +123,22 @@ async function handleToken(
   switch (info.action) {
     case 'setup.apply':
       return applyConfirmedSetup(ctx, i, payload as { mode: 'setup'; applyIdentity: boolean });
+    case 'emoji.apply':
+      return applyConfirmedEmoji(ctx, i, payload as Parameters<typeof applyConfirmedEmoji>[2]);
+    case 'expr.apply':
+      return applyConfirmedExpressions(
+        ctx,
+        i,
+        payload as unknown as Parameters<typeof applyConfirmedExpressions>[2],
+      );
+    case 'init.apply':
+      return applyConfirmedInit(ctx, i, payload as Parameters<typeof applyConfirmedInit>[2]);
+    case 'init.reset':
+      return applyConfirmedReset(ctx, i);
     case 'setup.restore':
       return applyConfirmedRestore(ctx, i, payload);
+    case 'community.setup':
+      return applyCommunitySetup(ctx, i, payload as { scope: Scope });
     case 'lockdown.enable': {
       await i.update({ embeds: [ok(ctx, 'Enabling lockdown…')], components: [] });
       const res = await enableLockdown(
@@ -351,6 +385,7 @@ export async function handleModal(ctx: AppContext, i: ModalSubmitInteraction<'ca
   const p = parseCustomId(i.customId);
   if (!p) return replyError(ctx, i, 'Unknown form.');
   if (p.ns === 'verify' && p.action === 'modal' && p.args[0]) return submitTextChallenge(ctx, i, p.args[0]);
+  if (p.ns === 'partner') return handleCommunityModal(ctx, i, p);
   if (p.ns === 'ein' && p.action === 'reportmodal') {
     const id = intArg(p, 0);
     const item = id !== null ? ctx.research.item(i.guildId, id) : undefined;

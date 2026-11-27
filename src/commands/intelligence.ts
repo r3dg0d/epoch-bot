@@ -1,3 +1,4 @@
+import { emojiResolver } from '../emojis/registry.js';
 import {
   ChannelType,
   InteractionContextType,
@@ -137,7 +138,7 @@ export const intelligenceCommand: Command = {
         const e = ok(
           ctx,
           'INTELLIGENCE NETWORK — STATUS',
-          `${ctx.settings.intelligenceEnabled(gid) ? (d.paused ? '◇ **Paused**' : '◈ **Operational**') : '◆ **Disabled**'} · uptime ${Math.round(d.uptimeMs / 3_600_000)}h`,
+          `${ctx.settings.intelligenceEnabled(gid) ? (d.paused ? `${emojiResolver.e('ein_offline', gid, '◇')}**Paused**` : `${emojiResolver.e('ein_online', gid, '◈')}**Operational**`) : `${emojiResolver.e('ein_offline', gid, '◆')}**Disabled**`} · uptime ${Math.round(d.uptimeMs / 3_600_000)}h`,
         );
         field(e, 'Sources', `${d.sourcesActive} active · ${d.sourcesFailing.length} failing`, true);
         field(
@@ -519,7 +520,7 @@ export const researchCommand: Command = {
       case 'digest': {
         const kind = (i.options.getString('period') ?? 'daily') as 'daily' | 'weekly' | 'monthly';
         const report = await ctx.intelligence.briefings.build(gid, kind);
-        return i.editReply({ embeds: reportEmbeds(ctx.cfg, report), allowedMentions: { parse: [] } });
+        return i.editReply({ embeds: reportEmbeds(ctx.cfg, report, gid), allowedMentions: { parse: [] } });
       }
       case 'subscribe':
       case 'unsubscribe': {
@@ -1051,7 +1052,7 @@ export const briefingCommand: Command = {
     }
     const report = await ctx.intelligence.briefings.build(i.guildId, kind);
     return i.editReply({
-      embeds: reportEmbeds(ctx.cfg, report).slice(0, 10),
+      embeds: reportEmbeds(ctx.cfg, report, i.guildId).slice(0, 10),
       allowedMentions: { parse: [] },
     });
   },

@@ -128,6 +128,24 @@ const siSchema = z.object({
   allowPrivateEndpoint: boolish.default(false),
   models: modelRoles.default({}),
   fallbackModels: z.array(z.string()).default([]),
+  /**
+   * Zero-cost mode: every remote model must be verified as free (all published price components = 0)
+   * in OpenRouter's live model catalog before each call; unknown pricing fails closed.
+   */
+  zeroCost: boolish.default(true),
+  /** Purposes the small local model may serve (never deep analysis). */
+  localPurposes: z
+    .array(z.enum(['assistant', 'classification', 'summarization', 'verification', 'analysis', 'briefing']))
+    .default(['classification']),
+  /** Request budgets (free tiers are rate-limited per day): attempts, including failures. */
+  requestBudgets: z
+    .object({
+      perProviderPerDay: intish(1, 100_000).default(800),
+      perModelPerDay: intish(1, 100_000).default(250),
+    })
+    .default({ perProviderPerDay: 800, perModelPerDay: 250 }),
+  /** OpenRouter reasoning: 'off' keeps reasoning models from spending max_tokens on hidden thoughts. */
+  reasoning: z.enum(['off', 'low', 'medium', 'high', 'default']).default('off'),
   /** Optional secondary local provider used when the primary is down or the budget is exhausted. */
   localFallback: z
     .object({
@@ -168,8 +186,55 @@ const intelligenceSchema = z.object({
       daily: z.string().default('0 9 * * *'),
       weekly: z.string().default('0 10 * * 0'),
       monthly: z.string().default('0 10 1 * *'),
+      annual: z.string().default('0 10 1 1 *'),
     })
-    .default({ daily: '0 9 * * *', weekly: '0 10 * * 0', monthly: '0 10 1 * *' }),
+    .default({ daily: '0 9 * * *', weekly: '0 10 * * 0', monthly: '0 10 1 * *', annual: '0 10 1 1 *' }),
+  /** Time zone for briefing schedules and reporting periods (DST-aware). */
+  briefingTimezone: z.string().default('America/Los_Angeles'),
+  /** On a day with no qualifying developments: post a compact edition, or skip. */
+  quietDay: z.enum(['compact', 'skip']).default('compact'),
+  /** EPOCH 2.0 editorial priority: dimension weights (sum to 1) and publication bands. */
+  editorial: z
+    .object({
+      weights: z
+        .object({
+          impact: numish(0, 1).default(0.3),
+          evidence: numish(0, 1).default(0.25),
+          novelty: numish(0, 1).default(0.2),
+          relevance: numish(0, 1).default(0.15),
+          maturity: numish(0, 1).default(0.1),
+        })
+        .default({ impact: 0.3, evidence: 0.25, novelty: 0.2, relevance: 0.15, maturity: 0.1 }),
+      bands: z
+        .object({
+          archive: intish(0, 100).default(40),
+          topic: intish(0, 100).default(60),
+          daily: intish(0, 100).default(75),
+          major: intish(0, 100).default(85),
+          flash: intish(0, 100).default(92),
+        })
+        .default({ archive: 40, topic: 60, daily: 75, major: 85, flash: 92 }),
+    })
+    .default({
+      weights: { impact: 0.3, evidence: 0.25, novelty: 0.2, relevance: 0.15, maturity: 0.1 },
+      bands: { archive: 40, topic: 60, daily: 75, major: 85, flash: 92 },
+    }),
+  /** Ordinary topic posts per hour across the server (target ceiling; maxPostsPerHour stays the hard cap). */
+  ordinaryPerHour: intish(1, 200).default(4),
+  perChannelPerHour: intish(1, 60).default(2),
+  /** Per-source posts per hour — prevents one organisation dominating a channel. */
+  perSourcePerHour: intish(1, 60).default(2),
+  /** Items older than this are not announced in topic channels (still archived and briefing-eligible). */
+  staleHours: intish(1, 24 * 60).default(72),
+  flashCooldownHours: intish(0, 168).default(6),
+  /** Ordinary posts wait out quiet hours (briefing timezone); FLASH and briefings are unaffected. */
+  quietHours: z
+    .object({
+      enabled: boolish.default(false),
+      start: z.string().default('23:00'),
+      end: z.string().default('07:00'),
+    })
+    .default({ enabled: false, start: '23:00', end: '07:00' }),
   contactEmail: z.email().optional(),
   apiKeys: z
     .object({

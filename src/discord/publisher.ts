@@ -1,5 +1,7 @@
 import {
   ActionRowBuilder,
+  AttachmentBuilder,
+  type APIEmbed,
   ButtonBuilder,
   ButtonStyle,
   EmbedBuilder,
@@ -17,25 +19,92 @@ import {
   type MedicalStage,
 } from '../research/evidence.js';
 import type { PublishContext, Publisher } from '../research/publisher.js';
-import type { Report } from '../research/briefings.js';
+import type { Report, ReportKind } from '../research/briefings.js';
+import { renderEdition } from './editionRender.js';
 import type { ItemRow } from '../research/repository.js';
 import { DEFAULT_TOPICS, FAMILY_COLORS, FAMILY_LABELS } from '../research/topics.js';
 import { absTime, brandEmbed, field, LIMITS, sanitizeInline, truncate } from '../services/embeds.js';
+import { label } from '../research/editorial.js';
+import { emojiResolver, EVIDENCE_EMOJI } from '../emojis/registry.js';
 
 const familyOf = new Map(DEFAULT_TOPICS.map((t) => [t.slug, t.family]));
 const topicName = new Map(DEFAULT_TOPICS.map((t) => [t.slug, t.name]));
 const footerTag = (id: number) => `EIN-${id}`;
 
-export function itemEmbed(cfg: AppConfig, ctx: PublishContext): EmbedBuilder {
+/** Restrained palette: slate for major reports, a muted amber for verified FLASH, gray for corrections. */
+export const EIN_COLORS = { major: 0x3b5b8c, flash: 0xd9a441, correction: 0x8a8f98 } as const;
+
+/** EPOCH FLASH: exceptional, evidence-gated alert in the house format. */
+export function flashEmbed(cfg: AppConfig, ctx: PublishContext, guildId?: string): EmbedBuilder {
+  const { item, analysis, topics } = ctx;
+  const ed = ctx.editorial;
+  const e = new EmbedBuilder()
+    .setColor(EIN_COLORS.flash)
+    .setAuthor({
+      name: truncate(
+        `EPOCH FLASH · ${topics
+          .map((t) => topicName.get(t) ?? t)
+          .slice(0, 2)
+          .join(' / ')}`,
+        LIMITS.author,
+      ),
+    })
+    .setTitle(truncate(sanitizeInline(item.title), LIMITS.title))
+    .setURL(item.url)
+    .setTimestamp(new Date());
+  e.setDescription(
+    `${emojiResolver.e('ein_breakthrough', guildId)}**What happened**\n${truncate(sanitizeInline(analysis.summary), 900)}`,
+  );
+  field(e, 'Why it matters', analysis.whyItMatters ? sanitizeInline(analysis.whyItMatters) : null);
+  if (ed)
+    field(
+      e,
+      'Evidence',
+      `${label(ed.sourceClass)} · ${label(ed.verification)} · ${label(ed.maturity)}\nEditorial priority ${ed.total}/100`,
+    );
+  const numbers = analysis.keyFindings.filter((f) => /\d/.test(f)).slice(0, 4);
+  field(e, 'Key numbers', numbers.length ? numbers.map((f) => `• ${sanitizeInline(f)}`).join('\n') : null);
+  field(
+    e,
+    'What remains uncertain',
+    analysis.limitations.length
+      ? analysis.limitations
+          .slice(0, 4)
+          .map((f) => `• ${sanitizeInline(f)}`)
+          .join('\n')
+      : 'Not yet assessed.',
+  );
+  field(e, 'Primary sources', primarySources(ctx));
+  e.setFooter({ text: `EPOCH Intelligence Network · EIN-${item.id} · FLASH · Not medical advice` });
+  return e;
+}
+
+/** Canonical link, persistent identifiers, and independent coverage of the same event. */
+function primarySources(ctx: PublishContext): string {
+  const { item } = ctx;
+  const ids = parseJson<Record<string, string>>(item.identifiers, {});
+  const lines = [`[${sanitizeInline(item.source_name)}](${item.url})`];
+  if (ids.doi) lines.push(`DOI [${ids.doi}](https://doi.org/${ids.doi})`);
+  if (ids.pmid) lines.push(`PMID [${ids.pmid}](https://pubmed.ncbi.nlm.nih.gov/${ids.pmid}/)`);
+  if (ids.nct) lines.push(`Trial [${ids.nct}](https://clinicaltrials.gov/study/${ids.nct})`);
+  if (ids.arxiv) lines.push(`arXiv [${ids.arxiv}](https://arxiv.org/abs/${ids.arxiv})`);
+  for (const r of ctx.related ?? [])
+    lines.push(`Also reported: [${truncate(sanitizeInline(r.source), 60)}](${r.url})`);
+  return lines.join('\n');
+}
+
+export function itemEmbed(cfg: AppConfig, ctx: PublishContext, guildId?: string): EmbedBuilder {
+  if (ctx.flash) return flashEmbed(cfg, ctx, guildId);
+  const em = (name: string) => emojiResolver.e(name, guildId);
   const { item, analysis, topics } = ctx;
   const family = familyOf.get(topics[0] ?? '') ?? 'emerging';
   const detail = parseJson<{ medicalStage?: MedicalStage | null; caps?: string[] }>(item.score_detail, {});
   const evidence = (item.evidence as Evidence) ?? 'unverified';
   const e = new EmbedBuilder()
-    .setColor(ctx.breakthrough ? cfg.branding.colors.warning : FAMILY_COLORS[family])
+    .setColor(ctx.breakthrough ? EIN_COLORS.major : FAMILY_COLORS[family])
     .setAuthor({
       name: truncate(
-        `${ctx.breakthrough ? '◆ MAJOR DEVELOPMENT · ' : '◈ '}${FAMILY_LABELS[family].toUpperCase()} · ${topics
+        `${ctx.followUpOf ? 'UPDATE · ' : ''}${ctx.breakthrough ? '◆ MAJOR DEVELOPMENT · ' : '◈ '}${FAMILY_LABELS[family].toUpperCase()} · ${topics
           .map((t) => topicName.get(t) ?? t)
           .slice(0, 3)
           .join(' / ')}`,
@@ -67,7 +136,21 @@ export function itemEmbed(cfg: AppConfig, ctx: PublishContext): EmbedBuilder {
           .join('\n')
       : null,
   );
-  field(e, 'Evidence', EVIDENCE_LABELS[evidence], true);
+  if (ctx.editorial) {
+    const ed = ctx.editorial;
+    field(
+      e,
+      'Evidence',
+      `${em(EVIDENCE_EMOJI[evidence]?.name ?? 'evidence_low')}${label(ed.sourceClass)}\n${label(ed.verification)} · ${label(ed.maturity)}`,
+      true,
+    );
+  } else
+    field(
+      e,
+      'Evidence',
+      `${em(EVIDENCE_EMOJI[evidence]?.name ?? 'evidence_low')}${EVIDENCE_LABELS[evidence]}`,
+      true,
+    );
   field(
     e,
     'Development stage',
@@ -77,7 +160,9 @@ export function itemEmbed(cfg: AppConfig, ctx: PublishContext): EmbedBuilder {
   field(
     e,
     'Significance',
-    `${item.score ?? '—'}/100 · ${ctx.scoreLabel}\n-# Editorial assessment, not a scientific measurement`,
+    ctx.editorial
+      ? `${ctx.breakthrough ? em('ein_breakthrough') : ''}${ctx.editorial.total}/100 · ${ctx.scoreLabel}\n-# Impact ${ctx.editorial.dimensions.impact} · evidence ${ctx.editorial.dimensions.evidence} · novelty ${ctx.editorial.dimensions.novelty} · relevance ${ctx.editorial.dimensions.relevance} · maturity ${ctx.editorial.dimensions.maturity} (of 10). Editorial assessment, not a scientific measurement`
+      : `${ctx.breakthrough ? em('ein_breakthrough') : ''}${item.score ?? '—'}/100 · ${ctx.scoreLabel}\n-# Editorial assessment, not a scientific measurement`,
     true,
   );
   field(e, 'Published', item.published_at ? absTime(item.published_at) : 'Unknown', true);
@@ -132,67 +217,11 @@ export function itemButtons(item: ItemRow): ActionRowBuilder<ButtonBuilder>[] {
   ];
 }
 
-export function reportEmbeds(cfg: AppConfig, r: Report): EmbedBuilder[] {
-  const period = `${new Date(r.periodStart).toISOString().slice(0, 10)} → ${new Date(r.periodEnd).toISOString().slice(0, 10)}`;
-  const head = brandEmbed(cfg, { title: r.title, color: cfg.branding.colors.violet });
-  if (r.empty) {
-    head.setDescription(
-      `**${period}**\n\nNo developments met the publication threshold in this period. ${r.stats.considered} item(s) were reviewed. EPOCH does not fill briefings with low-quality material.`,
-    );
-    return [head];
-  }
-  head.setDescription(
-    truncate(
-      `**${period}** · ${r.stats.published} development(s) from ${r.stats.considered} reviewed${r.stats.corrections ? ` · ${r.stats.corrections} correction(s)` : ''}\n\n` +
-        '**Most significant developments** *(measured — from the archive)*\n' +
-        r.highlights
-          .map(
-            (h) => `• [${sanitizeInline(h.title).slice(0, 110)}](${h.url}) — ${h.score}/100 · ${h.evidence}`,
-          )
-          .join('\n'),
-      LIMITS.description,
-    ),
-  );
-  const embeds = [head];
-  const body = brandEmbed(cfg, { color: cfg.branding.colors.cyan });
-  for (const s of r.sections.slice(0, 8))
-    field(
-      body,
-      s.label,
-      s.entries.map((x) => `• [${sanitizeInline(x.title).slice(0, 90)}](${x.url}) · ${x.score}`).join('\n'),
-    );
-  field(
-    body,
-    'Research worth reading',
-    r.readingList
-      .map((x) => `• [${sanitizeInline(x.title).slice(0, 90)}](${x.url}) · ${x.evidence}`)
-      .join('\n'),
-  );
-  field(
-    body,
-    'Upcoming milestones',
-    r.upcoming
-      .map((u) => `• ${absTime(u.date)} — [${sanitizeInline(u.title).slice(0, 80)}](${u.url})`)
-      .join('\n'),
-  );
-  field(
-    body,
-    'Limitations, setbacks & corrections',
-    r.limitations.map((x) => `• [${sanitizeInline(x.title).slice(0, 90)}](${x.url})`).join('\n'),
-  );
-  if (body.data.fields?.length) embeds.push(body);
-  if (r.overview) {
-    const syn = brandEmbed(cfg, {
-      title: 'Synthesis & emerging trends',
-      description: truncate(sanitizeInline(r.overview), 2000),
-      color: cfg.branding.colors.silver,
-      footer:
-        'SI-written synthesis of the items above. Statements prefixed “Forecast:” are projections, not measurements.',
-    });
-    field(syn, 'Trends', r.trends.map((t) => `• ${sanitizeInline(t)}`).join('\n'));
-    embeds.push(syn);
-  }
-  return embeds;
+/** Render an edition for previews (header + sections; first 10 embeds). */
+export function reportEmbeds(_cfg: AppConfig, r: Report, guildId?: string): APIEmbed[] {
+  return renderEdition(r, guildId ?? '')
+    .messages.flat()
+    .slice(0, 10);
 }
 
 /** Discord implementation of the EIN publisher. Mentions are disabled except explicitly approved role pings. */
@@ -223,7 +252,10 @@ export class DiscordPublisher implements Publisher {
   async announce(guildId: string, channelId: string, ctx: PublishContext): Promise<string> {
     const ch = await this.channel(guildId, channelId);
     const payload: MessageCreateOptions = {
-      embeds: [itemEmbed(this.cfg, ctx)],
+      ...(ctx.followUpOf && ctx.followUpOf.channelId === channelId
+        ? { reply: { messageReference: ctx.followUpOf.messageId, failIfNotExists: false } }
+        : {}),
+      embeds: [itemEmbed(this.cfg, ctx, guildId)],
       components: itemButtons(ctx.item),
       allowedMentions: { parse: [], roles: ctx.mentionRoleIds },
       ...(ctx.mentionRoleIds.length ? { content: ctx.mentionRoleIds.map((r) => `<@&${r}>`).join(' ') } : {}),
@@ -269,7 +301,7 @@ export class DiscordPublisher implements Publisher {
     field(
       base,
       `⚠ ${kind[0]!.toUpperCase()}${kind.slice(1)} notice`,
-      `${sanitizeInline(note)}\n-# Updated ${absTime(Date.now())}`,
+      `${emojiResolver.e(kind === 'retraction' ? 'retracted' : 'ein_correction', guildId)}${sanitizeInline(note)}\n-# Updated ${absTime(Date.now())}`,
     );
     await msg.edit({ embeds: [base], allowedMentions: { parse: [] } });
   }
@@ -285,7 +317,7 @@ export class DiscordPublisher implements Publisher {
     const ch = await this.channel(guildId, channelId);
     const e = brandEmbed(this.cfg, {
       title: `${kind.toUpperCase()}: ${truncate(sanitizeInline(item.title), 200)}`,
-      description: `${sanitizeInline(note)}\n\n[Original source](${item.url})`,
+      description: `${emojiResolver.e(kind === 'retraction' ? 'retracted' : 'ein_correction', guildId)}${sanitizeInline(note)}\n\n[Original source](${item.url})`,
       color: this.cfg.branding.colors.danger,
       footer: `EPOCH Intelligence Network · ${footerTag(item.id)} · correction`,
     });
@@ -323,15 +355,33 @@ export class DiscordPublisher implements Publisher {
     await ch.send({ embeds: [e], components: [row], allowedMentions: { parse: [] } });
   }
 
-  async postReport(
-    guildId: string,
-    channelId: string,
-    _kind: 'daily' | 'weekly' | 'monthly',
-    report: unknown,
-  ): Promise<string> {
+  /**
+   * Post an edition: the header in the channel (with a Markdown export for monthly/annual editions),
+   * deeper sections in a thread when the edition is long. Mentions are never parsed.
+   */
+  async postReport(guildId: string, channelId: string, kind: ReportKind, report: unknown): Promise<string> {
     const ch = await this.channel(guildId, channelId);
-    return (
-      await ch.send({ embeds: reportEmbeds(this.cfg, report as Report), allowedMentions: { parse: [] } })
-    ).id;
+    const r = renderEdition(report as Report, guildId);
+    const [first, ...rest] = r.messages;
+    const files =
+      kind === 'monthly' || kind === 'annual'
+        ? [
+            new AttachmentBuilder(Buffer.from(r.markdown), {
+              name: `${(report as Report).title.toLowerCase().replace(/[^a-z]+/g, '-')}-edition-${(report as Report).edition}.md`,
+            }),
+          ]
+        : [];
+    const head = await ch.send({ embeds: first ?? [], files, allowedMentions: { parse: [] } });
+    if (!rest.length) return head.id;
+    let target: SendableChannels = ch;
+    if (r.threadName && 'startThread' in head) {
+      try {
+        target = await head.startThread({ name: r.threadName, autoArchiveDuration: 10080 });
+      } catch {
+        target = ch; // no thread permission: continue in the channel
+      }
+    }
+    for (const embeds of rest) await target.send({ embeds, allowedMentions: { parse: [] } });
+    return head.id;
   }
 }

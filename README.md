@@ -24,10 +24,11 @@ EPOCH provisions an entire Discord server with one command, verifies new members
 8. [Moderation](#moderation)
 9. [EPOCH Intelligence (SI assistant)](#epoch-intelligence-si-assistant)
 10. [EPOCH Intelligence Network (research)](#epoch-intelligence-network-research)
-11. [Backup and recovery](#backup-and-recovery)
-12. [Security and privacy](#security-and-privacy)
-13. [Troubleshooting](#troubleshooting)
-14. [Development](#development)
+11. [Custom emoji collection](#custom-emoji-collection)
+12. [Backup and recovery](#backup-and-recovery)
+13. [Security and privacy](#security-and-privacy)
+14. [Troubleshooting](#troubleshooting)
+15. [Development](#development)
 
 Full command reference: **[docs/commands.md](docs/commands.md)** · Architecture: **[docs/architecture.md](docs/architecture.md)** · Security model: **[docs/security.md](docs/security.md)**
 
@@ -42,6 +43,7 @@ Full command reference: **[docs/commands.md](docs/commands.md)** · Architecture
 | **Moderation** | Warn / timeout / kick / ban / unban / purge / lock / unlock / slowmode / report / case / history / appeal, numbered persistent cases, hierarchy checks, escalation (only reversible timeouts are automatic; anything heavier goes to the review queue), anti-spam (bursts, duplicates, mention spam, phishing-link heuristics), raid lockdown with exact permission snapshot/restore, one-click false-positive recovery. |
 | **EPOCH Intelligence** | Optional SI assistant: `/ask` `/explain` `/summarize` `/debate` `/forecast`. Per-user limits, budgets, channel allowlists, opt-out, prompt-injection boundaries. It has **no tools and no Discord privileges** — it can only return sanitised text. |
 | **Intelligence Network** | 12 source adapters (RSS/Atom, arXiv, PubMed, Europe PMC, Crossref, OpenAlex, Semantic Scholar, ClinicalTrials.gov, bioRxiv/medRxiv, GitHub releases, public web pages with robots.txt, SearXNG web search) → dedup → classification across 47 topics → evidence grading → optional SI analysis → significance scoring → routing → Discord embeds → FTS5 research library. Daily briefing, weekly *State of Civilization*, monthly report, corrections workflow, review queue for exceptional claims. |
+| **Custom emojis** | 136 original emojis (126 static, 10 animated) drawn as vector code in the emblem's ivory-and-obsidian style, rendered to validated 128×128 PNG/GIF assets. `/emoji setup` detects free slots, recommends a preset and uploads after confirmation; reruns are idempotent and never touch other emojis. EPOCH's own messages use them with plain-text fallbacks. |
 | **Engagement** | Native Discord polls, scheduled events, anonymous suggestions, statistics, profiles, discussion topics, feedback. No streaks, no unsolicited DMs, no manipulative mechanics. |
 
 ---
@@ -105,9 +107,9 @@ EPOCH must have **its own** Discord application — never reuse another bot's to
 
 ## Permissions and intents
 
-**Gateway intents:** `Guilds`, `GuildMembers` *(privileged — join verification, raid detection)*, `GuildMessages`, `MessageContent` *(privileged — anti-spam and phishing-link heuristics; content is inspected in memory and never stored except for 30-day false-positive recovery copies of removed messages)*, `GuildModeration`.
+**Gateway intents:** `Guilds`, `GuildMembers` *(privileged — join verification, raid detection)*, `GuildMessages`, `MessageContent` *(privileged — anti-spam and phishing-link heuristics; content is inspected in memory and never stored except for 30-day false-positive recovery copies of removed messages)*, `GuildModeration`, `GuildExpressions` *(emoji deletions keep the emoji registry accurate)*, `GuildInvites` *(invite create/delete events keep recruitment attribution accurate; not privileged)*.
 
-**Bot permissions (no Administrator):** View Channels, Manage Channels, Manage Roles, Manage Server (AutoMod, server identity), Manage Events, Create Events, Kick, Ban, Moderate Members (timeouts), View Audit Log, Send Messages (+ in threads), Create Public Threads, Manage Threads, Manage Messages, Embed Links, Attach Files, Read Message History, Add Reactions, Mention Everyone *(only to ping opt-in notification roles; every message sets `allowedMentions` explicitly and EPOCH never pings @everyone)*, Connect, Speak, Stream, Use Voice Activity, Move Members, Mute Members.
+**Bot permissions (no Administrator):** View Channels, Manage Channels, Manage Roles, Manage Server (AutoMod, server identity), Manage Events, Create Events, Kick, Ban, Moderate Members (timeouts), View Audit Log, Send Messages (+ in threads), Create Public Threads, Manage Threads, Manage Messages, Embed Links, Attach Files, Read Message History, Add Reactions, Mention Everyone *(only to ping opt-in notification roles; every message sets `allowedMentions` explicitly and EPOCH never pings @everyone)*, Connect, Speak, Stream, Use Voice Activity, Move Members, Mute Members, Create Expressions *(upload the emoji collection, and edit or delete only the emojis EPOCH created — Discord: “Create Guild Emoji requires the `CREATE_GUILD_EXPRESSIONS` permission”; EPOCH deliberately does not request Manage Expressions, which would let it edit everyone's emojis)*.
 
 Why each one exists: a role can only grant permissions its creator holds, and channel overwrites can only allow/deny permissions EPOCH itself has. `/setup` reports any missing permission as a blocker before touching anything.
 
@@ -315,6 +317,96 @@ NCBI_API_KEY= SEMANTIC_SCHOLAR_API_KEY=   # optional: higher rate limits
 
 Check your sources against the live APIs at any time: `epoch-check-sources` (Nix) or `node dist/scripts/check-sources.js`.
 
+### EPOCH 2.0
+
+- **Zero-cost policy:** with `si.zeroCost` (default on), every remote route is checked against the live OpenRouter model catalog before use. Only allowlisted models whose prompt *and* completion price are exactly 0 are called; unknown pricing, a missing model or a catalog older than 48 h **fails closed**. Per-provider/per-model daily request budgets, circuit breakers with backoff, and an audit log (`si_route_events`) apply on top. These are application guards: also set a **$0 credit limit on the provider key** — EPOCH cannot enforce that for you. `/epoch budget` shows the ledger and OpenRouter's own reported usage.
+- **Evidence taxonomy (three axes):** source type (peer-reviewed, preprint, regulatory, trial registry, official lab/vendor, journalism, social…), verification status (verified primary, corroborated, single-source, unverified, disputed, retracted), and field maturity (e.g. preclinical → phase 3 → approved). Social posts are discovery leads only and never count as corroboration.
+- **Events:** reports are clustered into canonical events by persistent identifiers (DOI/PMID/NCT/arXiv) and text similarity. Syndicated copies are separated from independent coverage; later developments are posted as UPDATE replies to the original.
+- **Editorial score (0–100):** significance 30, evidence 25, novelty 20, impact 15, relevance 10. Bands: < 40 reject, 40–59 archive, 60–74 topic channel, 75–84 daily selection, 85–91 major, ≥ 92 EPOCH FLASH. Gates cap the band (no model analysis → archive only; preprints/preclinical medicine → below major; major needs a primary source; FLASH needs corroboration, replication or a regulator, plus review for medical claims).
+- **Rate management:** ≤ 12 posts/hour hard cap, ordinary ≤ 4/hour, ≤ 2 per channel and per source per hour, FLASH cooldown, optional quiet hours, stale items expire (72 h) instead of flooding a backlog.
+- **Verification:** Crossref (`updated-by`, incl. Retraction Watch), PubMed publication types, ClinicalTrials.gov v2 and arXiv. Published items are re-checked weekly (06:30); retractions and corrections are applied publicly via the correction log.
+- **Editions** (America/Los_Angeles, DST-correct): *EPOCH FLASH*, *The Daily Signal* (09:00), *State of Civilization* (Sunday 10:00), *The Frontier Report* (1st, 10:00), *The Human Epoch* (1 January). Long editions post a header plus a thread and attach a Markdown copy. Model synthesis is grounded in the stored records; cross-links citing unknown items are discarded.
+- **Trackers:** 12 longitudinal trackers (AGI, ASI, recursive self-improvement, cellular reprogramming, human longevity trials, senolytics, BCIs, humanoid robotics, lunar infrastructure, Mars, fusion power, quantum error correction). They start empty, are versioned from published milestones, list standing limitations, and never carry completion percentages.
+- **Commands:** `/briefing daily|weekly|monthly|annual|preview|latest|schedule`, `/research query|paper|verify|related`, `/intel topic|search|timeline|compare|watchlist|trending`, `/source status|enable|disable` (plus the existing ones), `/epoch statistics|queue|health|budget|models|corrections`. See [docs/commands.md](docs/commands.md).
+- **Discovery layer:** Mastodon hashtag RSS and Hacker News (Algolia API) — free official endpoints, no X/Reddit scraping, no paid APIs.
+
+## Custom emoji collection
+
+![Contact sheet](assets/emojis/previews/contact-sheet.png)
+
+**136 original emojis**, all drawn as vector code in `src/emojis/catalog/*.ts`. None are renderings of Unicode emoji or stock art.
+
+| Category | Count | Examples |
+|---|---|---|
+| Branding | 8 | `:epoch:` `:epoch_ivory:` `:epoch_gold:` `:epoch_founder:` `:epoch_verified:` `:epoch_intelligence:` `:epoch_ascension:` `:epoch_infinity:` |
+| Synthetic intelligence | 15 | `:si:` `:agi:` `:asi:` `:singularity:` `:local_si:` `:agent:` … |
+| Transhumanism & longevity | 15 | `:transhumanism:` `:longevity:` `:lev:` `:dna:` `:cryonics:` `:bci:` … |
+| Digital transcendence | 12 | `:mind_upload:` `:simulation:` `:full_dive:` `:digital_soul:` … |
+| Philosophy | 12 | `:eacc:` `:cosmism:` `:extropy:` `:optimism:` `:ascension:` … |
+| Science & space | 20 | `:breakthrough:` `:peer_reviewed:` `:preprint:` `:dyson_sphere:` `:kardashev:` … |
+| Reactions | 27 | `:based:` `:we_are_so_back:` `:its_over:` `:copium:` `:hopium:` `:source_please:` the Synth faces, `:2030:` … |
+| EIN functional | 17 | `:ein_online:` `:ein_scanning:` `:evidence_high/medium/low:` `:clinical_trial:` `:retracted:` … |
+| Animated | 10 | `:epoch_pulse:` `:singularity_spin:` `:asi_awaken:` `:dna_rotate:` `:ein_processing:` `:infinity_loop:` … |
+
+**Design system.**
+- **Palette:** warm ivory `#F0EEE6`, obsidian `#0A0A0A`, platinum/silver, and restrained accents (gold, signal blue, violet, bio green, amber, ember).
+- **Shared stroke weights.**
+- **Obsidian keyline:** every form carries one, like the emblem itself, so ivory artwork stays legible on Discord's light themes.
+- **Safe area:** a uniform 4 px.
+- **Branded emojis:** use the emblem *vectorised from the original artwork* (potrace), not a redrawing.
+- **Reactions:** share a recurring mascot, the Synth, a visored synthetic head with the emblem's spire as its antenna.
+
+**Pipeline.** `npm run emojis:generate` renders the catalog and writes:
+- `assets/emojis/source/` (SVG)
+- `generated/static|animated/` (128×128 PNG/GIF)
+- `manifest.json` (name, description, category, paths, SHA-256, priority, install rank, presets)
+- `previews/` (contact sheets showing 128 px, plus 48/22/16 px on light and dark backgrounds)
+
+The pipeline details:
+- **Deterministic rendering:** resvg rasterises, and a built-in PNG encoder makes the output deterministic. `npm run emojis:check` and the test suite verify that the committed assets are byte-identical to the generator's output.
+- **GIFs:** they share one palette per animation, and their 1-bit transparency is matted against the obsidian keyline.
+- **Validation:** Discord limits (128×128, ≤ 256 KiB, valid names), transparency, padding and ink coverage, near-duplicate designs (translation-tolerant visual signatures), and flashing (WCAG three-flash rule, luminance step limits).
+- **Your own art:** for any other artwork, such as from an image model, add a definition that returns raw SVG, or replace a PNG and update the manifest. The default pipeline needs no paid service.
+
+**Installing.**
+
+| Command | What it does |
+|---|---|
+| `/emoji setup` | Counts free static/animated slots (boost tier: 50/100/150/250 each), recommends the largest preset that fits, shows the plan, uploads after confirmation |
+| `/emoji preview` | The same plan, read-only, with the contact sheet attached |
+| `/emoji install preset:… \| names:…` | Install a preset (Essential ≈25, Standard ≈50, Complete = all incl. animated) or specific emojis |
+| `/emoji sync` | Reconcile with Discord and replace EPOCH emojis whose artwork changed |
+| `/emoji repair` | Re-upload EPOCH emojis deleted on Discord, finish interrupted uploads, restore renamed ones |
+| `/emoji remove names:… \| all` | Delete emojis **EPOCH installed** (never anyone else's) |
+| `/emoji list` · `/emoji status` | Collection with install state · capacity, drift and the last run |
+| `/emoji regenerate` | Re-render everything from source and verify the packaged assets |
+| `/emoji export` | Zip of every asset plus a manifest with this server's emoji IDs |
+
+`target: EPOCH application` installs into the bot's own application emojis (2000 slots, usable only in EPOCH's messages) instead of the server. This suits the EIN functional set when server slots are scarce. `/setup run emojis:<preset>` offers the emoji plan right after provisioning.
+
+**Safety.**
+- **Idempotent:** installed emojis are recorded (`emoji_registry`: ID, asset hash, status).
+- **Name collisions:** a name already used by someone else's emoji is a conflict and is skipped, never overwritten.
+- **Interrupted uploads:** each upload is preceded by a `pending` marker. An upload whose response was lost is found and adopted rather than retried into a duplicate.
+- **Capacity:** "server full" errors stop further uploads of that kind.
+- **Rate limits:** Discord's per-server emoji rate limits are respected through discord.js's queue.
+- **Boosts:** EPOCH never buys boosts.
+
+**In bot messages.** These all use the custom emojis when they are installed and plain text otherwise:
+- EIN posts (evidence class, breakthrough, corrections, retractions)
+- Briefings
+- The verification success message
+- Moderation case embeds
+- `/intelligence status`
+
+## Community growth & utilities
+
+The **◈ UTILITIES** category (#bump, #bot-commands, #epoch-assistant, #server-partnerships) carries compliant
+server-directory promotion (manual bumps only — EPOCH never bumps or votes), opt-in bump reminders, a live
+dashboard and leaderboards, invite-based recruitment attribution, growth reports, the EPOCH Assistant channel and
+the partnership workflow. Start with `/setup utilities` (preview → confirm). Full documentation, every command and
+the required manual administrator actions: [docs/community.md](docs/community.md).
+
 ## Backup and recovery
 
 - **Automatic:** a consistent SQLite snapshot (`VACUUM INTO`) is written daily to `BACKUP_DIR` (default `<dataDir>/backups`), mode 0600, keeping the newest 14.
@@ -349,7 +441,7 @@ npm run check          # typecheck + lint + prettier + tests + build
 npm test               # vitest
 ```
 
-Tests are **mocked**: Discord is replaced by an in-memory guild implementing the provisioning gateway, model providers by stubs or a local fake OpenAI-compatible server, and research sources by fixtures. They cover provisioning idempotency and crash recovery, permission calculation, verification (success, failure, expiry, replay, cooldown, review), authorisation and hierarchy, lockdown restore, migrations, configuration, SSRF, the SI gateway (fallbacks, budgets, invalid output), deduplication, classification, evidence, scoring caps, the full intelligence pipeline (prompt injection, posting limits, pause, restart recovery, crash-safe publishing, corrections, briefings) and the scheduler. See [docs/architecture.md](docs/architecture.md#testing) for what still requires live testing on a real server.
+Tests are **mocked**: Discord is replaced by an in-memory guild implementing the provisioning gateway, model providers by stubs or a local fake OpenAI-compatible server, and research sources by fixtures. They cover the emoji pipeline (rendering, PNG round-trip, GIF structure, transparency, validation, near-duplicates, flashing, reproducibility against the committed assets) and emoji installation (capacity, priority order, idempotency, conflicts with unrelated emojis, lost-response duplicate prevention, crash recovery, repair, sync, permissions), provisioning idempotency and crash recovery, permission calculation, verification (success, failure, expiry, replay, cooldown, review), authorisation and hierarchy, lockdown restore, migrations, configuration, SSRF, the SI gateway (fallbacks, budgets, invalid output), deduplication, classification, evidence, scoring caps, the full intelligence pipeline (prompt injection, posting limits, pause, restart recovery, crash-safe publishing, corrections, briefings) and the scheduler. See [docs/architecture.md](docs/architecture.md#testing) for what still requires live testing on a real server.
 
 ## License
 

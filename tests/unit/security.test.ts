@@ -91,6 +91,11 @@ describe('permission calculation', () => {
     const e = computeOverwrites('gate', 'text', ids).find((o) => o.id === 'E')!;
     expect(e.allow & P.ViewChannel).toBe(P.ViewChannel);
     expect(e.deny & P.SendMessages).toBe(P.SendMessages);
+    // No thread creation of either kind: members verify with the button or /verify, not by posting.
+    expect(e.deny & P.CreatePublicThreads).toBe(P.CreatePublicThreads);
+    expect(e.deny & P.CreatePrivateThreads).toBe(P.CreatePrivateThreads);
+    expect(e.allow & P.UseApplicationCommands).toBe(0n);
+    expect(e.deny & P.UseApplicationCommands).toBe(0n); // /verify stays usable
   });
   it('keeps staff channels invisible to members', () => {
     const ow = computeOverwrites('staff', 'text', ids);

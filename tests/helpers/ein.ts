@@ -109,6 +109,26 @@ export class StubProvider implements LlmProvider {
   }
 }
 
+/** A schema-valid model analysis (the stub analyst used by default in pipeline tests). */
+export const siAnswer = (over: Partial<Record<string, unknown>> = {}) =>
+  JSON.stringify({
+    summary:
+      'Astronomers report spectral features consistent with dimethyl sulfide; confirmation is pending.',
+    whyItMatters: 'A confirmed biosignature would be a major astrobiology milestone.',
+    keyFindings: ['Spectral features consistent with DMS'],
+    limitations: ['Single instrument; requires follow-up'],
+    claims: ['Possible DMS detection'],
+    methodology: null,
+    implications: null,
+    developmentStage: 'Early observation',
+    evidence: 'official-announcement',
+    medicalStage: null,
+    institutions: ['Imaginary Institute of Nowhere'],
+    corroboration: 'none-in-record',
+    significance: { novelty: 8, evidenceQuality: 5, impact: 8, maturity: 3, relevance: 80 },
+    ...over,
+  });
+
 export function einHarness(
   opts: {
     env?: Record<string, string>;
@@ -137,7 +157,10 @@ export function einHarness(
   for (const [k, v] of Object.entries(channels)) store.set(GUILD, `channel:${k}`, 'text', v);
   repo.ensureDefaults(GUILD);
   const publisher = new FakePublisher();
-  const gateway = opts.provider
+  // Default: a stub analyst returning valid analyses (unanalysed items are never published).
+  // Pass `provider: null` to run without any model.
+  const provider = opts.provider === undefined ? new StubProvider(() => siAnswer()) : opts.provider;
+  const gateway = provider
     ? new SiGateway(
         env.db,
         {
@@ -150,7 +173,8 @@ export function einHarness(
           },
         },
         env.log,
-        { primary: opts.provider },
+        { primary: provider },
+        () => now,
       )
     : null;
   const http = (url: string): Promise<FetchResult> => {

@@ -8,7 +8,7 @@ import {
   type GuildChannelCreateOptions,
   type OverwriteResolvable,
 } from 'discord.js';
-import type { Overwrite } from '../provisioning/permissions.js';
+import { LISTING_BOTS, type Overwrite } from '../provisioning/permissions.js';
 import type {
   AutoModInput,
   ChannelInput,
@@ -75,6 +75,12 @@ export class DiscordGuildGateway implements GuildGateway {
       g.members.fetchMe(),
     ]);
     const automod = await g.autoModerationRules.fetch().catch(() => new Map());
+    // One REST lookup per known listing bot (no member intent needed); absent bots simply 404.
+    const listing = (
+      await Promise.allSettled(
+        Object.keys(LISTING_BOTS).map((user) => g.members.fetch({ user, force: true })),
+      )
+    ).flatMap((r) => (r.status === 'fulfilled' ? [r.value.id] : []));
     return {
       id: g.id,
       name: g.name,
@@ -86,6 +92,7 @@ export class DiscordGuildGateway implements GuildGateway {
       botRoleId: me.roles.botRole?.id ?? null,
       botHighestPosition: me.roles.highest.position,
       botPermissions: me.permissions.bitfield,
+      listingBotIds: listing,
       roles: [...roles.values()].map((r) => ({
         id: r.id,
         name: r.name,
@@ -152,6 +159,7 @@ export class DiscordGuildGateway implements GuildGateway {
       permissionOverwrites: toResolvable(input.overwrites),
       reason,
       ...(input.parentId ? { parent: input.parentId } : {}),
+      ...(input.position !== undefined ? { position: input.position } : {}),
       ...(input.topic && input.kind !== 'voice' && input.kind !== 'category' ? { topic: input.topic } : {}),
       ...(input.rateLimit && input.kind !== 'voice' && input.kind !== 'category'
         ? { rateLimitPerUser: input.rateLimit }

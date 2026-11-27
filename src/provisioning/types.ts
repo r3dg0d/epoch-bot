@@ -42,6 +42,8 @@ export interface GuildSnapshot {
   botRoleId: string | null;
   botHighestPosition: number;
   botPermissions: bigint;
+  /** Server-listing bots (LISTING_BOTS) that are members of the guild. */
+  listingBotIds?: string[];
   roles: SnapRole[];
   channels: SnapChannel[];
   automodRules: SnapAutoModRule[];
@@ -62,6 +64,8 @@ export interface ChannelInput {
   topic?: string;
   rateLimit?: number;
   overwrites: Overwrite[];
+  /** Initial position (categories placed relative to an existing one). */
+  position?: number;
 }
 
 export interface AutoModInput {

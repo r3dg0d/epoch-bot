@@ -5,28 +5,9 @@ import { Corrections } from '../../src/research/corrections.js';
 import { parseFeed } from '../../src/research/sources/feeds.js';
 import { ProviderError } from '../../src/intelligence/providers/types.js';
 import { Scheduler } from '../../src/services/scheduler.js';
-import { einHarness, fixture, GUILD, ok200, StubProvider } from '../helpers/ein.js';
+import { einHarness, fixture, GUILD, ok200, siAnswer, StubProvider } from '../helpers/ein.js';
 
 // MOCKED integration: real SQLite + real pipeline stages; Discord publisher, model and HTTP are fakes.
-
-const siAnswer = (over: Partial<Record<string, unknown>> = {}) =>
-  JSON.stringify({
-    summary:
-      'Astronomers report spectral features consistent with dimethyl sulfide; confirmation is pending.',
-    whyItMatters: 'A confirmed biosignature would be a major astrobiology milestone.',
-    keyFindings: ['Spectral features consistent with DMS'],
-    limitations: ['Single instrument; requires follow-up'],
-    claims: ['Possible DMS detection'],
-    methodology: null,
-    implications: null,
-    developmentStage: 'Early observation',
-    evidence: 'official-announcement',
-    medicalStage: null,
-    institutions: ['Imaginary Institute of Nowhere'],
-    corroboration: 'none-in-record',
-    significance: { novelty: 8, evidenceQuality: 5, impact: 8, maturity: 3, relevance: 80 },
-    ...over,
-  });
 
 describe('intelligence pipeline (end to end)', () => {
   it('discovers, filters, routes and publishes exactly once', async () => {
@@ -96,47 +77,58 @@ describe('intelligence pipeline (end to end)', () => {
     expect(rows.every((r) => (r.score ?? 0) <= 90)).toBe(true);
   });
 
-  it('falls back to deterministic analysis when the model returns invalid output', async () => {
+  it('holds items for spaced re-analysis (never publishes unanalysed) when the model output is invalid', async () => {
     const provider = new StubProvider(() => 'this is not json');
     const h = einHarness({ provider, http: () => ok200(fixture('rss.xml')) });
     await h.pipeline.pollSource(h.source('Space', 'rss', 'priority', 0.95));
     await h.pipeline.drain();
-    const row = h.db.get<{ analysis: string }>(
-      "SELECT analysis FROM ein_items WHERE title LIKE 'Agency Telescope%'",
+    const row = h.db.get<{ analysis: string; status: string }>(
+      "SELECT analysis, status FROM ein_items WHERE title LIKE 'Agency Telescope%'",
     )!;
     expect((JSON.parse(row.analysis) as { method: string }).method).toBe('deterministic');
-    expect(h.publisher.posts.length).toBeGreaterThan(0);
+    expect(row.status).toBe('awaiting-analysis');
+    expect(h.publisher.posts).toHaveLength(0);
+    const calls = provider.calls.length;
+    // Bounded: three spaced retries, then the item is archived (still in the library, never auto-published).
+    for (let n = 0; n < 4; n++) {
+      h.tick(2 * 3_600_000 + 1000);
+      await h.pipeline.drain();
+    }
+    expect(provider.calls.length - calls).toBe(3);
+    expect(
+      h.db.get<{ status: string }>("SELECT status FROM ein_items WHERE title LIKE 'Agency Telescope%'")!
+        .status,
+    ).toBe('archived');
+    expect(h.publisher.posts).toHaveLength(0);
   });
 
-  it('retries transient provider outages before falling back', async () => {
+  it('holds items through a transient model outage and publishes once the model recovers', async () => {
+    let down = true;
     let calls = 0;
     const provider = new StubProvider(() => {
       calls++;
-      return new ProviderError('upstream 503', 'unavailable', true);
+      return down ? new ProviderError('upstream 503', 'unavailable', true) : siAnswer();
     });
     const h = einHarness({ provider });
     const s = h.source('Space', 'rss', 'priority', 0.95);
     h.pipeline.ingest(GUILD, s, parseFeed(fixture('rss.xml'), 'official', 1));
     await h.pipeline.drain();
-    expect(
-      h.db.get<{ status: string; attempts: number }>(
-        "SELECT status, attempts FROM ein_jobs WHERE stage = 'analyze'",
-      ),
-    ).toMatchObject({ status: 'queued', attempts: 1 });
-    for (let n = 0; n < 3; n++) {
-      h.tick(10 * 60_000);
-      await h.pipeline.drain();
-    }
-    expect(calls).toBe(3);
-    expect(
-      (
-        JSON.parse(
-          h.db.get<{ analysis: string }>('SELECT analysis FROM ein_items WHERE id = 1')!.analysis,
-        ) as {
-          method: string;
-        }
-      ).method,
-    ).toBe('deterministic');
+    expect(h.db.get<{ status: string }>('SELECT status FROM ein_items WHERE id = 1')!.status).toBe(
+      'awaiting-analysis',
+    );
+    expect(calls).toBe(1); // one attempt per item — the fallback chain is not hammered
+    expect(h.publisher.posts).toHaveLength(0);
+    down = false;
+    h.tick(2 * 3_600_000 + 1000);
+    await h.pipeline.drain();
+    expect(calls).toBe(2);
+    expect(h.publisher.posts.filter((p) => p.kind === 'canonical' && p.itemId === 1)).toHaveLength(1);
+    const a = JSON.parse(
+      h.db.get<{ analysis: string }>('SELECT analysis FROM ein_items WHERE id = 1')!.analysis,
+    ) as {
+      method: string;
+    };
+    expect(a.method).toBe('si');
   });
 
   it('holds exceptional claims for staff review until approved', async () => {
@@ -303,8 +295,10 @@ describe('briefings', () => {
     const b = new Briefings(h.repo, null, h.publisher, h.store, h.log, () => 40);
     const report = await b.build(GUILD, 'daily', h.now());
     expect(report.empty).toBe(true);
-    expect(report.highlights).toEqual([]);
-    expect(report.overview).toBeNull();
+    expect(report.top).toBeNull();
+    expect(report.stories).toEqual([]);
+    expect(report.overviewMethod).toBe('extractive');
+    expect(report.overview).toMatch(/No developments met/);
   });
 
   it('summarises archived developments and is idempotent per period', async () => {
@@ -315,8 +309,10 @@ describe('briefings', () => {
     const b = new Briefings(h.repo, null, h.publisher, h.store, h.log, () => 40);
     const first = await b.publish(GUILD, 'daily', h.now());
     expect(first.report.empty).toBe(false);
-    expect(first.report.highlights.length).toBeGreaterThan(0);
-    expect(first.report.sections[0]!.label).toBe('Space Exploration');
+    expect(first.report.top).not.toBeNull();
+    expect(first.report.title).toBe('THE DAILY SIGNAL');
+    expect(first.report.edition).toBe(1);
+    expect(first.report.sectors[0]!.label).toBe('Space Exploration');
     const second = await b.publish(GUILD, 'daily', h.now());
     expect(second.reused).toBe(true);
     expect(h.publisher.reports).toHaveLength(1);

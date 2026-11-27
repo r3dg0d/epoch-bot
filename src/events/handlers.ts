@@ -1,13 +1,21 @@
+import { FixReplies, fixXLinks } from '../services/linkFixer.js';
+import type { GuildSettings } from '../configuration/guildSettings.js';
 import {
   MessageFlags,
   PermissionFlagsBits,
   type Client,
+  type Guild,
   type GuildMember,
+  type ChatInputCommandInteraction,
   type Interaction,
   type Message,
   type NonThreadGuildBasedChannel,
   type PartialGuildMember,
 } from 'discord.js';
+import { syncGuildEmojis } from '../discord/emojiSync.js';
+import { onAssistantMessage } from '../community/assistantChannel.js';
+import { redirectFor } from '../community/channelPolicy.js';
+import { scheduleRefresh } from '../initialization/auto.js';
 import { COMMAND_MAP } from '../commands/index.js';
 import { enableLockdown } from '../commands/moderation.js';
 import { freshActor, logTo, ok, replyError, warn } from '../commands/util.js';
@@ -18,6 +26,14 @@ import { recordCase, reviewButtons } from '../moderation/actions.js';
 import { atLeast, requiredLevel } from '../security/authz.js';
 import { field, relTime, sanitizeInline, truncate } from '../services/embeds.js';
 
+async function onEmojisChanged(ctx: AppContext, guild: Guild) {
+  try {
+    if (await syncGuildEmojis(guild)) scheduleRefresh(ctx, guild, null, 'Custom emojis changed');
+  } catch (err) {
+    ctx.log.warn({ err: (err as Error).message, guildId: guild.id }, 'emoji sync failed');
+  }
+}
+
 export function registerEvents(ctx: AppContext, client: Client) {
   client.on('interactionCreate', (i) => void onInteraction(ctx, i));
   client.on(
@@ -25,11 +41,63 @@ export function registerEvents(ctx: AppContext, client: Client) {
     (m) => void onJoin(ctx, m).catch((err: unknown) => ctx.log.error({ err }, 'join handler failed')),
   );
   client.on('guildMemberRemove', (m) => void onLeave(ctx, m));
+  client.on('guildMemberUpdate', (before, after) => {
+    const verified = ctx.store.roleId(after.guild.id, 'verified');
+    if (verified && !before.partial && !before.roles.cache.has(verified) && after.roles.cache.has(verified))
+      ctx.community.onVerified(after.guild.id, after.id);
+  });
+  // Directory bots sometimes defer and then edit their reply: watch edits too (event IDs dedupe).
+  client.on('messageUpdate', (_old, m) => {
+    if (!m.author?.bot && !m.partial) return;
+    void (async () => {
+      const full = m.partial ? await m.fetch().catch(() => null) : m;
+      if (full?.author.bot) await ctx.community.onBotMessage(full);
+    })().catch((err: unknown) => ctx.log.warn({ err }, 'bot message update handler failed'));
+  });
+  const inviteSync = new Map<string, NodeJS.Timeout>();
+  const syncInvitesSoon = (g: Guild | null) => {
+    if (!g) return;
+    clearTimeout(inviteSync.get(g.id));
+    inviteSync.set(
+      g.id,
+      setTimeout(() => void ctx.community.syncInvites(g).catch(() => undefined), 3000).unref(),
+    );
+  };
+  client.on('inviteCreate', (inv) => syncInvitesSoon(inv.guild && 'members' in inv.guild ? inv.guild : null));
+  client.on('inviteDelete', (inv) => syncInvitesSoon(inv.guild && 'members' in inv.guild ? inv.guild : null));
   client.on(
     'messageCreate',
     (m) => void onMessage(ctx, m).catch((err: unknown) => ctx.log.warn({ err }, 'message handler failed')),
   );
   client.on('channelCreate', (c) => void onChannelCreate(ctx, c).catch(() => undefined));
+  client.on('emojiDelete', (e) => {
+    const row = ctx.emoji.registry.markMissingById(e.id);
+    if (row)
+      ctx.log.info({ guildId: e.guild.id, name: row.name }, 'EPOCH emoji deleted on Discord; marked missing');
+    void onEmojisChanged(ctx, e.guild);
+  });
+  client.on('emojiCreate', (e) => void onEmojisChanged(ctx, e.guild));
+  client.on('emojiUpdate', (_o, e) => void onEmojisChanged(ctx, e.guild));
+  client.on('messageDelete', (m) => {
+    const fixReply = linkReplies.take(m.id);
+    if (fixReply)
+      void client.channels
+        .fetch(fixReply.channelId)
+        .then((c) => (c?.isTextBased() ? c.messages.delete(fixReply.replyId) : undefined))
+        .catch(() => undefined);
+    if (ctx.community.markDeleted(m.id))
+      ctx.log.info({ messageId: m.id }, 'bump dashboard deleted; it is recreated on the next tick');
+    if (ctx.init.markDeleted(m.id))
+      ctx.log.info({ messageId: m.id }, 'managed channel message deleted; /initialize repair restores it');
+  });
+  const guideChanged = (g: Guild | null) =>
+    g && scheduleRefresh(ctx, g, ['server-guide'], 'Server structure changed', 60_000);
+  client.on('channelCreate', (c) => guideChanged(c.guild));
+  client.on('channelDelete', (c) => guideChanged('guild' in c ? c.guild : null));
+  client.on('channelUpdate', (o, c) => {
+    if ('guild' in c && 'name' in o && (o.name !== c.name || ('parentId' in o && o.parentId !== c.parentId)))
+      guideChanged(c.guild);
+  });
   client.on('guildCreate', (g) => ctx.log.info({ guildId: g.id, name: g.name }, 'joined guild'));
   client.on('error', (err) => ctx.log.error({ err }, 'discord client error'));
   client.on('warn', (msg) => ctx.log.warn(msg));
@@ -60,7 +128,27 @@ async function onInteraction(ctx: AppContext, i: Interaction) {
       const who = await freshActor(ctx, i);
       if (!atLeast(who.level, needed))
         return void (await replyError(ctx, i, `This requires **${needed}** access.`));
+      const community = ctx.settings.get(i.guildId).community;
+      if (community.commands.restrict && !atLeast(who.level, 'moderator')) {
+        const target = redirectFor(
+          i.commandName,
+          sub,
+          {
+            channelId: i.channelId,
+            parentId:
+              i.channel && 'parentId' in i.channel && i.channel.isThread() ? i.channel.parentId : null,
+          },
+          (k) => ctx.store.channelId(i.guildId, k),
+        );
+        if (target)
+          return void (await i.reply({
+            content: `That command lives in <#${target}> — run it there to keep the discussion channels clear.`,
+            flags: MessageFlags.Ephemeral,
+            allowedMentions: { parse: [] },
+          }));
+      }
       await cmd.execute(ctx, i, who);
+      await scheduleCleanup(ctx, i, community.commands.cleanupSeconds);
       ctx.log.debug({ cmd: i.commandName, sub, ms: Date.now() - started }, 'command handled');
       return;
     }
@@ -77,8 +165,20 @@ async function onInteraction(ctx: AppContext, i: Interaction) {
   }
 }
 
+/** Optionally delete EPOCH's own public command replies in #bot-commands after a delay (never members'). */
+async function scheduleCleanup(ctx: AppContext, i: ChatInputCommandInteraction<'cached'>, seconds: number) {
+  if (!seconds || (!i.replied && !i.deferred)) return;
+  if (!ctx.community.isChannel(i.guildId, i.channelId, null, 'bot-commands')) return;
+  const msg = await i.fetchReply().catch(() => null);
+  if (!msg || msg.flags.has(MessageFlags.Ephemeral) || msg.author.id !== ctx.client.user?.id) return;
+  setTimeout(() => void msg.delete().catch(() => undefined), seconds * 1000).unref();
+}
+
 async function onJoin(ctx: AppContext, m: GuildMember) {
   ctx.engagement.recordMembership(m.guild.id, 'joins');
+  await ctx.community
+    .onJoin(m)
+    .catch((err: unknown) => ctx.log.warn({ err }, 'recruitment attribution failed'));
   const res = await ctx.verification.onJoin(m.guild.id, m.id, m.user.createdTimestamp, m.user.bot);
   if (res.gated) {
     const e = ok(
@@ -116,9 +216,33 @@ async function onJoin(ctx: AppContext, m: GuildMember) {
 
 function onLeave(ctx: AppContext, m: GuildMember | PartialGuildMember) {
   ctx.engagement.recordMembership(m.guild.id, 'leaves');
+  ctx.community.onLeave(m.guild.id, m.id);
+}
+
+const linkReplies = new FixReplies();
+
+/** Reply with embed-friendly X/Twitter links (no pings) and hide the original's broken preview. */
+async function fixLinks(ctx: AppContext, m: Message<true>, g: GuildSettings) {
+  if (!g.links.fixTwitter || !m.content || !m.channel.isSendable()) return;
+  const fixes = fixXLinks(m.content, g.links.service);
+  if (!fixes.length) return;
+  const me = m.guild.members.me;
+  const perms = me ? m.channel.permissionsFor(me) : null;
+  if (!perms?.has([PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks])) return;
+  const reply = await m.reply({
+    content: fixes.map((f) => f.fixed).join('\n'),
+    allowedMentions: { parse: [], repliedUser: false },
+  });
+  linkReplies.set(m.id, m.channelId, reply.id);
+  if (perms.has(PermissionFlagsBits.ManageMessages)) await m.suppressEmbeds(true).catch(() => undefined);
 }
 
 async function onMessage(ctx: AppContext, m: Message) {
+  // Directory bots' public replies to members' manual /bump (authenticity checked by the provider bot ID).
+  if (m.inGuild() && m.author.bot && !m.webhookId && m.author.id !== ctx.client.user?.id) {
+    await ctx.community.onBotMessage(m);
+    return;
+  }
   if (!m.inGuild() || m.author.bot || m.webhookId || m.system) return;
   const gid = m.guildId;
   const g = ctx.settings.get(gid);
@@ -137,9 +261,16 @@ async function onMessage(ctx: AppContext, m: Message) {
       })
       .catch(() => undefined);
   }
-  if (!(g.moderation.antiSpam ?? ctx.cfg.moderation.antiSpam.enabled)) return;
+  const fix = async () => {
+    await fixLinks(ctx, m, g).catch((err: unknown) => ctx.log.debug({ err }, 'link fix failed'));
+    // Only messages that passed anti-spam reach the assistant.
+    await onAssistantMessage(ctx, m).catch((err: unknown) =>
+      ctx.log.warn({ err }, 'assistant message failed'),
+    );
+  };
+  if (!(g.moderation.antiSpam ?? ctx.cfg.moderation.antiSpam.enabled)) return fix();
   const member = m.member ?? (await m.guild.members.fetch(m.author.id).catch(() => null));
-  if (!member || member.permissions.has(PermissionFlagsBits.ManageMessages)) return;
+  if (!member || member.permissions.has(PermissionFlagsBits.ManageMessages)) return fix();
   const findings = ctx.spam.inspect(
     {
       guildId: gid,
@@ -151,7 +282,7 @@ async function onMessage(ctx: AppContext, m: Message) {
     },
     g.moderation.allowedLinkDomains ?? [],
   );
-  if (!findings.length) return;
+  if (!findings.length) return fix();
   const reasons = findings.map(describeFinding);
   const linkOnly = findings.every((f) => f.type === 'link');
   const shouldDelete = !linkOnly || ctx.cfg.moderation.antiSpam.suspiciousLinkAction === 'delete';

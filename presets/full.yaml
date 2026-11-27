@@ -12,4 +12,5 @@ categories:
   intelligence-network: '*'
   build: '*'
   voice: '*'
+  utilities: '*'
   administration: '*'

@@ -38,6 +38,26 @@
             echo "EPOCH dev shell — npm ci && npm run check"
           '';
         };
+        # Asset generation only (stickers, soundboard, gallery) — never part of the production package.
+        # Kokoro-82M weights (Apache-2.0, ~330 MB) are fetched from Hugging Face on first voice render.
+        expressions = pkgs.mkShell {
+          packages = [
+            pkgs.nodejs_26
+            pkgs.ffmpeg
+            pkgs.sox
+            (pkgs.python3.withPackages (ps: [
+              ps.numpy
+              ps.scipy
+              ps.soundfile
+              ps.kokoro
+              ps.spacy-models.en_core_web_sm
+            ]))
+          ];
+          shellHook = ''
+            export NODE_OPTIONS="--disable-warning=ExperimentalWarning"
+            echo "EPOCH expressions shell — npm run stickers:generate · python scripts/generate-soundboard.py · npm run expressions:gallery"
+          '';
+        };
       });
 
       nixosModules.default = import ./nix/module.nix self;

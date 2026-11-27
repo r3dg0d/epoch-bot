@@ -126,6 +126,23 @@ export function loadConfig(opts: LoadOptions = {}): AppConfig {
     problems.push(`si.baseUrl (SI_BASE_URL) is required for provider "${cfg.si.provider}"`);
   }
   if (cfg.si.enabled && !cfg.si.model) problems.push('si.model (SI_MODEL) is required when SI is enabled');
+  // Spend safety: EPOCH's budget ledger prices calls with si.pricing. With OpenRouter and no pricing,
+  // a paid model would be billed by OpenRouter while EPOCH believed it cost $0, so only `:free`
+  // models are accepted until pricing is configured.
+  if (
+    cfg.si.enabled &&
+    cfg.si.provider === 'openrouter' &&
+    cfg.si.pricing.inputPerMTokUsd === 0 &&
+    cfg.si.pricing.outputPerMTokUsd === 0
+  ) {
+    const paid = [cfg.si.model, ...cfg.si.fallbackModels, ...Object.values(cfg.si.models)].filter(
+      (m): m is string => !!m && !m.endsWith(':free'),
+    );
+    if (paid.length)
+      problems.push(
+        `si.pricing is not set, so OpenRouter models must be free (":free"); got ${paid.join(', ')}. Set si.pricing to use paid models with budget enforcement.`,
+      );
+  }
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: cfg.timezone });
   } catch {

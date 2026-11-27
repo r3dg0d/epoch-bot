@@ -7,5 +7,6 @@ categories:
   commons: [general, introductions, questions, off-topic]
   synthetic-intelligence: [si-discussion]
   voice: [voice-commons, voice-afk]
+  utilities: [bump, bot-commands]
   administration:
     [staff-chat, moderation-logs, verification-logs, security-alerts, member-reports, bot-status]

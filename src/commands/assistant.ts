@@ -1,5 +1,6 @@
 import { InteractionContextType, SlashCommandBuilder } from 'discord.js';
 import type { AssistantMode } from '../intelligence/assistant.js';
+import { ADMISSION_MESSAGES } from '../community/assistantGuard.js';
 import type { Command } from './types.js';
 import { defer, ok, reply, replyError } from './util.js';
 
@@ -30,10 +31,19 @@ function make(
   return {
     data: b.toJSON(),
     async execute(ctx, i) {
+      const guardCfg = ctx.settings.get(i.guildId).community.assistant;
+      const admission = ctx.community.guard.admit(i.guildId, i.user.id, guardCfg, ctx.community.tz);
+      if (!admission.ok) return replyError(ctx, i, ADMISSION_MESSAGES[admission.reason]);
       await defer(i, false);
       const input = i.options.getString(optName, true);
       const context = extra ? (i.options.getString(extra.name) ?? undefined) : undefined;
-      const res = await ctx.assistant.run(name, i.guildId, i.channelId, i.user.id, input, context);
+      const queued = await ctx.community.guard
+        .queue(i.guildId)
+        .run(guardCfg.maxConcurrent, guardCfg.maxQueue, () =>
+          ctx.assistant.run(name, i.guildId, i.channelId, i.user.id, input, context),
+        );
+      if (!queued) return replyError(ctx, i, ADMISSION_MESSAGES['queue-full']);
+      const res = queued.value;
       if (!res.ok) return replyError(ctx, i, REASONS[res.reason] ?? 'Unavailable.');
       return reply(
         i,

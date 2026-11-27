@@ -10,7 +10,8 @@ export type AccessProfile =
   | 'feed' // bot-published feeds: verified read, discuss in threads only
   | 'voice' // community voice
   | 'staff' // staff only
-  | 'staff-log'; // staff read, bot writes
+  | 'staff-log' // staff read, bot writes
+  | 'utility'; // utility channels: verified members talk and run commands; no threads or files
 
 export interface ChannelSpec {
   key: string;
@@ -28,9 +29,14 @@ export interface CategorySpec {
   name: string;
   access: AccessProfile;
   channels: ChannelSpec[];
+  /**
+   * When EPOCH creates this category, place it directly above this category (e.g. UTILITIES sits above
+   * ADMINISTRATION). Existing categories are never moved.
+   */
+  placeBefore?: string;
 }
 
-export type RoleGroup = 'staff' | 'membership' | 'interest' | 'notification';
+export type RoleGroup = 'staff' | 'membership' | 'interest' | 'notification' | 'recognition';
 
 export interface RoleSpec {
   key: string;
@@ -41,6 +47,8 @@ export interface RoleSpec {
   mentionable?: boolean;
   permissions: bigint[];
   description?: string;
+  /** Created only when its feature is enabled (see `optionalRoleKeys`). */
+  optional?: 'contribution-roles';
 }
 
 const text = (key: string, topic: string, extra: Partial<ChannelSpec> = {}): ChannelSpec => ({
@@ -189,6 +197,26 @@ export const CATEGORIES: CategorySpec[] = [
     ],
   },
   {
+    key: 'utilities',
+    name: '◈ UTILITIES',
+    access: 'utility',
+    placeBefore: 'administration',
+    channels: [
+      text('bump', 'Help The Next Epoch grow: manual server-directory bumps, reminders and statistics.', {
+        slowmodeSeconds: 5,
+      }),
+      text('bot-commands', 'General bot commands, statistics, roles and utilities.', { slowmodeSeconds: 3 }),
+      text(
+        'epoch-assistant',
+        'Talk with EPOCH: research, explanations and scientific discussion. Mention @EPOCH or use /ask.',
+        { slowmodeSeconds: 10 },
+      ),
+      text('server-partnerships', 'Official community partnerships. Apply with /partnership apply.', {
+        access: 'verified-readonly',
+      }),
+    ],
+  },
+  {
     key: 'administration',
     name: '◈ ADMINISTRATION',
     access: 'staff',
@@ -212,6 +240,7 @@ const C = {
   mod: 0x6a2cff,
   curator: 0x2ee6a6,
   verified: 0x8a94a6,
+  recognition: 0xc9a45c,
   member: 0xc0c7d1,
   muted: 0x4a5060,
   interest: 0x5fd3ff,
@@ -301,6 +330,7 @@ export const ROLES: RoleSpec[] = [
     'Community Events',
     'Project Updates',
     'Weekly Briefing',
+    'Bump Reminder',
   ].map((name): RoleSpec => ({
     key: `notify-${name.toLowerCase().replace(/\s+/g, '-')}`,
     name,
@@ -308,7 +338,30 @@ export const ROLES: RoleSpec[] = [
     color: C.notify,
     permissions: [],
   })),
+  // Honorary contribution roles: no permissions, never administrative, created only when enabled.
+  ...['Epoch Ambassador', 'Community Advocate', 'Community Supporter'].map((name): RoleSpec => ({
+    key: name.toLowerCase().replace(/\s+/g, '-'),
+    name,
+    group: 'recognition',
+    color: C.recognition,
+    permissions: [],
+    optional: 'contribution-roles',
+  })),
 ];
+
+/** The self-assignable role members use to opt in to bump reminders. */
+export const BUMP_REMINDER_ROLE = 'notify-bump-reminder';
+export const CONTRIBUTION_ROLE_KEYS = [
+  'community-supporter',
+  'community-advocate',
+  'epoch-ambassador',
+] as const;
+export type ContributionTier = (typeof CONTRIBUTION_ROLE_KEYS)[number];
+
+/** Roles of the template that exist for the given set of enabled optional features. */
+export function activeRoles(features: ReadonlySet<string> = new Set()): RoleSpec[] {
+  return ROLES.filter((r) => !r.optional || features.has(r.optional));
+}
 
 export const ROLE_BY_KEY = new Map(ROLES.map((r) => [r.key, r]));
 export const STAFF_ROLE_KEYS = ['founder', 'administrator', 'moderator'] as const;

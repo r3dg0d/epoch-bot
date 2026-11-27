@@ -12,6 +12,7 @@ src/
 ├── moderation/              cases & escalation, anti-spam heuristics, lockdown snapshot/restore, review queue
 ├── intelligence/            SI gateway (routing, fallbacks, budgets, cache), providers, assistant, prompts
 ├── research/                EIN: source adapters, dedup, classification, evidence, scoring, pipeline, briefings
+├── emojis/                  custom emoji collection: vector catalog, renderer, validator, presets, registry, uploader, /emoji
 ├── engagement/              suggestions, stats, discussion topics, member-data deletion
 ├── security/                authorisation, action tokens, rate limiting, SSRF-safe HTTP, link heuristics
 ├── services/                logger, retry/mutex, scheduler, retention, backup, embeds, invite URL
@@ -21,6 +22,7 @@ src/
 └── events/                  gateway events: interactions, joins, messages, channel creation
 migrations/                  SQL migrations (applied once, in order, inside transactions)
 presets/                     minimal / standard / full provisioning presets (YAML)
+assets/emojis/               generated emoji sources (SVG), assets (PNG/GIF), manifest.json, contact sheets
 nix/                         package and NixOS module
 ```
 
@@ -38,6 +40,22 @@ nix/                         package and NixOS module
 5. **Converge check** — after applying, the service re-plans; a non-empty plan is reported as remaining drift.
 
 Permission overwrites are computed by a pure function from an *access profile* (`gate`, `verified-readonly`, `community`, `feed`, `voice`, `staff`, `staff-log`) and sorted deterministically, which is what makes drift detection exact.
+
+## Custom emoji pipeline
+
+```
+catalog/*.ts (vector DSL, keyline layers) ─▶ SVG ─▶ resvg ─▶ RGBA ─┬─▶ PNG encoder (adaptive filters, zlib 9)
+                                                                    └─▶ gifenc (global palette, obsidian matte, 1-bit alpha)
+        ─▶ validator (Discord limits, transparency, padding, coverage, flashing, translation-tolerant near-duplicates)
+        ─▶ assets/emojis (source/, generated/, manifest.json with SHA-256 + install rank, previews/)
+```
+
+Installation reuses the provisioning pattern: `planEmojis` diffs the manifest, the `emoji_registry` table and the live emoji list (through an `EmojiGateway`: the guild, the bot application, or a fake in tests). It produces `create`, `recreate`, `replace`, `rename`, `adopt` and `remove` steps, plus skips for conflicts, managed emojis and capacity. `executeEmojiPlan` writes a `pending` marker before every upload, records the Discord ID and asset hash afterwards, and handles failures as follows:
+- An ambiguous failure, where the response was lost, is resolved by looking for the EPOCH-created emoji before retrying.
+- "Maximum emojis" errors (30008/30018) stop that kind of upload.
+- Permission errors stop the run.
+
+`EmojiResolver` (hydrated at start-up, updated on install and on `emojiDelete` events) turns names into markup for bot messages, with plain fallbacks.
 
 ## EPOCH Intelligence Network
 
@@ -68,6 +86,7 @@ All automated tests are **mocked** — none touch a real Discord server, a real 
 | `StubProvider`, a local fake OpenAI-compatible HTTP server | SI gateway fallbacks/budgets/cache, provider error handling, prompt-injection envelopes |
 | Source fixtures (`tests/fixtures/*`) and a fake publisher | adapters, the whole EIN pipeline, corrections, briefings |
 | Local `127.0.0.1` HTTP server | SSRF blocking at connect time, response caps |
+| `tests/helpers/fakeEmojis.ts`: in-memory emoji list with capacity, permission and lost-response failure injection | emoji planning, idempotency, conflicts, capacity, recovery, repair, sync, removal |
 
 Verified outside the unit suite during development:
 

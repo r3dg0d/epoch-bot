@@ -24,9 +24,9 @@ export function welcomeMessage(cfg: AppConfig): MessageCreateOptions {
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
       .setCustomId(CID.verifyBegin)
-      .setLabel('Begin Verification')
-      .setStyle(ButtonStyle.Primary)
-      .setEmoji('◈'),
+      // '◈' is not an emoji Discord accepts on buttons (COMPONENT_INVALID_EMOJI), so it lives in the label.
+      .setLabel('◈ Begin Verification')
+      .setStyle(ButtonStyle.Primary),
     new ButtonBuilder()
       .setCustomId(CID.rulesShow)
       .setLabel('Read Community Rules')
@@ -62,9 +62,9 @@ export function verificationPanel(cfg: AppConfig): MessageCreateOptions {
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
       .setCustomId(CID.verifyBegin)
-      .setLabel('Begin Verification')
-      .setStyle(ButtonStyle.Primary)
-      .setEmoji('◈'),
+      // '◈' is not an emoji Discord accepts on buttons (COMPONENT_INVALID_EMOJI), so it lives in the label.
+      .setLabel('◈ Begin Verification')
+      .setStyle(ButtonStyle.Primary),
     new ButtonBuilder()
       .setCustomId(CID.rulesShow)
       .setLabel('Read Community Rules')
@@ -117,8 +117,23 @@ export function roleMenuMessage(cfg: AppConfig): MessageCreateOptions {
   };
 }
 
-export function buildProvisionedMessage(cfg: AppConfig, rules: (guildId: string) => string[]) {
+/** Renderer for /setup's panels; when given, the initialization templates are used (one source of truth). */
+export type PanelRenderer = (
+  key: 'welcome' | 'rules' | 'verification' | 'server-guide' | 'roles-menu',
+  guildId: string,
+) => { embeds: unknown[]; components: unknown[] };
+
+export function buildProvisionedMessage(
+  cfg: AppConfig,
+  rules: (guildId: string) => string[],
+  render?: () => PanelRenderer | undefined,
+) {
   return (key: string, ctx: MessageContext): Record<string, unknown> => {
+    const r = render?.();
+    if (r && ['welcome', 'rules', 'verification', 'server-guide', 'roles-menu'].includes(key)) {
+      const m = r(key as Parameters<PanelRenderer>[0], ctx.guildId);
+      return { embeds: m.embeds, components: m.components, ...noMentions };
+    }
     switch (key) {
       case 'welcome':
         return welcomeMessage(cfg) as Record<string, unknown>;

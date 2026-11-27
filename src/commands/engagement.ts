@@ -1,3 +1,4 @@
+import { emoji } from '../emojis/semantic.js';
 import {
   ActionRowBuilder,
   ChannelType,
@@ -294,6 +295,24 @@ export const configCommand: Command = {
     )
     .addSubcommand((s) =>
       s
+        .setName('links')
+        .setDescription('X/Twitter link fixer (embeds with video, likes and reposts)')
+        .addBooleanOption((o) =>
+          o.setName('fix-twitter').setDescription('Reply to x.com links with a working embed'),
+        )
+        .addStringOption((o) =>
+          o
+            .setName('service')
+            .setDescription('Embed service')
+            .addChoices(
+              { name: 'FxTwitter (fxtwitter.com)', value: 'fxtwitter' },
+              { name: 'FixupX (fixupx.com)', value: 'fixupx' },
+              { name: 'vxTwitter (vxtwitter.com)', value: 'vxtwitter' },
+            ),
+        ),
+    )
+    .addSubcommand((s) =>
+      s
         .setName('engagement')
         .setDescription('Engagement settings')
         .addBooleanOption((o) =>
@@ -362,6 +381,13 @@ export const configCommand: Command = {
             .replace(/\/.*$/, '');
           if (d && /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d))
             s.moderation.allowedLinkDomains = [...new Set([...(s.moderation.allowedLinkDomains ?? []), d])];
+        });
+        break;
+      case 'links':
+        ctx.settings.update(gid, (s) => {
+          if (o.getBoolean('fix-twitter') !== null) s.links.fixTwitter = o.getBoolean('fix-twitter')!;
+          const svc = o.getString('service') as 'fxtwitter' | 'fixupx' | 'vxtwitter' | null;
+          if (svc) s.links.service = svc;
         });
         break;
       case 'engagement':
@@ -448,7 +474,7 @@ export const epochCommand: Command = {
     const e = ok(
       ctx,
       'EPOCH status',
-      `◈ Online · uptime ${Math.round((Date.now() - ctx.startedAt) / 60_000)} min · ping ${Math.round(ctx.client.ws.ping)} ms`,
+      `${emoji.prefix('epoch', i.guildId)}**EPOCH operational** · uptime ${Math.round((Date.now() - ctx.startedAt) / 60_000)} min · ping ${Math.round(ctx.client.ws.ping)} ms`,
     );
     field(
       e,

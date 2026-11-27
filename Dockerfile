@@ -20,6 +20,7 @@ COPY --from=build /app/dist ./dist
 COPY package.json config.example.yaml ./
 COPY migrations ./migrations
 COPY presets ./presets
+COPY assets/emojis ./assets/emojis
 RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME ["/data"]

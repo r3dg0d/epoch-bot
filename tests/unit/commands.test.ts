@@ -138,7 +138,20 @@ describe('slash command definitions', () => {
     );
     expect(sub('source')).toEqual(expect.arrayContaining(['add', 'remove', 'test', 'list']));
     expect(sub('topic')).toEqual(expect.arrayContaining(['add', 'remove', 'configure', 'random']));
-    expect(sub('briefing')).toEqual(['daily', 'weekly', 'monthly']);
+    expect(sub('briefing')).toEqual(
+      expect.arrayContaining(['daily', 'weekly', 'monthly', 'annual', 'latest', 'preview', 'schedule']),
+    );
+    // EPOCH 2.0
+    expect(sub('research')).toEqual(expect.arrayContaining(['query', 'paper', 'verify', 'related']));
+    expect(sub('intel')).toEqual(
+      expect.arrayContaining(['topic', 'search', 'timeline', 'compare', 'watchlist', 'trending']),
+    );
+    expect(sub('source')).toEqual(
+      expect.arrayContaining(['list', 'status', 'test', 'add', 'remove', 'enable', 'disable']),
+    );
+    expect(sub('epoch')).toEqual(
+      expect.arrayContaining(['status', 'statistics', 'queue', 'health', 'budget', 'models', 'corrections']),
+    );
     expect(sub('lockdown')).toEqual(expect.arrayContaining(['enable', 'disable']));
   });
 });
@@ -171,6 +184,10 @@ describe('provisioned messages', () => {
       for (const row of (p.components ?? []) as ActionRowBuilder[]) {
         for (const c of row.toJSON().components) {
           if ('custom_id' in c) expect(parseCustomId(c.custom_id), `${name}: ${c.custom_id}`).not.toBeNull();
+          // Discord rejects non-emoji characters as component emoji (COMPONENT_INVALID_EMOJI), which
+          // once stopped /setup before the verification panel was posted.
+          const emoji = 'emoji' in c ? c.emoji : undefined;
+          if (emoji?.name && !emoji.id) expect(emoji.name, name).toMatch(/^\p{Extended_Pictographic}/u);
         }
       }
     }
@@ -182,6 +199,25 @@ describe('provisioned messages', () => {
     const labels = (payloads.welcome.components as ActionRowBuilder[])[0]!
       .toJSON()
       .components.map((c) => ('label' in c ? c.label : ''));
-    expect(labels).toEqual(['Begin Verification', 'Read Community Rules', 'Explore Server Guide']);
+    expect(labels).toEqual(['◈ Begin Verification', 'Read Community Rules', 'Explore Server Guide']);
+  });
+});
+
+describe('EPOCH 2.0 subcommand extension', () => {
+  it('routes new subcommands to their handler and existing ones to the original command', async () => {
+    const { extend } = await import('../../src/commands/epoch2.js');
+    const calls: string[] = [];
+    const base = {
+      data: { name: 'x', description: 'x', options: [{ type: 1, name: 'old', description: 'old' }] },
+      execute: () => Promise.resolve(void calls.push('original')),
+    } as never;
+    const ext = extend(base, [
+      [(b) => b.setName('new').setDescription('new'), () => Promise.resolve(void calls.push('new'))],
+    ]);
+    expect((ext.data.options ?? []).map((o) => o.name)).toEqual(['old', 'new']);
+    const fake = (n: string) => ({ options: { getSubcommand: () => n } }) as never;
+    await ext.execute({} as never, fake('new'), {} as never);
+    await ext.execute({} as never, fake('old'), {} as never);
+    expect(calls).toEqual(['new', 'original']);
   });
 });

@@ -9,6 +9,7 @@ import {
   type Interaction,
   type RepliableInteraction,
 } from 'discord.js';
+import { emoji } from '../emojis/semantic.js';
 import { CID } from '../components/ids.js';
 import type { AppContext } from '../context.js';
 import { atLeast, levelOf, type Actor, type Level } from '../security/authz.js';
@@ -89,7 +90,7 @@ export async function reply(
 export async function replyError(ctx: AppContext, i: RepliableInteraction, message: string) {
   const e = brandEmbed(ctx.cfg, {
     title: 'Unable to complete',
-    description: message,
+    description: `${emoji.prefix('warning', i.guildId)}${message}`,
     color: ctx.cfg.branding.colors.danger,
   });
   if (i.deferred || i.replied)

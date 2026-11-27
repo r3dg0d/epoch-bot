@@ -72,7 +72,7 @@ export const warnCommand: Command = {
       i.options.getBoolean('notify') ?? true,
     );
     const esc = await escalate(ctx, i.guild, user.id);
-    return reply(i, caseEmbed(ctx, c).setDescription(esc ?? null));
+    return reply(i, caseEmbed(ctx, c, i.guildId).setDescription(esc ?? null));
   },
 };
 
@@ -102,7 +102,7 @@ export const timeoutCommand: Command = {
       { action: 'timeout', targetId: user.id, moderatorId: i.user.id, reason, durationMs: ms },
       i.options.getBoolean('notify') ?? true,
     );
-    return reply(i, caseEmbed(ctx, c));
+    return reply(i, caseEmbed(ctx, c, i.guildId));
   },
 };
 
@@ -129,7 +129,7 @@ export const untimeoutCommand: Command = {
       },
       false,
     );
-    return reply(i, caseEmbed(ctx, c));
+    return reply(i, caseEmbed(ctx, c, i.guildId));
   },
 };
 
@@ -153,7 +153,7 @@ export const kickCommand: Command = {
       i.options.getBoolean('notify') ?? true,
     );
     await member.kick(`${i.user.tag}: ${reason}`);
-    return reply(i, caseEmbed(ctx, c));
+    return reply(i, caseEmbed(ctx, c, i.guildId));
   },
 };
 
@@ -190,7 +190,7 @@ export const banCommand: Command = {
       reason: `${i.user.tag}: ${reason}`,
       deleteMessageSeconds: i.options.getInteger('delete-messages') ?? 0,
     });
-    return reply(i, caseEmbed(ctx, c));
+    return reply(i, caseEmbed(ctx, c, i.guildId));
   },
 };
 
@@ -214,7 +214,7 @@ export const unbanCommand: Command = {
       { action: 'unban', targetId: id, moderatorId: i.user.id, reason: i.options.getString('reason') },
       false,
     );
-    return reply(i, caseEmbed(ctx, c));
+    return reply(i, caseEmbed(ctx, c, i.guildId));
   },
 };
 
@@ -452,7 +452,7 @@ export const caseCommand: Command = {
     }
     const c = ctx.cases.get(i.guildId, i.options.getInteger('number', true));
     if (!c) return replyError(ctx, i, 'No such case.');
-    if (sub === 'view') return reply(i, caseEmbed(ctx, c));
+    if (sub === 'view') return reply(i, caseEmbed(ctx, c, i.guildId));
     if (c.revertedAt) return replyError(ctx, i, 'That case has already been reverted.');
     const msg = await revertCase(ctx, i.guild, c, i.user.id);
     return reply(i, ok(ctx, `Case #${c.caseNumber}`, msg));

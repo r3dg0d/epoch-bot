@@ -1,4 +1,6 @@
+import { emoji } from '../emojis/semantic.js';
 import {
+  EmbedBuilder,
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
@@ -7,7 +9,6 @@ import {
   TextInputBuilder,
   TextInputStyle,
   type ButtonInteraction,
-  type EmbedBuilder,
   type MessageActionRowComponentBuilder,
   type ChatInputCommandInteraction,
   type ModalSubmitInteraction,
@@ -15,7 +16,7 @@ import {
 import { CID } from '../components/ids.js';
 import type { AppContext } from '../context.js';
 import { logTo, ok, warn } from '../commands/util.js';
-import { rulesEmbed, roleMenuMessage } from '../templates/messages.js';
+import { rulesEmbed } from '../templates/messages.js';
 import { DEFAULT_RULES } from '../templates/content.js';
 import { relTime } from '../services/embeds.js';
 import type { BeginResult, SubmitResult } from './service.js';
@@ -138,12 +139,13 @@ export async function startVerification(ctx: AppContext, i: Starter) {
       flags: MessageFlags.Ephemeral,
     });
   }
-  const rules = ctx.settings.get(i.guildId).rules ?? DEFAULT_RULES;
   const r = ctx.verification.begin(i.guildId, i.user.id, [...i.member.roles.cache.keys()]);
   const msg = beginMessage(ctx, r);
   if (r.kind === 'needs-ack')
     msg.embeds = [
-      rulesEmbed(ctx.cfg, rules).setFooter({ text: 'Step 1 of 2 — read and acknowledge the rules' }),
+      EmbedBuilder.from(ctx.init.renderProvisioned('rules', i.guildId).embeds[0]!).setFooter({
+        text: 'Step 1 of 2 — read and acknowledge the rules',
+      }),
     ];
   return i.reply({ ...msg, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
 }
@@ -233,19 +235,19 @@ async function finish(
         ok(
           ctx,
           'Member verified',
-          `<@${i.user.id}> (\`${i.user.id}\`) · account created ${relTime(i.user.createdTimestamp)}`,
+          `${emoji.prefix('verification', i.guildId)}<@${i.user.id}> (\`${i.user.id}\`) · account created ${relTime(i.user.createdTimestamp)}`,
         ),
       );
-      const menu = roleMenuMessage(ctx.cfg);
+      const menu = ctx.init.renderProvisioned('roles-menu', i.guildId);
       return respond({
         embeds: [
           ok(
             ctx,
             '◈ Verified',
-            'Welcome to The Next Epoch. You now have access to the community.\n\nOptionally choose interest and notification roles below — entirely optional, and you can change them any time in the roles channel.',
+            `${emoji.prefix('verification', i.guildId)}Welcome to The Next Epoch. You now have access to the community.\n\nOptionally choose interest and notification roles below — entirely optional, and you can change them any time in the roles channel.`,
           ),
         ],
-        components: (menu.components ?? []) as ActionRowBuilder<MessageActionRowComponentBuilder>[],
+        components: menu.components as unknown as ActionRowBuilder<MessageActionRowComponentBuilder>[],
       });
     }
     case 'review':
@@ -256,7 +258,7 @@ async function finish(
         warn(
           ctx,
           'Verification needs review',
-          `<@${i.user.id}> (\`${i.user.id}\`): ${res.reason}\nUse \`/verification approve\` or \`/verification deny\`.`,
+          `${emoji.prefix('warning', i.guildId)}<@${i.user.id}> (\`${i.user.id}\`): ${res.reason}\nUse \`/verification approve\` or \`/verification deny\`.`,
         ),
       );
       return respond({
@@ -269,7 +271,11 @@ async function finish(
       const next = ctx.verification.issue(i.guildId, i.user.id, 'visual');
       const msg = beginMessage(ctx, next);
       msg.embeds.unshift(
-        warn(ctx, 'Not quite', `That was not correct. ${res.attemptsLeft} attempt(s) left.`),
+        warn(
+          ctx,
+          'Not quite',
+          `${emoji.prefix('warning', i.guildId)}That was not correct. ${res.attemptsLeft} attempt(s) left.`,
+        ),
       );
       return respond(msg);
     }
@@ -285,7 +291,7 @@ async function finish(
           warn(
             ctx,
             'Please wait',
-            `Too many attempts or the account is too new. You can try again ${relTime(res.until)}.`,
+            `${emoji.prefix('warning', i.guildId)}Too many attempts or the account is too new. You can try again ${relTime(res.until)}.`,
           ),
         ],
         components: [],

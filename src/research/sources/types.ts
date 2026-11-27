@@ -1,7 +1,7 @@
 import type { FetchOptions, FetchResult } from '../../security/net.js';
 
 export type SourceType =
-  'preprint' | 'journal' | 'news' | 'official' | 'clinical-trial' | 'release' | 'blog' | 'web';
+  'preprint' | 'journal' | 'news' | 'official' | 'clinical-trial' | 'release' | 'blog' | 'web' | 'social';
 
 /** Normalised metadata for one discovered item. Full article text is never stored. */
 export interface RawItem {

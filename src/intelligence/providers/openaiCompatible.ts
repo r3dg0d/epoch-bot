@@ -9,6 +9,17 @@ export const DEFAULT_BASE_URLS: Partial<Record<SiProviderKind, string>> = {
   openai: 'https://api.openai.com/v1',
 };
 
+/** Short, credential-free provider error detail (e.g. "Reasoning is mandatory for this endpoint"). */
+function errorDetail(body: string): string {
+  try {
+    const j = JSON.parse(body) as { error?: { message?: unknown } };
+    const m = typeof j.error?.message === 'string' ? j.error.message : '';
+    return m ? `: ${m.replace(/sk-[\w-]+/g, '[redacted]').slice(0, 160)}` : '';
+  } catch {
+    return '';
+  }
+}
+
 const responseSchema = z.object({
   model: z.string().optional(),
   choices: z
@@ -39,6 +50,11 @@ export class OpenAICompatibleProvider implements LlmProvider {
       apiKey?: string | undefined;
       allowPrivate: boolean;
       userAgent: string;
+      /**
+       * OpenRouter reasoning control. Reasoning models (e.g. Nemotron) otherwise spend the whole
+       * max_tokens allowance on hidden reasoning and return no answer. 'off' disables it.
+       */
+      reasoning?: 'off' | 'low' | 'medium' | 'high' | 'default';
     },
     private readonly o = opts,
   ) {
@@ -53,7 +69,19 @@ export class OpenAICompatibleProvider implements LlmProvider {
       max_tokens: req.maxTokens,
       messages: [{ role: 'system', content: req.system }, ...req.messages],
     };
-    if (req.schema) body.response_format = { type: 'json_object' };
+    if (req.schema && req.strictSchema) {
+      body.response_format = {
+        type: 'json_schema',
+        json_schema: {
+          name: 'epoch_output',
+          strict: false,
+          schema: z.toJSONSchema(req.schema, { io: 'input' }),
+        },
+      };
+    } else if (req.schema) body.response_format = { type: 'json_object' };
+    const reasoning = req.reasoning ?? this.o.reasoning ?? 'default';
+    if (this.kind === 'openrouter' && reasoning !== 'default')
+      body.reasoning = reasoning === 'off' ? { enabled: false } : { effort: reasoning };
     let res = await this.post(body, req.timeoutMs);
     // Some local servers reject response_format; retry once without it (output is validated regardless).
     if (res.status === 400 && req.schema) {
@@ -66,7 +94,11 @@ export class OpenAICompatibleProvider implements LlmProvider {
     if (res.status >= 500 || res.status === 0)
       throw new ProviderError(`${this.kind}: upstream error ${res.status}`, 'unavailable', true);
     if (res.status >= 400)
-      throw new ProviderError(`${this.kind}: request rejected (${res.status})`, 'bad-request', false);
+      throw new ProviderError(
+        `${this.kind}: request rejected (${res.status})${errorDetail(res.body)}`,
+        'bad-request',
+        false,
+      );
     let json: unknown;
     try {
       json = JSON.parse(res.body);
@@ -80,6 +112,14 @@ export class OpenAICompatibleProvider implements LlmProvider {
     if (choice.finish_reason === 'content_filter')
       throw new ProviderError(`${this.kind}: response filtered`, 'refused', false);
     const text = choice.message.content ?? '';
+    // An empty answer is a failure (typically the token allowance was spent on hidden reasoning),
+    // so the gateway moves on to the next model instead of publishing nothing.
+    if (!text.trim())
+      throw new ProviderError(
+        `${this.kind}: empty response${choice.finish_reason ? ` (finish: ${choice.finish_reason})` : ''}`,
+        'invalid-output',
+        true,
+      );
     const result: CompletionResult<T> = {
       text,
       promptTokens: parsed.data.usage?.prompt_tokens ?? 0,

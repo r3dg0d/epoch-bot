@@ -5,3 +5,5 @@ flake.lock
 result
 data
 *.md
+assets/emojis/
+assets/expressions-gallery.html

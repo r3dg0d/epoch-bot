@@ -1,7 +1,7 @@
 {
   "name": "epoch-bot",
   "version": "1.0.0",
-  "description": "EPOCH — autonomous Discord community infrastructure and intelligence network for The Next Epoch",
+  "description": "EPOCH \u2014 autonomous Discord community infrastructure and intelligence network for The Next Epoch",
   "license": "MIT",
   "type": "module",
   "main": "dist/src/index.js",
@@ -15,6 +15,14 @@
     "dist",
     "migrations",
     "presets",
+    "assets/emojis",
+    "assets/stickers/static",
+    "assets/stickers/animated",
+    "assets/stickers/previews",
+    "assets/stickers/manifest.json",
+    "assets/soundboard/optimized",
+    "assets/soundboard/previews",
+    "assets/soundboard/manifest.json",
     "config.example.yaml"
   ],
   "scripts": {
@@ -29,13 +37,20 @@
     "test:watch": "vitest",
     "deploy-commands": "node dist/scripts/deploy-commands.js",
     "invite": "node dist/scripts/invite-url.js",
-    "check": "npm run typecheck && npm run lint && npm run format:check && npm test && npm run build"
+    "emojis:generate": "npm run build && node dist/scripts/generate-emojis.js",
+    "emojis:check": "node dist/scripts/generate-emojis.js --check",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm test && npm run build",
+    "stickers:generate": "npm run build && node dist/scripts/generate-stickers.js",
+    "stickers:check": "node dist/scripts/generate-stickers.js --check",
+    "expressions:gallery": "npm run build && node dist/scripts/generate-expression-gallery.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.14.0",
+    "@resvg/resvg-js": "2.6.2",
     "croner": "11.0.1",
     "discord.js": "14.28.1",
     "fast-xml-parser": "5.12.1",
+    "gifenc": "1.0.3",
     "pino": "10.4.0",
     "yaml": "2.9.1",
     "zod": "4.6.7"

@@ -188,7 +188,11 @@ export async function execute(plan: Plan, runId: number, deps: ExecutorDeps): Pr
           overwrites: computeOverwrites(cat.access, 'category', ids),
         };
         if (step.action === 'create' || step.action === 'recreate') {
-          store.set(guildId, categoryKey(cat.key), 'category', await gateway.createChannel(input, reason));
+          // New categories can be placed above an existing one (UTILITIES above ADMINISTRATION).
+          const beforeId = cat.placeBefore ? store.id(guildId, categoryKey(cat.placeBefore)) : undefined;
+          const before = beforeId ? snapshot.channels.find((c) => c.id === beforeId) : undefined;
+          const placed = before ? { ...input, position: before.position } : input;
+          store.set(guildId, categoryKey(cat.key), 'category', await gateway.createChannel(placed, reason));
           return 'ok';
         }
         const id = step.action === 'adopt' ? step.adoptId! : store.id(guildId, categoryKey(cat.key))!;

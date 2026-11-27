@@ -105,6 +105,17 @@ export class Database {
     }
   }
 
+  /** Migrations not yet applied (used to back the database up before changing its schema). */
+  pending(migrations: Migration[] = readMigrations()): Migration[] {
+    this.raw.exec(
+      'CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at INTEGER NOT NULL)',
+    );
+    const applied = new Set(
+      this.all<{ version: number }>('SELECT version FROM schema_migrations').map((r) => r.version),
+    );
+    return migrations.filter((m) => !applied.has(m.version));
+  }
+
   migrate(migrations: Migration[] = readMigrations()): number[] {
     this.raw.exec(
       'CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at INTEGER NOT NULL)',
@@ -141,9 +152,21 @@ export class Database {
   }
 }
 
-export function openDatabase(path: string, migrate = true): Database {
+/**
+ * Open (and migrate) the database. When `backup` is given and migrations are pending, a full
+ * consistent copy is written first — the documented rollback path for every schema change.
+ */
+export function openDatabase(
+  path: string,
+  migrate = true,
+  backup?: (db: Database, pending: Migration[]) => void,
+): Database {
   const db = new Database(path);
-  if (migrate) db.migrate();
+  if (migrate) {
+    const pending = db.pending();
+    if (pending.length && backup && path !== ':memory:') backup(db, pending);
+    db.migrate();
+  }
   return db;
 }
 

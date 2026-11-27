@@ -30,6 +30,16 @@ export function permsToBits(perms: bigint[]): bigint {
 }
 
 /** Resolve the role IDs used in permission overwrites from managed records + planned adoptions. */
+/** Template roles referenced by computeOverwrites (via resolveRoleIds). */
+export const OVERWRITE_ROLE_KEYS = new Set([
+  'founder',
+  'administrator',
+  'moderator',
+  'verified',
+  'restricted',
+  'research-curator',
+]);
+
 export function resolveRoleIds(
   snapshot: GuildSnapshot,
   lookup: (roleTemplateKey: string) => string | undefined,
@@ -43,6 +53,7 @@ export function resolveRoleIds(
     ...(lookup('restricted') ? { restricted: lookup('restricted')! } : {}),
     ...(lookup('research-curator') ? { curator: lookup('research-curator')! } : {}),
     staff,
+    ...(snapshot.listingBotIds?.length ? { listing: [...snapshot.listingBotIds].sort() } : {}),
   };
 }
 
@@ -165,7 +176,11 @@ export function plan(input: PlanInput): Plan {
 
   // Role IDs for overwrite comparison (roles about to be created are unknown → forces an update later).
   const ids = resolveRoleIds(snapshot, (k) => planned.get(k));
-  const rolesComplete = desired.roles.every((r) => planned.has(r.key));
+  // Only roles that appear in permission overwrites matter here: a new notification role (e.g. Bump
+  // Reminder) must not force a permission rewrite of every channel.
+  const rolesComplete = desired.roles
+    .filter((r) => OVERWRITE_ROLE_KEYS.has(r.key))
+    .every((r) => planned.has(r.key));
 
   const diffChannel = (
     live: SnapChannel,

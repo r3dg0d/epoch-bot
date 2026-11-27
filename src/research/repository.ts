@@ -3,6 +3,7 @@ import { parseJson } from '../database/db.js';
 import type { SourceRow } from './sources/types.js';
 import {
   DEFAULT_SOURCES,
+  DEFAULT_SOURCES_V2,
   DEFAULT_TOPICS,
   TIER_INTERVALS,
   type DefaultSource,
@@ -47,6 +48,15 @@ export interface ItemRow {
   flagged: string | null;
   created_at: number;
   updated_at: number;
+  // EPOCH 2.0
+  event_id?: number | null;
+  source_class?: string | null;
+  verification?: string | null;
+  maturity?: string | null;
+  maturity_field?: string | null;
+  identifiers?: string;
+  editorial?: string | null;
+  band?: string | null;
 }
 
 export const ITEM_STATUSES = [
@@ -59,6 +69,7 @@ export const ITEM_STATUSES = [
   'published',
   'rejected',
   'correction-notice',
+  'awaiting-analysis',
 ] as const;
 
 /** All EIN persistence. Every query is parameterised. */
@@ -94,6 +105,14 @@ export class ResearchRepository {
         for (const s of DEFAULT_SOURCES) sources += this.addSource(guildId, s) ? 1 : 0;
         this.db.run('INSERT INTO runtime_state (key, value) VALUES (?, ?)', [
           `ein-seeded:${guildId}`,
+          String(this.clock()),
+        ]);
+      }
+      // EPOCH 2.0 sources, seeded once per server (administrators may later remove or disable any).
+      if (!this.db.get('SELECT value FROM runtime_state WHERE key = ?', [`ein-seeded-v2:${guildId}`])) {
+        for (const s of DEFAULT_SOURCES_V2) sources += this.addSource(guildId, s) ? 1 : 0;
+        this.db.run('INSERT INTO runtime_state (key, value) VALUES (?, ?)', [
+          `ein-seeded-v2:${guildId}`,
           String(this.clock()),
         ]);
       }

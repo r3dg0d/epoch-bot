@@ -8,6 +8,7 @@ import {
   pubmedAdapter,
   semanticScholarAdapter,
 } from './scholarly.js';
+import { hackerNewsAdapter, hfPapersAdapter } from './social.js';
 import type { SourceAdapter } from './types.js';
 import { searxngAdapter, webpageAdapter } from './web.js';
 
@@ -25,6 +26,8 @@ export const ADAPTERS: Record<string, SourceAdapter> = Object.fromEntries(
     biorxivAdapter,
     webpageAdapter,
     searxngAdapter,
+    hackerNewsAdapter,
+    hfPapersAdapter,
   ].map((a) => [a.kind, a]),
 );
 
@@ -41,6 +44,11 @@ export const KIND_ALIASES: Record<string, string> = {
   medrxiv: 'biorxiv',
   websearch: 'searxng',
   web: 'webpage',
+  hn: 'hackernews',
+  mastodon: 'rss',
+  bluesky: 'rss',
+  youtube: 'rss',
+  substack: 'rss',
 };
 
 export function adapterFor(kind: string): SourceAdapter | undefined {

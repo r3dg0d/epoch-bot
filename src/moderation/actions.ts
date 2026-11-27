@@ -1,3 +1,4 @@
+import { emojiResolver } from '../emojis/registry.js';
 import type { Guild, GuildMember } from 'discord.js';
 import { CID } from '../components/ids.js';
 import type { AppContext } from '../context.js';
@@ -33,7 +34,7 @@ export async function hierarchyCheck(
   return { check, member };
 }
 
-export function caseEmbed(ctx: AppContext, c: ModCase) {
+export function caseEmbed(ctx: AppContext, c: ModCase, guildId?: string) {
   const color = ['ban', 'kick'].includes(c.action)
     ? ctx.cfg.branding.colors.danger
     : ['warn', 'timeout', 'automod'].includes(c.action)
@@ -46,7 +47,12 @@ export function caseEmbed(ctx: AppContext, c: ModCase) {
   field(e, 'Member', `<@${c.targetId}> (\`${c.targetId}\`)`, true);
   field(e, 'Moderator', c.automated ? 'EPOCH (automated)' : `<@${c.moderatorId}>`, true);
   if (c.durationMs) field(e, 'Duration', formatDuration(c.durationMs), true);
-  field(e, 'Reason', c.reason ?? 'No reason given');
+  const glyph = c.revertedAt
+    ? 'confirmed'
+    : ['ban', 'kick', 'timeout', 'warn', 'automod'].includes(c.action)
+      ? 'ein_warning'
+      : 'confirmed';
+  field(e, 'Reason', `${emojiResolver.e(glyph, guildId)}${c.reason ?? 'No reason given'}`);
   e.setTimestamp(c.createdAt);
   return e;
 }
@@ -59,7 +65,7 @@ export async function recordCase(
   notify: boolean,
 ): Promise<ModCase> {
   const created = ctx.cases.create(guild.id, c);
-  await logTo(ctx, guild.id, 'moderation-logs', caseEmbed(ctx, created));
+  await logTo(ctx, guild.id, 'moderation-logs', caseEmbed(ctx, created, guild.id));
   if (notify && ['warn', 'timeout', 'kick', 'ban'].includes(c.action)) {
     const user = await ctx.client.users.fetch(c.targetId).catch(() => null);
     await user

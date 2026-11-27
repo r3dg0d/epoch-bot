@@ -7,6 +7,7 @@ import {
   type ChatInputCommandInteraction,
   type Guild,
 } from 'discord.js';
+import { emoji } from '../emojis/semantic.js';
 import type { AppContext } from '../context.js';
 import { DiscordGuildGateway } from '../discord/guildGateway.js';
 import { enableableKeys } from '../provisioning/presets.js';
@@ -18,6 +19,10 @@ import { safeFetch } from '../security/net.js';
 import { backupDatabase, exportLayout, importLayout } from '../services/backup.js';
 import { field, relTime, truncate } from '../services/embeds.js';
 import { inviteUrl } from '../services/invite.js';
+import { offerAfterSetup } from '../emojis/commands.js';
+import { offerExpressionsAfterSetup } from '../expressions/commands.js';
+import type { PresetName } from '../emojis/presets.js';
+import { offerCommunitySetup } from '../community/setup.js';
 import type { Command } from './types.js';
 import { audit, confirmRow, defer, logTo, ok, reply, replyError, warn } from './util.js';
 
@@ -34,6 +39,21 @@ const data = new SlashCommandBuilder()
         o
           .setName('apply-identity')
           .setDescription('Also set the server name/description from branding (default: no)'),
+      )
+      .addStringOption((o) =>
+        o
+          .setName('emojis')
+          .setDescription('Afterwards, offer to install the custom emoji collection')
+          .addChoices(
+            { name: 'Essential (~25)', value: 'essential' },
+            { name: 'Standard (~50)', value: 'standard' },
+            { name: 'Complete (prioritised to capacity)', value: 'complete' },
+          ),
+      )
+      .addBooleanOption((o) =>
+        o
+          .setName('expressions')
+          .setDescription('Afterwards, offer to install the essential stickers and soundboard sounds'),
       ),
   )
   .addSubcommand((s) =>
@@ -67,6 +87,27 @@ const data = new SlashCommandBuilder()
           .setDescription('Category or channel key to add (e.g. transhumanism, cosmism)')
           .setAutocomplete(true),
       ),
+  )
+  .addSubcommand((s) =>
+    s
+      .setName('utilities')
+      .setDescription('Preview, then provision the UTILITIES category and the whole community system'),
+  )
+  .addSubcommand((s) =>
+    s
+      .setName('promotion')
+      .setDescription('Preview, then provision #bump, the Bump Reminder role and the dashboard'),
+  )
+  .addSubcommand((s) =>
+    s.setName('assistant').setDescription('Preview, then provision #epoch-assistant and #bot-commands'),
+  )
+  .addSubcommand((s) =>
+    s
+      .setName('partnerships')
+      .setDescription('Preview, then provision #server-partnerships and its application panel'),
+  )
+  .addSubcommand((s) =>
+    s.setName('growth').setDescription('Preview, then start recruitment tracking and growth reports'),
   )
   .addSubcommand((s) =>
     s
@@ -116,12 +157,17 @@ function planEmbed(ctx: AppContext, plan: Plan, title: string) {
   return e;
 }
 
-export function reportEmbed(ctx: AppContext, report: ExecutionReport, remaining: number) {
+export function reportEmbed(
+  ctx: AppContext,
+  report: ExecutionReport,
+  remaining: number,
+  guildId: string | null = null,
+) {
   const success = report.status === 'completed';
   const e = success ? ok(ctx, '◈ PROVISIONING COMPLETE') : warn(ctx, 'Provisioning stopped');
   e.setDescription(
     success
-      ? `The Next Epoch is operational.\n\n${ctx.cfg.branding.motto}`
+      ? `${emoji.prefix('verification', guildId)}The Next Epoch is operational.\n\n${ctx.cfg.branding.motto}`
       : `Step \`${report.failed?.step}\` failed: ${truncate(report.failed?.error ?? 'unknown error', 500)}\n\nEverything completed so far is recorded. Fix the cause (usually a permission or role-position issue) and run \`/setup repair\` to resume.`,
   );
   field(e, 'Run', `#${report.runId}`, true);
@@ -155,6 +201,8 @@ async function offerPlan(
   mode: Plan['mode'],
   title: string,
   applyIdentity = false,
+  emojis: PresetName | null = null,
+  expressions = false,
 ) {
   const { plan } = await prepare(ctx, i.guild, mode, applyIdentity);
   const e = planEmbed(ctx, plan, title);
@@ -166,8 +214,18 @@ async function offerPlan(
     );
     return reply(i, e);
   }
-  if (!plan.steps.length) return reply(i, e);
-  const token = ctx.tokens.issue(i.guildId, i.user.id, 'setup.apply', { mode, applyIdentity }, 15 * 60_000);
+  if (!plan.steps.length) {
+    if (emojis)
+      field(e, 'Emojis', 'Server layout is already complete — run `/emoji setup` for the emoji collection.');
+    return reply(i, e);
+  }
+  const token = ctx.tokens.issue(
+    i.guildId,
+    i.user.id,
+    'setup.apply',
+    { mode, applyIdentity, emojis, expressions },
+    15 * 60_000,
+  );
   e.setFooter({
     text: 'Review the plan. Nothing changes until you confirm. Confirmation expires in 15 minutes.',
   });
@@ -178,7 +236,7 @@ async function offerPlan(
 export async function applyConfirmedSetup(
   ctx: AppContext,
   i: ButtonInteraction<'cached'>,
-  payload: { mode: Plan['mode']; applyIdentity: boolean },
+  payload: { mode: Plan['mode']; applyIdentity: boolean; emojis?: PresetName | null; expressions?: boolean },
 ) {
   await i.update({
     embeds: [
@@ -210,10 +268,18 @@ export async function applyConfirmedSetup(
       runId: result.report.runId,
       status: result.report.status,
     });
-    const embed = reportEmbed(ctx, result.report, result.remaining.steps.length);
+    const embed = reportEmbed(ctx, result.report, result.remaining.steps.length, i.guildId);
     await i.editReply({ embeds: [embed] });
     await logTo(ctx, i.guildId, 'bot-status', embed);
     if (ctx.settings.intelligenceEnabled(i.guildId)) ctx.intelligence.enableGuild(i.guildId, ctx.scheduler);
+    if (payload.emojis && result.report.status === 'completed')
+      await offerAfterSetup(ctx, i, payload.emojis).catch((err: unknown) =>
+        ctx.log.warn({ err: (err as Error).message }, 'could not offer emoji installation'),
+      );
+    if (payload.expressions && result.report.status === 'completed')
+      await offerExpressionsAfterSetup(ctx, i).catch((err: unknown) =>
+        ctx.log.warn({ err: (err as Error).message }, 'could not offer sticker/soundboard installation'),
+      );
   });
 }
 
@@ -232,6 +298,12 @@ export const setupCommand: Command = {
     const sub = i.options.getSubcommand();
     await defer(i);
     switch (sub) {
+      case 'utilities':
+      case 'promotion':
+      case 'assistant':
+      case 'partnerships':
+      case 'growth':
+        return offerCommunitySetup(ctx, i, sub);
       case 'run':
         return offerPlan(
           ctx,
@@ -239,6 +311,8 @@ export const setupCommand: Command = {
           'setup',
           'PROVISIONING PLAN',
           i.options.getBoolean('apply-identity') ?? false,
+          i.options.getString('emojis') as PresetName | null,
+          i.options.getBoolean('expressions') ?? false,
         );
       case 'preview': {
         const { plan } = await prepare(ctx, i.guild, 'setup');
@@ -292,6 +366,14 @@ export const setupCommand: Command = {
           run
             ? `#${run.id} · ${run.mode} · **${run.status}** · ${relTime(run.updated_at)}${run.error ? `\n${truncate(run.error, 300)}` : ''}`
             : 'Never run',
+        );
+        const emojiRows = ctx.emoji.registry.all(i.guildId);
+        const installedEmojis = emojiRows.filter((r) => r.status === 'installed').length;
+        const missingEmojis = emojiRows.filter((r) => r.status === 'missing').length;
+        field(
+          e,
+          'Custom emojis',
+          `${installedEmojis} of ${ctx.emoji.assets.manifest.counts.total} installed${missingEmojis ? ` · ${missingEmojis} missing — run \`/emoji repair\`` : ''}${installedEmojis ? '' : ' — run `/emoji setup`'}`,
         );
         field(e, 'Warnings', [...new Set(plan.warnings)].slice(0, 5).join('\n'));
         return reply(i, e);

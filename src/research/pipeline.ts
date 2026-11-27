@@ -11,6 +11,19 @@ import { deterministicAnalysis, siAnalysis, type AnalysisInput, type AnalysisRec
 import { classify, relevanceScore } from './classify.js';
 import { correctionNotice, dedupKeys, findNearDuplicate } from './dedup.js';
 import {
+  BAND_LABEL,
+  editorialScore,
+  maturityFieldOf,
+  maturityOf,
+  sourceClassOf,
+  verificationOf,
+  type Band,
+  type Editorial,
+} from './editorial.js';
+import { EventClusterer, identifiersOf, jaccard, significantTokens, type Identifiers } from './events.js';
+import { Verifier, type RegistryRecord } from './verifier.js';
+import { Trackers } from './trackers.js';
+import {
   classifyEvidence,
   isMedical,
   moreConservative,
@@ -51,8 +64,26 @@ interface ScoreDetail {
   relevance: number;
   medicalStage: MedicalStage | null;
   approved?: boolean;
-  routes?: { canonical: string | null; crossrefs: string[]; breakthrough: string | null };
+  routes?: { canonical: string | null; crossrefs: string[]; breakthrough: string | null; flash?: boolean };
   hits?: Record<string, string[]>;
+  /** Count of model-analysis attempts that failed (pending re-analysis). */
+  siPending?: number;
+  /** Registry verification of persistent identifiers (targeted research). */
+  registry?: RegistryCheck;
+}
+
+export interface RegistryCheck {
+  checkedAt: number;
+  primaryLocated: boolean;
+  retracted: boolean;
+  corrected: boolean;
+  concern: boolean;
+  records: Array<
+    Pick<
+      RegistryRecord,
+      'registry' | 'id' | 'found' | 'title' | 'date' | 'venue' | 'trial' | 'notices' | 'error'
+    >
+  >;
 }
 
 /**
@@ -64,11 +95,56 @@ interface ScoreDetail {
  */
 export class IntelligencePipeline {
   readonly reviews: ReviewQueue;
+  readonly events: EventClusterer;
   private readonly clock: () => number;
 
   constructor(private readonly d: PipelineDeps) {
     this.reviews = new ReviewQueue(d.repo.db);
     this.clock = d.clock ?? Date.now;
+    this.events = new EventClusterer(d.repo.db, () => this.clock());
+    this.trackers = new Trackers(d.repo.db, () => this.clock());
+    this.verifier = new Verifier(d.http, {
+      userAgent: d.cfg.http.userAgent,
+      maxRequests: 4,
+      ...(d.cfg.intelligence.contactEmail ? { contactEmail: d.cfg.intelligence.contactEmail } : {}),
+    });
+  }
+
+  readonly verifier: Verifier;
+  readonly trackers: Trackers;
+
+  /**
+   * Targeted research: resolve the item's persistent identifiers against public registries. A registry
+   * hit counts as "primary source located" only when its title matches the report.
+   */
+  async research(item: ItemRow): Promise<RegistryCheck | null> {
+    const ids = parseJson<Identifiers>(item.identifiers, {});
+    if (!Object.keys(ids).length) return null;
+    const v = await this.verifier.verify(ids);
+    const toks = significantTokens(item.title);
+    const matching = v.records.filter(
+      (r) =>
+        r.found &&
+        (!r.title || jaccard(toks, significantTokens(r.title)) >= 0.25 || r.registry === 'clinicaltrials'),
+    );
+    return {
+      checkedAt: this.clock(),
+      primaryLocated: matching.length > 0,
+      retracted: v.retracted,
+      corrected: v.corrected,
+      concern: v.concern,
+      records: v.records.map((r) => ({
+        registry: r.registry,
+        id: r.id,
+        found: r.found,
+        ...(r.title ? { title: r.title.slice(0, 200) } : {}),
+        ...(r.date ? { date: r.date } : {}),
+        ...(r.venue ? { venue: r.venue.slice(0, 120) } : {}),
+        ...(r.trial ? { trial: r.trial } : {}),
+        notices: r.notices,
+        ...(r.error ? { error: r.error } : {}),
+      })),
+    };
   }
 
   private get db() {
@@ -162,16 +238,40 @@ export class IntelligencePipeline {
         duplicates++;
         continue;
       }
-      if (near) {
+      const itemId = res.lastInsertRowid;
+      const ids = identifiersOf({
+        doi: doi ?? null,
+        url: raw.url,
+        title,
+        abstract: raw.abstract ?? null,
+        extra: raw.extra ?? {},
+      });
+      this.db.run('UPDATE ein_items SET identifiers = ? WHERE id = ?', [JSON.stringify(ids), itemId]);
+      if (notice) {
+        this.flagCorrectionTarget(guildId, itemId, title, doi, notice);
+        continue;
+      }
+      // Canonical event clustering: coverage and syndication attach to the existing event instead of
+      // becoming separate stories; follow-ups to published events continue through the pipeline.
+      const cl = this.events.assign(guildId, itemId, {
+        title,
+        url: raw.url,
+        ids,
+        publishedAt: raw.publishedAt ?? null,
+        text: clip(raw.abstract, 600) ?? '',
+        social: raw.sourceType === 'social',
+      });
+      if (near || cl.relation === 'coverage' || cl.relation === 'syndicated') {
+        if (!near) this.d.repo.updateItem(itemId, { status: 'duplicate' });
         duplicates++;
         continue;
       }
-      if (notice) {
-        this.flagCorrectionTarget(guildId, res.lastInsertRowid, title, doi, notice);
-        continue;
-      }
-      recent.unshift({ id: res.lastInsertRowid, title });
-      this.enqueue(guildId, res.lastInsertRowid, 'classify');
+      if (cl.relation === 'follow-up')
+        this.d.repo.updateItem(itemId, {
+          score_detail: JSON.stringify({ extra: raw.extra ?? {}, followUpOfEvent: cl.eventId }),
+        });
+      recent.unshift({ id: itemId, title });
+      this.enqueue(guildId, itemId, 'classify');
       created++;
     }
     return { created, duplicates };
@@ -313,9 +413,16 @@ export class IntelligencePipeline {
         return this.stageRoute(item);
       case 'publish':
         return this.stagePublish(item);
-      case 'archive':
+      case 'archive': {
         this.d.repo.updateItem(item.id, { status: 'published' });
+        // Longitudinal tracking: published developments update matching research trackers.
+        this.trackers.ensure(item.guild_id);
+        this.trackers.onPublished(
+          { ...item, status: 'published' },
+          !!parseJson<Editorial | null>(item.editorial, null)?.setback,
+        );
         return;
+      }
     }
   }
 
@@ -436,27 +543,47 @@ export class IntelligencePipeline {
         },
         this.d.cfg.intelligence.thresholds,
       );
-      // Cost ladder: strong model only when the deterministic pre-score suggests it is warranted.
-      const purpose =
-        prelim.score >= this.d.cfg.intelligence.deepAnalysisMinScore ? 'analysis' : 'classification';
-      try {
-        analysis = await siAnalysis(gw, item.guild_id, input, purpose);
-      } catch (err) {
-        if (err instanceof BudgetExceededError) {
-          this.d.log.info({ item: item.id }, 'budget exhausted — using deterministic analysis');
-        } else if (err instanceof ProviderError && err.retryable) {
-          const attempts =
-            this.db.get<{ attempts: number }>(
-              "SELECT attempts FROM ein_jobs WHERE item_id = ? AND stage = 'analyze'",
-              [item.id],
-            )?.attempts ?? 0;
-          if (attempts < 2) throw err; // retry later; fall back to deterministic after repeated outages
-        } else {
-          this.d.log.warn(
+      // Cost ladder: models are reserved for items the deterministic pre-score marks as potentially
+      // significant. Everything else is analysed deterministically — no model call at all.
+      const worthIt = prelim.score >= this.d.cfg.intelligence.deepAnalysisMinScore;
+      if (worthIt) {
+        try {
+          const reg = await this.research(item);
+          if (reg) {
+            detail.registry = reg;
+            if (reg.retracted) this.d.repo.updateItem(item.id, { flagged: 'retraction' });
+            else if (reg.corrected) this.d.repo.updateItem(item.id, { flagged: 'correction' });
+            const trial = reg.records.find((r) => r.trial)?.trial;
+            if (trial?.phases?.length && !detail.medicalStage) {
+              const ph = trial.phases.join(',');
+              detail.medicalStage = /PHASE3/.test(ph)
+                ? 'phase-3'
+                : /PHASE2/.test(ph)
+                  ? 'phase-2'
+                  : /PHASE1|EARLY_PHASE1/.test(ph)
+                    ? 'phase-1'
+                    : null;
+            }
+          }
+        } catch (err) {
+          this.d.log.info(
             { item: item.id, err: (err as Error).message },
-            'SI analysis rejected — deterministic fallback',
+            'registry verification unavailable',
           );
         }
+      }
+      try {
+        if (worthIt) analysis = await siAnalysis(gw, item.guild_id, input, 'analysis');
+      } catch (err) {
+        // Never hammer the fallback chain: record the outage, continue deterministically, and let the
+        // score stage queue a spaced re-analysis (persistent, bounded) for this potentially significant item.
+        const retryable =
+          err instanceof ProviderError ? err.retryable : !(err instanceof BudgetExceededError);
+        if (retryable) detail.siPending = (detail.siPending ?? 0) + 1;
+        this.d.log.info(
+          { item: item.id, err: (err as Error).message, retry: retryable },
+          'model analysis unavailable — deterministic analysis, re-analysis queued',
+        );
       }
     }
     const finalEvidence = moreConservative(evidence, analysis.evidence);
@@ -476,41 +603,115 @@ export class IntelligencePipeline {
     return (this.clock() - (item.published_at ?? item.created_at)) / 3_600_000;
   }
 
-  stageScore(item: ItemRow): StageOutcome {
+  /** EPOCH 2.0: three evidence axes + editorial priority (five weighted dimensions, evidence gates). */
+  editorialFor(item: ItemRow): {
+    ed: Editorial;
+    sourceClass: string;
+    verification: string;
+    field: string;
+    maturity: string | null;
+  } {
     const analysis = parseJson<AnalysisRecord | null>(item.analysis, null);
-    const detail = this.detail(item);
+    const detail = this.detail(item) as ScoreDetail & { followUpOfEvent?: number };
     const topics = parseJson<string[]>(item.topics, []);
-    const t = this.d.cfg.intelligence.thresholds;
-    const threshold = this.d.settings.get(item.guild_id).intelligence.publishThreshold ?? t.publish;
-    const result = scoreItem(
+    const srcCfg = parseJson<Record<string, unknown>>(
+      item.source_id
+        ? this.db.get<{ config: string }>('SELECT config FROM ein_sources WHERE id = ?', [item.source_id])
+            ?.config
+        : null,
+      {},
+    );
+    const sourceClass = sourceClassOf(item.source_type, item.evidence, srcCfg.sourceClass);
+    const ev = item.event_id ? this.events.event(item.event_id) : undefined;
+    // A secondary/social report counts as "primary located" when it carries a persistent identifier
+    // or its event links a primary document.
+    const primaryLocated =
+      !!detail.registry?.primaryLocated ||
+      (!!ev &&
+        (this.db.get<{ n: number }>(
+          `SELECT COUNT(*) AS n FROM ein_event_links l JOIN ein_items i ON i.id = l.item_id
+           WHERE l.event_id = ? AND l.item_id != ? AND i.source_type IN ('journal','preprint','clinical-trial','official','release')`,
+          [ev.id, item.id],
+        )?.n ?? 0) > 0);
+    const field = maturityFieldOf(topics);
+    const maturity = maturityOf(field, {
+      evidence: item.evidence,
+      medicalStage: detail.medicalStage ?? null,
+      sourceClass,
+      text: `${item.title} ${item.abstract ?? ''}`,
+    });
+    const verification = verificationOf({
+      sourceClass,
+      evidence: item.evidence,
+      flagged: item.flagged,
+      independentSources: ev?.independent_sources ?? 1,
+      primaryLocated,
+    });
+    const ecfg = this.d.cfg.intelligence.editorial;
+    const override = this.d.settings.get(item.guild_id).intelligence.publishThreshold;
+    const bands =
+      override !== undefined ? { ...ecfg.bands, topic: Math.max(override, ecfg.bands.archive) } : ecfg.bands;
+    const ed = editorialScore(
       {
+        sourceClass,
+        verification,
+        field,
+        maturity,
         relevance: detail.relevance ?? 0,
-        credibility: this.credibility(item),
-        evidence: (item.evidence as Evidence) ?? 'unverified',
-        medicalStage: detail.medicalStage ?? null,
-        medical: isMedical(topics),
-        ageHours: this.ageHours(item),
-        duplicates: this.duplicates(item),
+        topics,
+        title: item.title,
+        text: item.abstract ?? '',
+        firstReport: true,
         si: analysis?.method === 'si' ? analysis.significance : undefined,
       },
-      t,
+      ecfg.weights,
+      bands,
     );
-    this.d.repo.updateItem(item.id, {
-      score: result.score,
-      score_detail: JSON.stringify({
-        ...detail,
-        label: result.label,
-        components: result.components,
-        caps: result.caps,
-      }),
-    });
-    if (result.needsReview && !detail.approved) {
+    return { ed, sourceClass, verification, field, maturity };
+  }
+
+  stageScore(item: ItemRow): StageOutcome {
+    const detail = this.detail(item);
+    const analysisMethod = parseJson<AnalysisRecord | null>(item.analysis, null)?.method;
+    // Models unavailable for a potentially significant item: hold it and retry analysis later (2h, ×3)
+    // rather than publishing an unanalysed story.
+    if (analysisMethod === 'deterministic' && (detail.siPending ?? 0) > 0 && (detail.siPending ?? 0) <= 3) {
+      this.d.repo.updateItem(item.id, { status: 'awaiting-analysis' });
+      this.enqueue(item.guild_id, item.id, 'analyze', 2 * 3_600_000);
+      return;
+    }
+    const { ed, sourceClass, verification, field, maturity } = this.editorialFor(item);
+    this.db.run(
+      `UPDATE ein_items SET score = ?, band = ?, source_class = ?, verification = ?, maturity = ?, maturity_field = ?,
+         editorial = ?, score_detail = ?, updated_at = ? WHERE id = ?`,
+      [
+        ed.total,
+        ed.band,
+        sourceClass,
+        verification,
+        maturity,
+        field,
+        JSON.stringify(ed),
+        JSON.stringify({ ...detail, label: BAND_LABEL[ed.band], caps: ed.gates, components: ed.dimensions }),
+        this.clock(),
+        item.id,
+      ],
+    );
+    if (item.event_id)
+      this.db.run('UPDATE ein_events SET best_score = MAX(COALESCE(best_score, 0), ?) WHERE id = ?', [
+        ed.total,
+        item.event_id,
+      ]);
+    if (
+      (ed.needsReview || ed.total >= this.d.cfg.intelligence.thresholds.exceptionalReview) &&
+      !detail.approved
+    ) {
       this.d.repo.updateItem(item.id, { status: 'review' });
       const reviewId = this.reviews.add(
         item.guild_id,
         'intelligence',
         `item:${item.id}`,
-        `Exceptional claim (score ${result.score}) needs verification: “${item.title.slice(0, 150)}”`,
+        `EPOCH FLASH candidate (score ${ed.total}, ${verification}) needs curator verification: “${item.title.slice(0, 150)}”`,
         { itemId: item.id },
       );
       const ch = this.d.store.channelId(item.guild_id, 'intelligence-review');
@@ -520,14 +721,24 @@ export class IntelligencePipeline {
             item.guild_id,
             ch,
             reviewId,
-            item,
-            `Score ${result.score} ≥ ${t.exceptionalReview}: exceptional claims require staff verification before publication.`,
+            { ...item, score: ed.total },
+            `FLASH candidate: ${ed.rationale.join(' · ')}. Exceptional or medical claims require curator verification before publication.`,
           )
           .catch(() => undefined);
       return;
     }
-    if (result.score < threshold) {
-      this.d.repo.updateItem(item.id, { status: 'archived' });
+    if (ed.band === 'reject') {
+      this.d.repo.updateItem(item.id, {
+        status: 'rejected',
+        abstain_reason: ed.gates[0] ?? 'below editorial threshold',
+      });
+      return;
+    }
+    if (ed.band === 'archive') {
+      this.d.repo.updateItem(item.id, {
+        status: 'archived',
+        abstain_reason: ed.gates[0] ?? 'archived (score below topic band)',
+      });
       return;
     }
     return { next: 'route' };
@@ -552,14 +763,17 @@ export class IntelligencePipeline {
       ? resolved.slice(1, 3)
       : [];
     const bt = this.d.store.channelId(item.guild_id, 'major-breakthroughs');
+    const band = (item.band as Band | null | undefined) ?? null;
     const breakthrough =
       bt &&
-      qualifiesAsBreakthrough(
-        item.score ?? 0,
-        (item.evidence as Evidence) ?? 'unverified',
-        this.credibility(item),
-        this.d.cfg.intelligence.thresholds.breakthrough,
-      )
+      (band
+        ? band === 'major' || band === 'flash'
+        : qualifiesAsBreakthrough(
+            item.score ?? 0,
+            (item.evidence as Evidence) ?? 'unverified',
+            this.credibility(item),
+            this.d.cfg.intelligence.thresholds.breakthrough,
+          ))
         ? bt
         : null;
     if (!canonical && !breakthrough) {
@@ -570,7 +784,10 @@ export class IntelligencePipeline {
       return;
     }
     this.d.repo.updateItem(item.id, {
-      score_detail: JSON.stringify({ ...detail, routes: { canonical, crossrefs, breakthrough } }),
+      score_detail: JSON.stringify({
+        ...detail,
+        routes: { canonical, crossrefs, breakthrough, flash: band === 'flash' },
+      }),
     });
     return { next: 'publish' };
   }
@@ -587,6 +804,17 @@ export class IntelligencePipeline {
       .some((p) => p.kind === 'canonical' && p.message_id);
     if (!already && this.d.repo.publishedInLastHour(item.guild_id) >= maxPerHour)
       return { defer: 20 * 60_000 };
+    if (!already) {
+      const gate = this.rateGate(item, routes);
+      if (gate === 'stale') {
+        this.d.repo.updateItem(item.id, {
+          status: 'archived',
+          abstain_reason: 'stale — archived without announcement',
+        });
+        return;
+      }
+      if (typeof gate === 'number') return { defer: gate };
+    }
 
     const analysis = parseJson<AnalysisRecord>(
       item.analysis,
@@ -594,6 +822,25 @@ export class IntelligencePipeline {
     );
     const topics = parseJson<string[]>(item.topics, []);
     const mentionRoles = g.intelligence.breakthroughMentions ?? this.d.cfg.intelligence.breakthroughMentions;
+    const ed = parseJson<Editorial | null>(item.editorial, null);
+    const followUpEvent = (detail as ScoreDetail & { followUpOfEvent?: number }).followUpOfEvent;
+    let followUpOf: { channelId: string; messageId: string } | null = null;
+    if (followUpEvent) {
+      const ev = this.events.event(followUpEvent);
+      const orig = ev?.published_item_id
+        ? this.d.repo
+            .publications(item.guild_id, ev.published_item_id)
+            .find((p) => p.kind === 'canonical' && p.message_id)
+        : undefined;
+      if (orig?.message_id) followUpOf = { channelId: orig.channel_id, messageId: orig.message_id };
+    }
+    const related = item.event_id
+      ? this.events
+          .links(item.event_id)
+          .filter((l) => l.item_id !== item.id && l.relation === 'coverage')
+          .slice(0, 4)
+          .map((l) => ({ title: l.title, url: l.url, source: l.source_name, relation: l.relation }))
+      : [];
     const ctx = {
       item,
       analysis,
@@ -601,6 +848,22 @@ export class IntelligencePipeline {
       scoreLabel: detail.label ?? '',
       breakthrough: false,
       mentionRoleIds: [] as string[],
+      followUpOf,
+      related,
+      ...(ed && item.source_class
+        ? {
+            editorial: {
+              sourceClass: item.source_class,
+              verification: item.verification ?? 'unverified',
+              maturity: item.maturity ?? null,
+              field: item.maturity_field ?? 'science',
+              dimensions: { ...ed.dimensions },
+              total: ed.total,
+              band: ed.band,
+              gates: ed.gates,
+            },
+          }
+        : {}),
     };
 
     const send = async (
@@ -636,21 +899,83 @@ export class IntelligencePipeline {
       );
       if (id) canonical = { channelId: routes.canonical, messageId: id };
     }
-    if (routes.breakthrough) {
+    if (routes.breakthrough && !followUpOf) {
       const roles = mentionRoles ? this.notificationRolesFor(item.guild_id, topics) : [];
       await send(routes.breakthrough, 'breakthrough', () =>
         this.d.publisher.announce(item.guild_id, routes.breakthrough!, {
           ...ctx,
           breakthrough: true,
+          flash: !!routes.flash && this.flashAllowed(item.guild_id),
           mentionRoleIds: roles,
         }),
       );
     }
+    if (item.event_id) this.events.markPublished(item.event_id, item.id, item.score);
     if (canonical) {
       for (const ch of routes.crossrefs)
         await send(ch, 'crossref', () => this.d.publisher.crossReference(item.guild_id, ch, ctx, canonical));
     }
     return { next: 'archive' };
+  }
+
+  /** Posts in the last hour matching a filter (joins publications to items). */
+  private postsLastHour(guildId: string, where: string, params: Array<string | number>): number {
+    return (
+      this.db.get<{ n: number }>(
+        `SELECT COUNT(*) AS n FROM ein_publications p JOIN ein_items i ON i.id = p.item_id
+         WHERE p.guild_id = ? AND p.message_id IS NOT NULL AND p.created_at >= ? AND ${where}`,
+        [guildId, this.clock() - 3_600_000, ...params],
+      )?.n ?? 0
+    );
+  }
+
+  /**
+   * Publication rate management (12/h hard cap is checked by the caller). Returns 'stale', a deferral
+   * in ms, or null to publish now. FLASH items bypass ordinary pacing but have their own cooldown.
+   */
+  rateGate(item: ItemRow, routes: NonNullable<ScoreDetail['routes']>): 'stale' | number | null {
+    const c = this.d.cfg.intelligence;
+    const now = this.clock();
+    if (routes.flash) return null;
+    const age = now - (item.published_at ?? item.created_at);
+    if (age > c.staleHours * 3_600_000) return 'stale';
+    if (c.quietHours.enabled) {
+      const until = quietUntil(now, c.quietHours.start, c.quietHours.end, c.briefingTimezone);
+      if (until) return until - now;
+    }
+    if (this.postsLastHour(item.guild_id, "p.kind = 'canonical'", []) >= c.ordinaryPerHour)
+      return 15 * 60_000;
+    if (
+      routes.canonical &&
+      this.postsLastHour(item.guild_id, "p.kind = 'canonical' AND p.channel_id = ?", [routes.canonical]) >=
+        c.perChannelPerHour
+    )
+      return 20 * 60_000;
+    if (
+      item.source_id &&
+      this.postsLastHour(item.guild_id, "p.kind = 'canonical' AND i.source_id = ?", [item.source_id]) >=
+        c.perSourcePerHour
+    )
+      return 20 * 60_000;
+    // Priority queue: yield to a higher-scoring item that is also ready to publish.
+    const better = this.db.get<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM ein_jobs j JOIN ein_items i ON i.id = j.item_id
+       WHERE j.guild_id = ? AND j.stage = 'publish' AND j.status = 'queued' AND j.run_after <= ? AND i.id != ? AND COALESCE(i.score, 0) > ?`,
+      [item.guild_id, now, item.id, item.score ?? 0],
+    );
+    if ((better?.n ?? 0) > 0) return 2 * 60_000;
+    return null;
+  }
+
+  private flashAllowed(guildId: string): boolean {
+    const hours = this.d.cfg.intelligence.flashCooldownHours;
+    if (!hours) return true;
+    const recent = this.db.get<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM ein_publications p JOIN ein_items i ON i.id = p.item_id
+       WHERE p.guild_id = ? AND p.kind = 'breakthrough' AND i.band = 'flash' AND p.created_at >= ?`,
+      [guildId, this.clock() - hours * 3_600_000],
+    );
+    return (recent?.n ?? 0) === 0;
   }
 
   private notificationRolesFor(guildId: string, topics: string[]): string[] {
@@ -683,4 +1008,27 @@ export class IntelligencePipeline {
     this.d.repo.updateItem(itemId, { status: 'rejected' });
     return true;
   }
+}
+
+/** If `now` falls inside quiet hours (HH:MM–HH:MM in `tz`), the epoch ms when they end; else null. */
+export function quietUntil(now: number, start: string, end: string, tz: string): number | null {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: tz,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(now));
+  const h = Number(parts.find((p) => p.type === 'hour')?.value ?? 0);
+  const m = Number(parts.find((p) => p.type === 'minute')?.value ?? 0);
+  const toMin = (s: string) => {
+    const [a, b] = s.split(':').map(Number);
+    return (a ?? 0) * 60 + (b ?? 0);
+  };
+  const cur = h * 60 + m;
+  const s = toMin(start);
+  const e = toMin(end);
+  const inside = s <= e ? cur >= s && cur < e : cur >= s || cur < e;
+  if (!inside) return null;
+  const minutesLeft = (e - cur + 1440) % 1440 || 1440;
+  return now + minutesLeft * 60_000;
 }

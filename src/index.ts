@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { Client, Events, GatewayIntentBits, Options, Partials, REST, Routes } from 'discord.js';
-import { commandPayload } from './commands/index.js';
+import { commandPayload, implementedCommands } from './commands/index.js';
 import { GuildSettingsStore } from './configuration/guildSettings.js';
 import type { ConfigError } from './configuration/load.js';
 import { loadConfig, redactConfig, requireRuntimeCredentials } from './configuration/load.js';
@@ -9,8 +9,18 @@ import { openDatabase } from './database/db.js';
 import { DiscordMemberRoles } from './discord/ops.js';
 import { DiscordPublisher } from './discord/publisher.js';
 import { EngagementService } from './engagement/service.js';
+import { EmojiAssets, findAssetsDir } from './emojis/generator.js';
+import { EmojiRegistry } from './emojis/registry.js';
+import { ExpressionCatalog } from './expressions/catalog.js';
+import { CommunityHub } from './community/hub.js';
+import { ExpressionRegistry } from './expressions/deploy.js';
+import { emoji as semanticEmoji } from './emojis/semantic.js';
+import { InitializationService } from './initialization/service.js';
+import { syncAppEmojis, syncGuildEmojis } from './discord/emojiSync.js';
 import { registerEvents } from './events/handlers.js';
 import { Assistant } from './intelligence/assistant.js';
+import { ModelCatalog } from './intelligence/catalog.js';
+import { safeFetch } from './security/net.js';
 import { SiGateway } from './intelligence/gateway.js';
 import { SpamDetector } from './moderation/antispam.js';
 import { CaseStore } from './moderation/cases.js';
@@ -48,7 +58,10 @@ async function main() {
   }
   log.info({ config: redactConfig(cfg) }, 'EPOCH starting');
 
-  const db = openDatabase(cfg.database.path);
+  const db = openDatabase(cfg.database.path, true, (d, pending) => {
+    const file = backupDatabase(d, cfg.backups.dir);
+    log.info({ file, pending: pending.map((m) => m.name) }, 'database backed up before migrating');
+  });
   const settings = new GuildSettingsStore(db, cfg);
   const client = new Client({
     intents: [
@@ -57,8 +70,11 @@ async function main() {
       GatewayIntentBits.GuildMessages,
       GatewayIntentBits.MessageContent, // privileged: anti-spam / link safety heuristics
       GatewayIntentBits.GuildModeration,
+      GatewayIntentBits.GuildExpressions, // emoji deletions keep the emoji registry accurate
+      GatewayIntentBits.GuildInvites, // invite create/delete keeps recruitment attribution accurate
     ],
-    partials: [Partials.GuildMember],
+    // Message partials let EPOCH notice when one of its managed panels is deleted, even if uncached.
+    partials: [Partials.GuildMember, Partials.Message],
     makeCache: Options.cacheWithLimits({
       ...Options.DefaultMakeCacheSettings,
       MessageManager: 50,
@@ -70,15 +86,43 @@ async function main() {
   });
 
   const roleOps = new DiscordMemberRoles(client);
+  let initRef: InitializationService | undefined;
   const provisioning = new ProvisioningService(
     db,
     cfg,
     settings,
     log,
-    buildProvisionedMessage(cfg, (g) => settings.get(g).rules ?? DEFAULT_RULES),
+    buildProvisionedMessage(
+      cfg,
+      (g) => settings.get(g).rules ?? DEFAULT_RULES,
+      () => (initRef ? (key, g) => initRef!.renderProvisioned(key, g) : undefined),
+    ),
   );
   const store = provisioning.store;
   const gateway = new SiGateway(db, cfg, log.child({ module: 'si' }));
+  // Zero-cost guard: remote models are callable only when OpenRouter's live catalog shows them free.
+  const catalog = new ModelCatalog(
+    db,
+    async (url) =>
+      JSON.parse(
+        (await safeFetch(url, { maxBytes: 16_000_000, userAgent: cfg.http.userAgent, timeoutMs: 30_000 }))
+          .body,
+      ) as unknown,
+    log.child({ module: 'model-catalog' }),
+    { allowlist: [cfg.si.model, ...cfg.si.fallbackModels].filter((m): m is string => !!m) },
+  );
+  if (cfg.si.provider === 'openrouter') {
+    gateway.catalog = catalog;
+    const refreshCatalog = async () => {
+      const r = await catalog.refresh();
+      const verdicts = [cfg.si.model, ...cfg.si.fallbackModels]
+        .filter((m): m is string => !!m)
+        .map((m) => `${m}=${catalog.verdict(m).reason}`);
+      log.info({ ok: r.ok, models: r.count, verdicts }, 'model catalog refreshed');
+    };
+    void refreshCatalog();
+    setInterval(() => void refreshCatalog(), 6 * 3_600_000).unref();
+  }
   const research = new ResearchRepository(db);
   const publisher = new DiscordPublisher(client, cfg);
   const intelligence = new IntelligenceService(
@@ -92,7 +136,33 @@ async function main() {
   );
   const scheduler = new Scheduler(db, log.child({ module: 'scheduler' }));
   const engagement = new EngagementService(db);
+  const emojiRegistry = new EmojiRegistry(db);
+  const emojiAssets = EmojiAssets.load(findAssetsDir());
+  const expressionCatalog = ExpressionCatalog.load();
+  const expressionRegistry = new ExpressionRegistry(db);
+  log.info(
+    {
+      stickers: expressionCatalog.of('sticker').length,
+      sounds: expressionCatalog.of('sound').length,
+      updated: expressionCatalog.sync(db),
+    },
+    'expression catalogue loaded',
+  );
+  log.info(
+    { installed: emojiRegistry.hydrate(), collection: emojiAssets.manifest.counts.total },
+    'emoji registry loaded',
+  );
 
+  const mutex = new KeyedMutex();
+  const community = new CommunityHub(
+    db,
+    cfg,
+    settings,
+    store,
+    client,
+    log.child({ module: 'community' }),
+    mutex,
+  );
   const ctx: AppContext = {
     cfg,
     db,
@@ -119,10 +189,24 @@ async function main() {
     intelligence,
     scheduler,
     engagement,
-    mutex: new KeyedMutex(),
+    emoji: { registry: emojiRegistry, assets: emojiAssets },
+    expressions: { catalog: expressionCatalog, registry: expressionRegistry },
+    init: (initRef = new InitializationService(
+      db,
+      cfg,
+      settings,
+      store,
+      semanticEmoji,
+      gateway.available ? gateway : null,
+      implementedCommands,
+    )),
+    mutex,
+    community,
     startedAt: Date.now(),
   };
 
+  // /initialize attaches community stickers (when installed) to the messages that suit them.
+  ctx.init.stickerId = (guildId, slug) => expressionRegistry.discordId(guildId, 'sticker', slug);
   intelligence.registerJobs(scheduler);
   scheduler.register('maintenance:retention', () => {
     const removed = runRetention(db, cfg);
@@ -147,13 +231,36 @@ async function main() {
       });
   });
 
+  // Community growth & utilities: reminders/dashboards every minute; growth snapshot + reports daily.
+  scheduler.register('community:tick', async () => {
+    const r = await community.tick();
+    if (r.sent || r.deferred || r.dropped) log.info(r, 'promotion reminders processed');
+  });
+  scheduler.register('community:daily', async (guildId) => {
+    const posted = await community.daily(guildId);
+    if (posted.length) log.info({ guildId, posted }, 'growth reports published');
+  });
+
   registerEvents(ctx, client);
 
   client.once(Events.ClientReady, async (c) => {
     log.info({ user: c.user.tag, guilds: c.guilds.cache.size }, 'connected to Discord');
+    // Live emoji discovery: what actually exists on each server and on the application right now.
+    try {
+      const app = await syncAppEmojis(c);
+      let guildEmojis = 0;
+      for (const g of c.guilds.cache.values()) {
+        await syncGuildEmojis(g);
+        guildEmojis += semanticEmoji.available(g.id);
+      }
+      log.info({ application: app, usable: guildEmojis }, 'custom emojis discovered');
+    } catch (err) {
+      log.warn({ err: (err as Error).message }, 'emoji discovery failed; using the registry');
+    }
     // Global maintenance schedules live under the pseudo-guild "global".
     scheduler.ensure('global', 'maintenance:retention', '17 * * * *', 'UTC');
     scheduler.ensure('global', 'maintenance:backup', '30 3 * * *', 'UTC');
+    scheduler.ensure('global', 'community:tick', '* * * * *', 'UTC');
     for (const g of c.guilds.cache.values()) {
       if (settings.intelligenceEnabled(g.id)) intelligence.enableGuild(g.id, scheduler);
       scheduler.ensure(
@@ -163,6 +270,16 @@ async function main() {
         cfg.timezone,
         settings.get(g.id).engagement.dailyTopic,
       );
+      // Community system: seed per-guild data, recover reminders, take the invite baseline.
+      try {
+        const seeded = community.seed(g.id);
+        scheduler.ensure(g.id, 'community:daily', '5 0 * * *', community.tz);
+        const invites = await community.syncInvites(g);
+        await community.refreshDashboard(g.id, { verify: true });
+        log.info({ guildId: g.id, ...seeded, invites }, 'community system ready');
+      } catch (err) {
+        log.warn({ err: (err as Error).message, guildId: g.id }, 'community start-up step failed');
+      }
     }
     if (process.env.EPOCH_SYNC_COMMANDS !== 'false') {
       const rest = new REST().setToken(creds.token);

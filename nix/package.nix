@@ -1,7 +1,9 @@
 {
   lib,
+  stdenv,
   buildNpmPackage,
   nodejs_26,
+  autoPatchelfHook,
 }:
 
 buildNpmPackage {
@@ -21,20 +23,29 @@ buildNpmPackage {
       ../tests
       ../migrations
       ../presets
+      ../assets/emojis
+      ../assets/stickers
+      ../assets/fonts
+      ../assets/soundboard/optimized
+      ../assets/soundboard/previews
+      ../assets/soundboard/manifest.json
       ../config.example.yaml
     ];
   };
 
   nodejs = nodejs_26;
-  npmDepsHash = "sha256-EOqznRXIVCIluTzPRxJx7cRsZfIZe6PRvMX0nIE6NhE=";
+  npmDepsHash = "sha256-MCxMnx3xhmmI5kQd1MBTK40e+8x4Xjy591U0zTMnBJ4=";
   npmBuildScript = "build";
 
-  # node:sqlite is built into Node, so there are no native addons to compile.
+  # node:sqlite is built into Node. The only native module is resvg (prebuilt Rust, emoji rendering);
+  # autoPatchelf points its libgcc_s/libc at the Nix store so it loads on NixOS.
+  nativeBuildInputs = lib.optionals stdenv.hostPlatform.isLinux [ autoPatchelfHook ];
+  buildInputs = lib.optionals stdenv.hostPlatform.isLinux [ stdenv.cc.cc.lib ];
   env.NODE_OPTIONS = "--disable-warning=ExperimentalWarning";
 
   postInstall = ''
     # Companion tools: slash-command registration, invite URL, live source health check.
-    for tool in deploy-commands invite-url check-sources; do
+    for tool in deploy-commands invite-url check-sources generate-emojis emoji-install expression-install setup-repair initialize; do
       makeWrapper ${lib.getExe nodejs_26} $out/bin/epoch-$tool \
         --add-flags $out/lib/node_modules/epoch-bot/dist/scripts/$tool.js
     done

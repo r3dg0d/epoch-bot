@@ -1,9 +1,10 @@
+import { parseJson } from '../database/db.js';
 import type { Logger } from 'pino';
 import type { GuildSettingsStore } from '../configuration/guildSettings.js';
 import type { AppConfig } from '../configuration/schema.js';
 import type { SiGateway } from '../intelligence/gateway.js';
 import type { ResourceStore } from '../provisioning/store.js';
-import { fetchOk, safeFetch, type FetchOptions } from '../security/net.js';
+import { fetchOk, safeFetch, type FetchOptions, type FetchResult } from '../security/net.js';
 import type { Scheduler } from '../services/scheduler.js';
 import { Briefings } from './briefings.js';
 import { classify } from './classify.js';
@@ -35,16 +36,20 @@ export class IntelligenceService {
     publisher: Publisher,
     private readonly log: Logger,
     repo: ResearchRepository,
+    /** Test seam: inject an HTTP client (production always uses the SSRF-guarded safeFetch). */
+    injectedHttp?: (url: string, opts?: FetchOptions) => Promise<FetchResult>,
   ) {
     this.repo = repo;
-    const http = (url: string, opts: FetchOptions = {}) =>
-      safeFetch(url, {
-        userAgent: cfg.http.userAgent,
-        timeoutMs: cfg.http.timeoutMs,
-        maxBytes: cfg.http.maxResponseBytes,
-        allowPrivate: false,
-        ...opts,
-      });
+    const http =
+      injectedHttp ??
+      ((url: string, opts: FetchOptions = {}) =>
+        safeFetch(url, {
+          userAgent: cfg.http.userAgent,
+          timeoutMs: cfg.http.timeoutMs,
+          maxBytes: cfg.http.maxResponseBytes,
+          allowPrivate: false,
+          ...opts,
+        }));
     this.pipeline = new IntelligencePipeline({ repo, cfg, settings, store, gateway, publisher, log, http });
     this.briefings = new Briefings(
       repo,
@@ -52,7 +57,9 @@ export class IntelligenceService {
       publisher,
       store,
       log,
-      () => cfg.intelligence.thresholds.publish,
+      () => cfg.intelligence.editorial.bands.topic,
+      cfg.intelligence.briefingTimezone,
+      cfg.intelligence.quietDay,
     );
     this.corrections = new Corrections(repo, publisher, store, log);
   }
@@ -60,17 +67,21 @@ export class IntelligenceService {
   /** Prepare a guild: seed topics/sources and create schedules. Safe to call repeatedly. */
   enableGuild(guildId: string, scheduler: Scheduler): void {
     const seeded = this.repo.ensureDefaults(guildId);
-    const tz = this.cfg.timezone;
+    this.pipeline.trackers.ensure(guildId);
+    // Briefings run on the briefing time zone (America/Los_Angeles by default; DST-aware cron).
+    const tz = this.cfg.intelligence.briefingTimezone;
     const s = this.cfg.intelligence.schedules;
     scheduler.ensure(guildId, 'ein:daily', s.daily, tz);
     scheduler.ensure(guildId, 'ein:weekly', s.weekly, tz);
     scheduler.ensure(guildId, 'ein:monthly', s.monthly, tz);
+    scheduler.ensure(guildId, 'ein:annual', s.annual, tz);
+    scheduler.ensure(guildId, 'ein:corrections', '30 6 * * *', tz);
     if (seeded.sources || seeded.topics)
       this.log.info({ guildId, ...seeded }, 'intelligence defaults seeded');
   }
 
   registerJobs(scheduler: Scheduler): void {
-    const run = (kind: 'daily' | 'weekly' | 'monthly') => async (guildId: string) => {
+    const run = (kind: 'daily' | 'weekly' | 'monthly' | 'annual') => async (guildId: string) => {
       if (!this.settings.intelligenceEnabled(guildId) || this.settings.get(guildId).intelligence.paused)
         return;
       await this.briefings.publish(guildId, kind);
@@ -78,6 +89,12 @@ export class IntelligenceService {
     scheduler.register('ein:daily', run('daily'));
     scheduler.register('ein:weekly', run('weekly'));
     scheduler.register('ein:monthly', run('monthly'));
+    scheduler.register('ein:annual', run('annual'));
+    scheduler.register('ein:corrections', async (guildId: string) => {
+      if (!this.settings.intelligenceEnabled(guildId)) return;
+      const r = await this.monitorCorrections(guildId);
+      if (r.found) this.log.info({ guildId, ...r }, 'post-publication monitoring found notices');
+    });
   }
 
   async pollDue(): Promise<number> {
@@ -198,6 +215,64 @@ export class IntelligenceService {
     } catch (err) {
       return { ok: false as const, error: (err as Error).message };
     }
+  }
+
+  /**
+   * Post-publication monitoring: re-check published items' identifiers against Crossref (incl. Retraction
+   * Watch), PubMed and ClinicalTrials.gov. A new retraction/correction/expression of concern is applied
+   * through the public correction workflow (original edited, notice posted) — never silently.
+   */
+  async monitorCorrections(
+    guildId: string,
+    limit = 30,
+    now = Date.now(),
+  ): Promise<{ checked: number; found: number }> {
+    const rows = this.repo.db.all<{ id: number; flagged: string | null; score_detail: string | null }>(
+      `SELECT id, flagged, score_detail FROM ein_items WHERE guild_id = ? AND status = 'published' AND identifiers != '{}'
+         AND created_at >= ? ORDER BY created_at DESC LIMIT 400`,
+      [guildId, now - 365 * 864e5],
+    );
+    let checked = 0;
+    let found = 0;
+    for (const r of rows) {
+      if (checked >= limit) break;
+      const detail = parseJson<{ registry?: { checkedAt?: number } }>(r.score_detail, {});
+      if (detail.registry?.checkedAt && now - detail.registry.checkedAt < 7 * 864e5) continue;
+      const item = this.repo.item(guildId, r.id);
+      if (!item) continue;
+      checked++;
+      let reg;
+      try {
+        reg = await this.pipeline.research(item);
+      } catch {
+        continue;
+      }
+      if (!reg) continue;
+      this.repo.updateItem(item.id, { score_detail: JSON.stringify({ ...detail, registry: reg }) });
+      const kind = reg.retracted
+        ? 'retraction'
+        : reg.corrected
+          ? 'correction'
+          : reg.concern
+            ? 'contradiction'
+            : null;
+      if (!kind || item.flagged === kind) continue;
+      const want = kind === 'contradiction' ? 'expression-of-concern' : kind;
+      const all = reg.records.flatMap((x) => x.notices.map((n) => ({ ...n, registry: x.registry })));
+      const notice =
+        all.find((n) => n.kind === want || (want === 'retraction' && n.kind === 'withdrawal')) ?? all[0];
+      const what =
+        kind === 'retraction'
+          ? 'a retraction notice'
+          : kind === 'correction'
+            ? 'a published correction'
+            : 'an expression of concern';
+      const note = `The ${notice?.registry ?? 'publisher'} record for this publication now lists ${what}${notice?.ref ? ` (${notice.ref}${notice.source ? `, via ${notice.source}` : ''})` : ''}. EPOCH has updated its record accordingly.`;
+      await this.corrections.apply(guildId, item.id, kind, note, 'epoch-monitor', kind === 'retraction');
+      if (item.event_id && kind === 'retraction') this.pipeline.events.setStatus(item.event_id, 'retracted');
+      found++;
+    }
+    return { checked, found };
   }
 
   dashboard(guildId: string) {

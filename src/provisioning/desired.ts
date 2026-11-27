@@ -1,7 +1,12 @@
 import { createHash } from 'node:crypto';
 import { AutoModerationRuleKeywordPresetType, AutoModerationRuleTriggerType } from 'discord.js';
 import type { AppConfig } from '../configuration/schema.js';
-import { ROLES, type CategorySpec, type ChannelKind, type RoleSpec } from '../templates/architecture.js';
+import {
+  activeRoles,
+  type CategorySpec,
+  type ChannelKind,
+  type RoleSpec,
+} from '../templates/architecture.js';
 
 export const MESSAGE_TEMPLATE_VERSION = 3;
 
@@ -20,6 +25,7 @@ export interface DesiredCategory {
   name: string;
   access: CategorySpec['access'];
   channels: DesiredChannel[];
+  placeBefore?: string;
 }
 
 export interface DesiredMessage {
@@ -57,7 +63,7 @@ export function buildDesiredState(
   architecture: CategorySpec[],
   cfg: AppConfig,
   features: string[],
-  opts: { applyIdentity?: boolean; rulesText?: string[] } = {},
+  opts: { applyIdentity?: boolean; rulesText?: string[]; optionalFeatures?: ReadonlySet<string> } = {},
 ): DesiredState {
   const community = features.includes('COMMUNITY');
   const resolveKind = (kind: ChannelKind, preferForum?: boolean): ChannelKind => {
@@ -70,6 +76,7 @@ export function buildDesiredState(
     key: cat.key,
     name: cat.name,
     access: cat.access,
+    ...(cat.placeBefore ? { placeBefore: cat.placeBefore } : {}),
     channels: cat.channels.map((ch) => ({
       key: ch.key,
       name: ch.name,
@@ -147,7 +154,7 @@ export function buildDesiredState(
   ];
 
   return {
-    roles: ROLES,
+    roles: activeRoles(opts.optionalFeatures),
     categories,
     messages,
     automod,

@@ -13,6 +13,7 @@ categories:
   intelligence-network: [daily-intelligence, major-breakthroughs]
   build: [project-showcase, developers, collaboration]
   voice: [voice-commons, voice-future-talk, voice-research-lab, voice-afk]
+  utilities: '*'
   administration:
     [
       staff-chat,

@@ -114,6 +114,7 @@ export function classifyEvidence(
     blog: 'official-announcement',
     news: 'unverified',
     web: 'unverified',
+    social: 'unverified',
   };
   let evidence = byType[item.sourceType];
   if (item.sourceType === 'journal') {

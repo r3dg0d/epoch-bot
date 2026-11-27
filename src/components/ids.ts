@@ -13,6 +13,11 @@ export const CID = {
   guideShow: 'ep:info:guide',
   rolesInterest: 'ep:roles:interest',
   rolesNotify: 'ep:roles:notify',
+  rolesPhilosophy: 'ep:roles:philosophy',
+  rolesScience: 'ep:roles:science',
+  rolesTechnology: 'ep:roles:technology',
+  rolesPanel: 'ep:info:roles',
+  verifyHelp: 'ep:info:verifyhelp',
   confirm: (token: string) => `ep:token:confirm:${token}`,
   cancel: (token: string) => `ep:token:cancel:${token}`,
   review: (action: 'approve' | 'reject', id: number) => `ep:review:${action}:${id}`,
@@ -24,6 +29,24 @@ export const CID = {
   einReportModal: (id: number) => `ep:ein:reportmodal:${id}`,
   appealModal: (caseNumber: number) => `ep:appeal:modal:${caseNumber}`,
   suggestModal: 'ep:suggest:modal',
+  // Community promotion (persistent dashboard / reminder buttons — re-checked on every use)
+  promoSub: 'ep:promo:sub',
+  promoUnsub: 'ep:promo:unsub',
+  promoHowTo: 'ep:promo:howto',
+  promoMine: 'ep:promo:mine',
+  promoListings: 'ep:promo:listings',
+  promoBoard: (period: 'daily' | 'weekly' | 'monthly' | 'all') => `ep:promo:board:${period}`,
+  // Partnerships
+  partnerApply: 'ep:partner:apply',
+  partnerForm: 'ep:partner:form',
+  partnerNext: (token: string) => `ep:partner:next:${token}`,
+  partnerFinish: (token: string) => `ep:partner:finish:${token}`,
+  partner: (action: 'review' | 'approve' | 'reject' | 'suspend' | 'reinstate' | 'terminate', id: number) =>
+    `ep:partner:${action}:${id}`,
+  partnerRejectModal: (id: number) => `ep:partner:rejectmodal:${id}`,
+  // Administrator community dashboard navigation
+  communityView: (section: 'overview' | 'promotion' | 'growth' | 'partners' | 'assistant') =>
+    `ep:cdash:view:${section}`,
 } as const;
 
 export interface ParsedId {

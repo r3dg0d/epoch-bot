@@ -17,7 +17,26 @@ export interface RoleIds {
   restricted?: string;
   curator?: string;
   staff: string[];
+  /** User IDs of server-listing bots present in the guild (see LISTING_BOTS). */
+  listing?: string[];
 }
+
+/**
+ * Public server-listing bots. When one of them is in the guild, provisioning grants it a member overwrite on
+ * every non-staff channel so `/bump` and its replies work, the listing can create invites to the server, and
+ * `/setup repair` keeps those overwrites instead of treating them as drift. They never see staff channels.
+ */
+export const LISTING_BOTS: Readonly<Record<string, string>> = {
+  '302050872383242240': 'DISBOARD',
+  '422087909634736160': 'Top.gg',
+  '115385224119975941': 'DiscordServers',
+  '493224032167002123': 'DS.ME (Discord.me)',
+  '826100334534328340': 'DH Bump (DiscordHome)',
+  '1222548162741538938': 'Discadia',
+  '1522501063456985179': 'TDL',
+  '1558376581318049792': 'DiscoListing',
+  '1565852726120812574': 'Disradar',
+};
 
 const or = (...flags: bigint[]): bigint => flags.reduce((a, b) => a | b, 0n);
 
@@ -30,6 +49,8 @@ export const TALK = or(
   P.AttachFiles,
   P.EmbedLinks,
 );
+/** What a listing bot gets where members can talk: read, reply to `/bump`, embed, react. */
+export const LISTING_TALK = or(VIEW, P.SendMessages, P.EmbedLinks, P.AddReactions, P.UseExternalEmojis);
 export const VOICE = or(P.Connect, P.Speak, P.Stream, P.UseVAD);
 /** What EPOCH grants itself on every managed channel so hidden channels stay operable without Administrator. */
 export const BOT_CHANNEL = or(
@@ -56,15 +77,24 @@ export function computeOverwrites(
   ids: RoleIds,
 ): Overwrite[] {
   const ow = new Map<string, Overwrite>();
-  const add = (id: string | undefined, allow: bigint, deny: bigint) => {
+  const add = (id: string | undefined, allow: bigint, deny: bigint, member = false) => {
     if (!id) return;
-    const type = id === ids.bot && ids.botType === 'member' ? 'member' : 'role';
+    const type = member || (id === ids.bot && ids.botType === 'member') ? 'member' : 'role';
     const cur = ow.get(id) ?? { id, type, allow: 0n, deny: 0n };
     cur.allow |= allow;
     cur.deny |= deny;
     cur.deny &= ~cur.allow;
     ow.set(id, cur);
   };
+  const listing = (allow: bigint, deny = 0n) => ids.listing?.forEach((u) => add(u, allow, deny, true));
+  // Listing bots inherit @everyone's server-wide Send Messages, so read-only channels deny it explicitly.
+  const READ_ONLY = or(
+    P.SendMessages,
+    P.SendMessagesInThreads,
+    P.CreatePublicThreads,
+    P.CreatePrivateThreads,
+    P.AddReactions,
+  );
   const botExtra = kind === 'voice' ? or(P.Connect, P.Speak, P.MoveMembers) : 0n;
   add(ids.bot, BOT_CHANNEL | botExtra, 0n);
 
@@ -73,24 +103,36 @@ export function computeOverwrites(
       add(
         ids.everyone,
         VIEW,
-        or(P.SendMessages, P.SendMessagesInThreads, P.CreatePublicThreads, P.AddReactions),
+        // Private threads too: @everyone has Create Private Threads by default, and a read-only gate
+        // that still offers "create thread" leads new members to post there instead of verifying.
+        or(
+          P.SendMessages,
+          P.SendMessagesInThreads,
+          P.CreatePublicThreads,
+          P.CreatePrivateThreads,
+          P.AddReactions,
+        ),
       );
       ids.staff.forEach((s) => add(s, P.SendMessages, 0n));
+      // Read-only, but the landing channel for invites created by listing sites.
+      listing(or(VIEW, P.CreateInstantInvite), READ_ONLY);
       break;
     case 'verified-readonly':
       add(ids.everyone, 0n, P.ViewChannel);
       add(
         ids.verified,
         or(VIEW, P.AddReactions),
-        or(P.SendMessages, P.CreatePublicThreads, P.SendMessagesInThreads),
+        or(P.SendMessages, P.CreatePublicThreads, P.CreatePrivateThreads, P.SendMessagesInThreads),
       );
       ids.staff.forEach((s) => add(s, or(VIEW, P.SendMessages), 0n));
+      listing(VIEW, READ_ONLY);
       break;
     case 'community':
       add(ids.everyone, 0n, P.ViewChannel);
       add(ids.verified, or(VIEW, TALK), 0n);
       add(ids.restricted, 0n, TALK);
       ids.staff.forEach((s) => add(s, or(VIEW, TALK), 0n));
+      listing(LISTING_TALK);
       break;
     case 'feed':
       add(ids.everyone, 0n, P.ViewChannel);
@@ -102,12 +144,26 @@ export function computeOverwrites(
       add(ids.restricted, 0n, or(P.SendMessagesInThreads, P.AddReactions));
       add(ids.curator, or(VIEW, P.SendMessages), 0n);
       ids.staff.forEach((s) => add(s, or(VIEW, P.SendMessages), 0n));
+      listing(VIEW, READ_ONLY);
       break;
     case 'voice':
       add(ids.everyone, 0n, or(P.ViewChannel, P.Connect));
       add(ids.verified, or(VIEW, VOICE, P.SendMessages), 0n);
       add(ids.restricted, 0n, or(P.Speak, P.Stream, P.SendMessages));
       ids.staff.forEach((s) => add(s, or(VIEW, VOICE, P.SendMessages), 0n));
+      listing(P.ViewChannel, READ_ONLY);
+      break;
+    case 'utility':
+      // Commands and short replies only: no threads, uploads or mass mentions, so the channel stays a tool.
+      add(ids.everyone, 0n, P.ViewChannel);
+      add(
+        ids.verified,
+        or(VIEW, P.SendMessages, P.AddReactions, P.UseApplicationCommands, P.UseExternalEmojis),
+        or(P.CreatePublicThreads, P.CreatePrivateThreads, P.AttachFiles, P.MentionEveryone),
+      );
+      add(ids.restricted, 0n, or(P.SendMessages, P.AddReactions, P.UseApplicationCommands));
+      ids.staff.forEach((s) => add(s, or(VIEW, TALK, P.ManageMessages), 0n));
+      listing(LISTING_TALK);
       break;
     case 'staff':
       add(ids.everyone, 0n, P.ViewChannel);
@@ -157,6 +213,11 @@ export const REQUIRED_BOT_PERMISSIONS: Array<[string, bigint]> = [
   ['UseVAD', P.UseVAD],
   ['MoveMembers', P.MoveMembers],
   ['MuteMembers', P.MuteMembers],
+  // Upload the custom emoji collection and edit/delete only the emojis EPOCH created
+  // (Discord docs: Create Guild Emoji requires CREATE_GUILD_EXPRESSIONS).
+  ['CreateGuildExpressions', P.CreateGuildExpressions],
+  // Pin the welcome, rules, verification and guide panels (Discord split this from Manage Messages).
+  ['PinMessages', P.PinMessages],
 ];
 
 export const REQUIRED_PERMISSION_BITS = REQUIRED_BOT_PERMISSIONS.reduce((a, [, b]) => a | b, 0n);

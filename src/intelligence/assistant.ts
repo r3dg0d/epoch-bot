@@ -77,7 +77,8 @@ export class Assistant {
       return { ok: false, reason: 'rate-limited' };
     }
 
-    const useHistory = this.historyEnabled(guildId) && (mode === 'ask' || mode === 'explain');
+    const useHistory =
+      this.historyEnabled(guildId) && (mode === 'ask' || mode === 'explain' || mode === 'assistant');
     const history: ChatTurn[] = useHistory
       ? this.db
           .all<{ role: 'user' | 'assistant'; content: string }>(

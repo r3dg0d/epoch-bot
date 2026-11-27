@@ -17,6 +17,10 @@ export interface CompletionRequest<T = unknown> {
   schema?: z.ZodType<T>;
   effort?: Effort;
   timeoutMs?: number;
+  /** Per-request reasoning control (OpenRouter); overrides the provider default. */
+  reasoning?: 'off' | 'default';
+  /** Ask for schema-constrained output (OpenRouter `json_schema`) when the model supports it. */
+  strictSchema?: boolean;
 }
 
 export interface CompletionResult<T = unknown> {

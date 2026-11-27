@@ -1,0 +1,2282 @@
+{
+  "schema": 1,
+  "collection": "The Next Epoch — custom emoji collection",
+  "counts": {
+    "total": 136,
+    "static": 126,
+    "animated": 10
+  },
+  "emojis": [
+    {
+      "name": "epoch",
+      "description": "The official Next Epoch emblem: ivory on its obsidian field",
+      "category": "branding",
+      "animated": false,
+      "sourcePath": "source/branding/epoch.svg",
+      "assetPath": "generated/static/epoch.png",
+      "hash": "b37588daaf0311e1d43a9d62ba09be102a3a24358563f2985ac63f8c5f6123e4",
+      "bytes": 5754,
+      "priority": 1,
+      "installRank": 1,
+      "presets": [
+        "essential",
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "epoch_ivory",
+      "description": "The emblem alone in warm ivory, for use on any background",
+      "category": "branding",
+      "animated": false,
+      "sourcePath": "source/branding/epoch_ivory.svg",
+      "assetPath": "generated/static/epoch_ivory.png",
+      "hash": "96e08f2231bea0e079620d540ff6be5b08be871967bfbb4cac768767252b9e5c",
+      "bytes": 4260,
+      "priority": 1,
+      "installRank": 2,
+      "presets": [
+        "essential",
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "epoch_gold",
+      "description": "The emblem in restrained gold, for distinctions and milestones",
+      "category": "branding",
+      "animated": false,
+      "sourcePath": "source/branding/epoch_gold.svg",
+      "assetPath": "generated/static/epoch_gold.png",
+      "hash": "ffa43f23123a0f8bae754eb45451dc5337c92d86130e5018e7f4e402cfc54d9c",
+      "bytes": 4367,
+      "priority": 2,
+      "installRank": 26,
+      "presets": [
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "epoch_founder",
+      "description": "The emblem crowned: founders and founding members",
+      "category": "branding",
+      "animated": false,
+      "sourcePath": "source/branding/epoch_founder.svg",
+      "assetPath": "generated/static/epoch_founder.png",
+      "hash": "aa4fdc3cdbfde66d4074056dd2aa4ed7857d53e65f9b73465613d484dac43f37",
+      "bytes": 4923,
+      "priority": 2,
+      "installRank": 27,
+      "presets": [
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "epoch_verified",
+      "description": "The emblem with a verification seal: verified members and facts",
+      "category": "branding",
+      "animated": false,
+      "sourcePath": "source/branding/epoch_verified.svg",
+      "assetPath": "generated/static/epoch_verified.png",
+      "hash": "7ccbb87ddb81ce8780f133672f50c8f0d0ab57de682da27cd25887b07dd05c0d",
+      "bytes": 4919,
+      "priority": 1,
+      "installRank": 3,
+      "presets": [
+        "essential",
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "epoch_intelligence",
+      "description": "The emblem joined to a neural lattice: EPOCH Intelligence",
+      "category": "branding",
+      "animated": false,
+      "sourcePath": "source/branding/epoch_intelligence.svg",
+      "assetPath": "generated/static/epoch_intelligence.png",
+      "hash": "e5f1e28f896792b925fbcd42044d399eb3e977f36ce94090fcc695435b9403ae",
+      "bytes": 5877,
+      "priority": 2,
+      "installRank": 28,
+      "presets": [
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "epoch_ascension",
+      "description": "The emblem with ascending chevrons rising out of the open ring",
+      "category": "branding",
+      "animated": false,
+      "sourcePath": "source/branding/epoch_ascension.svg",
+      "assetPath": "generated/static/epoch_ascension.png",
+      "hash": "1f3ca6625b8588e1325d6ac777f001b8cb1d16f77a190cb6d52cdf0803f2a23c",
+      "bytes": 5909,
+      "priority": 3,
+      "installRank": 81,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "epoch_infinity",
+      "description": "The emblem sealed with an infinity loop: the long future",
+      "category": "branding",
+      "animated": false,
+      "sourcePath": "source/branding/epoch_infinity.svg",
+      "assetPath": "generated/static/epoch_infinity.png",
+      "hash": "ec62b5623ed506277e7f163b3220da91a5dfac46472d38e23c02355e60f901f7",
+      "bytes": 5860,
+      "priority": 3,
+      "installRank": 82,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "si",
+      "description": "Synthetic intelligence: a radial neural lattice around a bright core",
+      "category": "intelligence",
+      "animated": false,
+      "sourcePath": "source/intelligence/si.svg",
+      "assetPath": "generated/static/si.png",
+      "hash": "70cfaf0bf6d430b022fc869c1eb34cfdaac19a645edf9c9446c126cfdf6f329a",
+      "bytes": 5487,
+      "priority": 1,
+      "installRank": 13,
+      "presets": [
+        "essential",
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "agi",
+      "description": "Artificial general intelligence: a unified geometric core",
+      "category": "intelligence",
+      "animated": false,
+      "sourcePath": "source/intelligence/agi.svg",
+      "assetPath": "generated/static/agi.png",
+      "hash": "5bb2f815d8642298cd12ad6cb14561628190fa290722f14e50463ecf3b31b27e",
+      "bytes": 3897,
+      "priority": 1,
+      "installRank": 14,
+      "presets": [
+        "essential",
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "asi",
+      "description": "Artificial superintelligence: nested geometric forms around a radiant centre",
+      "category": "intelligence",
+      "animated": false,
+      "sourcePath": "source/intelligence/asi.svg",
+      "assetPath": "generated/static/asi.png",
+      "hash": "8e56992d301f5a8c39bf1cf9d69c6552d3af47b446a05f677e6b3e786a19561b",
+      "bytes": 8287,
+      "priority": 1,
+      "installRank": 15,
+      "presets": [
+        "essential",
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "singularity",
+      "description": "The singularity: everything converging on one central point",
+      "category": "intelligence",
+      "animated": false,
+      "sourcePath": "source/intelligence/singularity.svg",
+      "assetPath": "generated/static/singularity.png",
+      "hash": "f856024d903b43154772ebc5d7cf583459ee9c557f1545e6945f4a20e0f4a5c1",
+      "bytes": 7676,
+      "priority": 1,
+      "installRank": 16,
+      "presets": [
+        "essential",
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "neural_network",
+      "description": "A layered neural network: inputs, hidden layer, outputs",
+      "category": "intelligence",
+      "animated": false,
+      "sourcePath": "source/intelligence/neural_network.svg",
+      "assetPath": "generated/static/neural_network.png",
+      "hash": "34be726b2bb2f72d1d7e69c8bdb5be032bac708ec628d72ad80d238e49011037",
+      "bytes": 9792,
+      "priority": 2,
+      "installRank": 39,
+      "presets": [
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "reasoning",
+      "description": "Reasoning: branching logical pathways with one path resolved",
+      "category": "intelligence",
+      "animated": false,
+      "sourcePath": "source/intelligence/reasoning.svg",
+      "assetPath": "generated/static/reasoning.png",
+      "hash": "1f9d9b911c75a7df0ead7fb3f661c35069dba68cfeb874ada33bd2a1a01b9314",
+      "bytes": 5377,
+      "priority": 2,
+      "installRank": 51,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "inference",
+      "description": "Inference: a stream of data flowing through a computational core",
+      "category": "intelligence",
+      "animated": false,
+      "sourcePath": "source/intelligence/inference.svg",
+      "assetPath": "generated/static/inference.png",
+      "hash": "17105ea20ed482698ac76027c77e1d93d3abfcd87ac08f8b59287caa0a9d6ad5",
+      "bytes": 3730,
+      "priority": 2,
+      "installRank": 52,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "training",
+      "description": "Training: computation climbing towards capability",
+      "category": "intelligence",
+      "animated": false,
+      "sourcePath": "source/intelligence/training.svg",
+      "assetPath": "generated/static/training.png",
+      "hash": "233c7d19e324fc64fd0c2b4f4dabcdd9b38ccf019df9d163e0cd89f06b2e0574",
+      "bytes": 2972,
+      "priority": 3,
+      "installRank": 83,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "recursive",
+      "description": "Recursion: a self-similar triangle within triangles",
+      "category": "intelligence",
+      "animated": false,
+      "sourcePath": "source/intelligence/recursive.svg",
+      "assetPath": "generated/static/recursive.png",
+      "hash": "027ddce04e4a9159759da9b89104f2838d51f206d0b3f827772beb6e7c73bc7c",
+      "bytes": 3549,
+      "priority": 3,
+      "installRank": 84,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "alignment",
+      "description": "Alignment: two intelligences moving in the same direction",
+      "category": "intelligence",
+      "animated": false,
+      "sourcePath": "source/intelligence/alignment.svg",
+      "assetPath": "generated/static/alignment.png",
+      "hash": "2e85febed981c89afeb076164d6fedd80796f87879ee69c2016ce0fa36b4743a",
+      "bytes": 2093,
+      "priority": 2,
+      "installRank": 53,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "robotics",
+      "description": "Robotics: a minimalist robot head",
+      "category": "intelligence",
+      "animated": false,
+      "sourcePath": "source/intelligence/robotics.svg",
+      "assetPath": "generated/static/robotics.png",
+      "hash": "94d72506ecdd353623854943d7558ab386e74a0b69ba905c4eb063092d54dcc5",
+      "bytes": 3524,
+      "priority": 2,
+      "installRank": 40,
+      "presets": [
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "android",
+      "description": "An android: an elegant synthetic humanoid bust",
+      "category": "intelligence",
+      "animated": false,
+      "sourcePath": "source/intelligence/android.svg",
+      "assetPath": "generated/static/android.png",
+      "hash": "ee80820069baf8323e67c26535015ca526d22b8562ff377ad143a2b15c1bb450",
+      "bytes": 3787,
+      "priority": 3,
+      "installRank": 85,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "local_si",
+      "description": "Local SI: a neural processor running inside your own machine",
+      "category": "intelligence",
+      "animated": false,
+      "sourcePath": "source/intelligence/local_si.svg",
+      "assetPath": "generated/static/local_si.png",
+      "hash": "42a31803aba9cc63f4ced3e161c0df2dd500f0a5aebd751811db431b9e3db443",
+      "bytes": 3194,
+      "priority": 2,
+      "installRank": 42,
+      "presets": [
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "compute",
+      "description": "Compute: an advanced microprocessor",
+      "category": "intelligence",
+      "animated": false,
+      "sourcePath": "source/intelligence/compute.svg",
+      "assetPath": "generated/static/compute.png",
+      "hash": "62f1452a31b03e490bf80e0f43727c6d78e90f97e0459d104ce26f6d122e70cd",
+      "bytes": 3295,
+      "priority": 2,
+      "installRank": 41,
+      "presets": [
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "agent",
+      "description": "An autonomous agent: a self-navigating pointer leaving a trail",
+      "category": "intelligence",
+      "animated": false,
+      "sourcePath": "source/intelligence/agent.svg",
+      "assetPath": "generated/static/agent.png",
+      "hash": "25aff75c95352437499be38664b8faf6bf5b7a9f35acf8b66481d72fea8f5500",
+      "bytes": 3250,
+      "priority": 2,
+      "installRank": 43,
+      "presets": [
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "transhumanism",
+      "description": "Transhumanism: an original H+ mark — two pillars bridged, and a step beyond",
+      "category": "transhumanism",
+      "animated": false,
+      "sourcePath": "source/transhumanism/transhumanism.svg",
+      "assetPath": "generated/static/transhumanism.png",
+      "hash": "3b4e2106b10eaebb0b36bd5ca56f3d9db17975159c82ff429429315b5cf4b16f",
+      "bytes": 2094,
+      "priority": 1,
+      "installRank": 17,
+      "presets": [
+        "essential",
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "posthuman",
+      "description": "The posthuman: an evolved humanoid within an orbit of new senses",
+      "category": "transhumanism",
+      "animated": false,
+      "sourcePath": "source/transhumanism/posthuman.svg",
+      "assetPath": "generated/static/posthuman.png",
+      "hash": "7c384688a716ac9d6b2df4dc98f19f8c1b392601ebcacf4eb3736598fb16363e",
+      "bytes": 5769,
+      "priority": 3,
+      "installRank": 86,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "immortalism",
+      "description": "Immortalism: a human figure held within an endless loop",
+      "category": "transhumanism",
+      "animated": false,
+      "sourcePath": "source/transhumanism/immortalism.svg",
+      "assetPath": "generated/static/immortalism.png",
+      "hash": "87892803f81109ed8925ad2e004a3fdeb6d0ce189f8d3e162ea5bd7af5d9f869",
+      "bytes": 5821,
+      "priority": 2,
+      "installRank": 54,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "longevity",
+      "description": "Longevity: an hourglass inside an unbroken cycle",
+      "category": "transhumanism",
+      "animated": false,
+      "sourcePath": "source/transhumanism/longevity.svg",
+      "assetPath": "generated/static/longevity.png",
+      "hash": "1fd7ee524390bf78be299ff8c787ee473c740029f94c7fd770dec52da671414d",
+      "bytes": 6642,
+      "priority": 1,
+      "installRank": 18,
+      "presets": [
+        "essential",
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "rejuvenation",
+      "description": "Rejuvenation: a cell renewing itself",
+      "category": "transhumanism",
+      "animated": false,
+      "sourcePath": "source/transhumanism/rejuvenation.svg",
+      "assetPath": "generated/static/rejuvenation.png",
+      "hash": "587fe4b194a4840f9d81e00139c524c626d8767c676231b0ddc3168f067ea365",
+      "bytes": 7702,
+      "priority": 2,
+      "installRank": 55,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "dna",
+      "description": "DNA: a minimalist double helix",
+      "category": "transhumanism",
+      "animated": false,
+      "sourcePath": "source/transhumanism/dna.svg",
+      "assetPath": "generated/static/dna.png",
+      "hash": "85097541f4ea6e42683e570f4d52e898c2b496bb57806edf5f261e905ce901a3",
+      "bytes": 5865,
+      "priority": 1,
+      "installRank": 20,
+      "presets": [
+        "essential",
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "gene_editing",
+      "description": "Gene editing: a helix with a precisely targeted edit",
+      "category": "transhumanism",
+      "animated": false,
+      "sourcePath": "source/transhumanism/gene_editing.svg",
+      "assetPath": "generated/static/gene_editing.png",
+      "hash": "3a5de5f7eb405b5e8ae58fac2f7b3584a614938d888129fb89e52957d5d507ed",
+      "bytes": 7299,
+      "priority": 2,
+      "installRank": 56,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "telomere",
+      "description": "Telomeres: a chromosome with its protective endpoints highlighted",
+      "category": "transhumanism",
+      "animated": false,
+      "sourcePath": "source/transhumanism/telomere.svg",
+      "assetPath": "generated/static/telomere.png",
+      "hash": "5ecb16355460c15052593a404b7ecf33c363b65a7898a2021e1bd143a4b17df6",
+      "bytes": 4683,
+      "priority": 3,
+      "installRank": 87,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "senolytics",
+      "description": "Senolytics: an aged cell targeted for removal",
+      "category": "transhumanism",
+      "animated": false,
+      "sourcePath": "source/transhumanism/senolytics.svg",
+      "assetPath": "generated/static/senolytics.png",
+      "hash": "9a99a0eb9cb5e8418c4a90b0ab930a1bd19c3f51151b1efccf9be7dc054d696d",
+      "bytes": 7422,
+      "priority": 3,
+      "installRank": 88,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "regeneration",
+      "description": "Regeneration: living tissue growing back",
+      "category": "transhumanism",
+      "animated": false,
+      "sourcePath": "source/transhumanism/regeneration.svg",
+      "assetPath": "generated/static/regeneration.png",
+      "hash": "dd72eafcc587193d0a953a6be46e35841b7a5942710586050211076f2d9bcbb1",
+      "bytes": 5122,
+      "priority": 2,
+      "installRank": 57,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "cryonics",
+      "description": "Cryonics: a human form preserved in ice, waiting for tomorrow",
+      "category": "transhumanism",
+      "animated": false,
+      "sourcePath": "source/transhumanism/cryonics.svg",
+      "assetPath": "generated/static/cryonics.png",
+      "hash": "d0bc07e41babb173fdcd3e2ffb0b5c46e1f2ad2147e0c3ba064583c552efa7e1",
+      "bytes": 5127,
+      "priority": 2,
+      "installRank": 45,
+      "presets": [
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "augmentation",
+      "description": "Augmentation: a cybernetic hand",
+      "category": "transhumanism",
+      "animated": false,
+      "sourcePath": "source/transhumanism/augmentation.svg",
+      "assetPath": "generated/static/augmentation.png",
+      "hash": "52a9db120e10518de981762b4e0c2d4e10e0bc99566a57c3392e109f7e8bc997",
+      "bytes": 3022,
+      "priority": 2,
+      "installRank": 58,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "bci",
+      "description": "Brain–computer interface: a mind wired to a machine",
+      "category": "transhumanism",
+      "animated": false,
+      "sourcePath": "source/transhumanism/bci.svg",
+      "assetPath": "generated/static/bci.png",
+      "hash": "cdb56c99e91a09c4a2b07f81b03430d204aa244e1c115e1ebd68eac1ff5bc8ef",
+      "bytes": 4841,
+      "priority": 2,
+      "installRank": 46,
+      "presets": [
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "biotech",
+      "description": "Biotechnology: a leaf whose veins are circuitry",
+      "category": "transhumanism",
+      "animated": false,
+      "sourcePath": "source/transhumanism/biotech.svg",
+      "assetPath": "generated/static/biotech.png",
+      "hash": "dcd26e2a744effbc00e77ae17ac18a9b243523fae5dcaf1b8f5bc8d16be66a8d",
+      "bytes": 3322,
+      "priority": 2,
+      "installRank": 59,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "lev",
+      "description": "Longevity escape velocity: life expectancy accelerating past the clock",
+      "category": "transhumanism",
+      "animated": false,
+      "sourcePath": "source/transhumanism/lev.svg",
+      "assetPath": "generated/static/lev.png",
+      "hash": "74a5ff9d1f30c5898b8c143c221ba3e2d74c10ee510b43ac34f5831391a3138f",
+      "bytes": 3381,
+      "priority": 1,
+      "installRank": 19,
+      "presets": [
+        "essential",
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "consciousness",
+      "description": "Consciousness: an abstract, luminous point of awareness",
+      "category": "transcendence",
+      "animated": false,
+      "sourcePath": "source/transcendence/consciousness.svg",
+      "assetPath": "generated/static/consciousness.png",
+      "hash": "36825ea854673bddb8505406a2a4ca44564ae0df1efc6d4ab691db5459436739",
+      "bytes": 7105,
+      "priority": 2,
+      "installRank": 60,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "mind_upload",
+      "description": "Mind upload: a human mind dissolving into information",
+      "category": "transcendence",
+      "animated": false,
+      "sourcePath": "source/transcendence/mind_upload.svg",
+      "assetPath": "generated/static/mind_upload.png",
+      "hash": "5d37c7cd4876d8786079a267862ab45ef1999f29118865222d43dedddf415f4c",
+      "bytes": 3631,
+      "priority": 2,
+      "installRank": 44,
+      "presets": [
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "digital_immortality",
+      "description": "Digital immortality: an endless loop built from digital nodes",
+      "category": "transcendence",
+      "animated": false,
+      "sourcePath": "source/transcendence/digital_immortality.svg",
+      "assetPath": "generated/static/digital_immortality.png",
+      "hash": "5f4ef70b58bbc922c30bbe09451cfb0069a4fbbe140bf16527b766bd5a53c242",
+      "bytes": 4975,
+      "priority": 3,
+      "installRank": 89,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "simulation",
+      "description": "Simulation theory: nested dimensional cubes",
+      "category": "transcendence",
+      "animated": false,
+      "sourcePath": "source/transcendence/simulation.svg",
+      "assetPath": "generated/static/simulation.png",
+      "hash": "c07e08154794573e1ba4b39f35ad23955ba1c3535d0ed242c7ed63d2003cc662",
+      "bytes": 2325,
+      "priority": 2,
+      "installRank": 61,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "full_dive",
+      "description": "Full-dive VR: a mind diving into a virtual world",
+      "category": "transcendence",
+      "animated": false,
+      "sourcePath": "source/transcendence/full_dive.svg",
+      "assetPath": "generated/static/full_dive.png",
+      "hash": "f817104f8bd101639d644a2980b19f34c188115e1b517dee98fadda6708f9a4b",
+      "bytes": 5236,
+      "priority": 3,
+      "installRank": 90,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "virtual_reality",
+      "description": "Virtual reality: a minimalist headset",
+      "category": "transcendence",
+      "animated": false,
+      "sourcePath": "source/transcendence/virtual_reality.svg",
+      "assetPath": "generated/static/virtual_reality.png",
+      "hash": "6a0ffb007214729265f336ecadb0dcb6652923b47c11b9893f3d75fc0f4d92e2",
+      "bytes": 3163,
+      "priority": 2,
+      "installRank": 62,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "brain_emulation",
+      "description": "Whole-brain emulation: a brain rebuilt as circuitry",
+      "category": "transcendence",
+      "animated": false,
+      "sourcePath": "source/transcendence/brain_emulation.svg",
+      "assetPath": "generated/static/brain_emulation.png",
+      "hash": "c6e24b681f38caab0e7b433f12d9960dfeefdf7b7e8738ee39f700ade6eed342",
+      "bytes": 5049,
+      "priority": 3,
+      "installRank": 91,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "digital_soul",
+      "description": "The digital soul: a flame of consciousness inside a computational lattice",
+      "category": "transcendence",
+      "animated": false,
+      "sourcePath": "source/transcendence/digital_soul.svg",
+      "assetPath": "generated/static/digital_soul.png",
+      "hash": "960c36f5a4586bf20cf282303b94357aedb137184043b5febdcb5485b7972299",
+      "bytes": 6470,
+      "priority": 3,
+      "installRank": 92,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "transcendence",
+      "description": "Transcendence: a form rising beyond a boundary",
+      "category": "transcendence",
+      "animated": false,
+      "sourcePath": "source/transcendence/transcendence.svg",
+      "assetPath": "generated/static/transcendence.png",
+      "hash": "76c186b71803688ca478dc96ca503e3e8e8efe7972bb5e0841e4f4435398d8c8",
+      "bytes": 3285,
+      "priority": 2,
+      "installRank": 63,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "base_reality",
+      "description": "Base reality: a solid foundational plane",
+      "category": "transcendence",
+      "animated": false,
+      "sourcePath": "source/transcendence/base_reality.svg",
+      "assetPath": "generated/static/base_reality.png",
+      "hash": "c1da1393647cb1aeb548f719b182eb3e6878e099b77c8946a4236b4f1cb3eca4",
+      "bytes": 2598,
+      "priority": 3,
+      "installRank": 93,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "virtual_world",
+      "description": "A virtual world: a digital planetary sphere",
+      "category": "transcendence",
+      "animated": false,
+      "sourcePath": "source/transcendence/virtual_world.svg",
+      "assetPath": "generated/static/virtual_world.png",
+      "hash": "8d6fb424efdd6f039764bbc9760facc5389783617a0389edd836a9cf59ab32ad",
+      "bytes": 5517,
+      "priority": 3,
+      "installRank": 94,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "substrate",
+      "description": "Substrate: layered computational architecture",
+      "category": "transcendence",
+      "animated": false,
+      "sourcePath": "source/transcendence/substrate.svg",
+      "assetPath": "generated/static/substrate.png",
+      "hash": "755a35b48de0c127fc82b3bbc45464efeb09be3067206ee83a828c1c85389398",
+      "bytes": 4099,
+      "priority": 3,
+      "installRank": 95,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "eacc",
+      "description": "Effective accelerationism: an elegant arrow at full velocity",
+      "category": "philosophy",
+      "animated": false,
+      "sourcePath": "source/philosophy/eacc.svg",
+      "assetPath": "generated/static/eacc.png",
+      "hash": "47767dd0799f5dc3cd443ff52dc3197ca14bad1383d05c7cbb05a146cea11e3f",
+      "bytes": 2098,
+      "priority": 2,
+      "installRank": 49,
+      "presets": [
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "singularitarian",
+      "description": "Singularitarianism: every line converging on one point",
+      "category": "philosophy",
+      "animated": false,
+      "sourcePath": "source/philosophy/singularitarian.svg",
+      "assetPath": "generated/static/singularitarian.png",
+      "hash": "beab0436c124527b9ecd0fe8d8a619a8d5d963398bf803f6ce4b5fceac2ba4b5",
+      "bytes": 5162,
+      "priority": 3,
+      "installRank": 96,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "cosmism",
+      "description": "Cosmism: a human figure beneath the cosmic arc",
+      "category": "philosophy",
+      "animated": false,
+      "sourcePath": "source/philosophy/cosmism.svg",
+      "assetPath": "generated/static/cosmism.png",
+      "hash": "e3cc1ec1eb07606a02599cd2bec22c6d9f14ad0a2e4f34ca8218ca3f15f73ab1",
+      "bytes": 6207,
+      "priority": 3,
+      "installRank": 97,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "extropy",
+      "description": "Extropy: an organised structure expanding outward",
+      "category": "philosophy",
+      "animated": false,
+      "sourcePath": "source/philosophy/extropy.svg",
+      "assetPath": "generated/static/extropy.png",
+      "hash": "ce05155a1a45fb0b09c78e9bcb5f23db3e078a5a6b119be3dcad6cb9bd3a383b",
+      "bytes": 8411,
+      "priority": 3,
+      "installRank": 98,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "futurism",
+      "description": "Futurism: forward-leaning architecture",
+      "category": "philosophy",
+      "animated": false,
+      "sourcePath": "source/philosophy/futurism.svg",
+      "assetPath": "generated/static/futurism.png",
+      "hash": "15b7b62bed50dcc2799e1cd920371d6e48ee778d2872e82c168bddb84f619fe9",
+      "bytes": 3161,
+      "priority": 3,
+      "installRank": 99,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "technospirituality",
+      "description": "Technospirituality: sacred geometry, engineered",
+      "category": "philosophy",
+      "animated": false,
+      "sourcePath": "source/philosophy/technospirituality.svg",
+      "assetPath": "generated/static/technospirituality.png",
+      "hash": "70664644045b03f938517283cdbd474d2caf49e8084e90ca42c9068ae134ec53",
+      "bytes": 9034,
+      "priority": 3,
+      "installRank": 100,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "optimism",
+      "description": "Optimism: the sun rising",
+      "category": "philosophy",
+      "animated": false,
+      "sourcePath": "source/philosophy/optimism.svg",
+      "assetPath": "generated/static/optimism.png",
+      "hash": "b2e32e31e9e99a94cdf95a039651cb4bf6e4c30fa8746c2b8ef3dadaa60971df",
+      "bytes": 4298,
+      "priority": 2,
+      "installRank": 50,
+      "presets": [
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "skepticism",
+      "description": "Skepticism: a geometric question mark",
+      "category": "philosophy",
+      "animated": false,
+      "sourcePath": "source/philosophy/skepticism.svg",
+      "assetPath": "generated/static/skepticism.png",
+      "hash": "5ef88c5f69c6f58b4103a8ed39697e2cda6784ab50fc033bac2dbff863bdad20",
+      "bytes": 2447,
+      "priority": 2,
+      "installRank": 64,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "humanism",
+      "description": "Humanism: a minimalist human figure, arms open",
+      "category": "philosophy",
+      "animated": false,
+      "sourcePath": "source/philosophy/humanism.svg",
+      "assetPath": "generated/static/humanism.png",
+      "hash": "88646c53d0c4da2b1dd0e229d34a4c2a8f714430f2cb13a5e9d969f19055cb57",
+      "bytes": 3307,
+      "priority": 3,
+      "installRank": 101,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "abundance",
+      "description": "Abundance: interconnected circles expanding outward",
+      "category": "philosophy",
+      "animated": false,
+      "sourcePath": "source/philosophy/abundance.svg",
+      "assetPath": "generated/static/abundance.png",
+      "hash": "89bd278e012d90505a056151fc42ad705555e3b9756f7114b1e208e6fd9feb11",
+      "bytes": 12682,
+      "priority": 3,
+      "installRank": 102,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "progress",
+      "description": "Progress: an ascending staircase",
+      "category": "philosophy",
+      "animated": false,
+      "sourcePath": "source/philosophy/progress.svg",
+      "assetPath": "generated/static/progress.png",
+      "hash": "8fc64b1bdaa5f6bdf1652230927596a063a6344d526141933ae4b2165f8652ff",
+      "bytes": 1384,
+      "priority": 2,
+      "installRank": 65,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "ascension",
+      "description": "Ascension: a spire breaking through the circle",
+      "category": "philosophy",
+      "animated": false,
+      "sourcePath": "source/philosophy/ascension.svg",
+      "assetPath": "generated/static/ascension.png",
+      "hash": "892d5133f07075eb3f342974666c1e8d59a24b69f4c3b2d4c7658978e48d6033",
+      "bytes": 4450,
+      "priority": 2,
+      "installRank": 66,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "science",
+      "description": "Science: a minimalist atomic structure",
+      "category": "science",
+      "animated": false,
+      "sourcePath": "source/science/science.svg",
+      "assetPath": "generated/static/science.png",
+      "hash": "0d27fc7a2610a61f0bc20858298ed961bd846295bcbdd87d56f23bfac7d5f39e",
+      "bytes": 8121,
+      "priority": 1,
+      "installRank": 23,
+      "presets": [
+        "essential",
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "research",
+      "description": "Research: a paper under the magnifying glass",
+      "category": "science",
+      "animated": false,
+      "sourcePath": "source/science/research.svg",
+      "assetPath": "generated/static/research.png",
+      "hash": "8a155fba598cfe59681822c39a024e76051777149d3f7db26f60d3c696f66d5f",
+      "bytes": 3492,
+      "priority": 1,
+      "installRank": 24,
+      "presets": [
+        "essential",
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "breakthrough",
+      "description": "Breakthrough: a form breaking through a barrier",
+      "category": "science",
+      "animated": false,
+      "sourcePath": "source/science/breakthrough.svg",
+      "assetPath": "generated/static/breakthrough.png",
+      "hash": "72beb0b0137acec5acda402b5eb620132cfc643dfd8298893b10840174dc91f9",
+      "bytes": 2581,
+      "priority": 1,
+      "installRank": 25,
+      "presets": [
+        "essential",
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "peer_reviewed",
+      "description": "Peer reviewed: a paper with the seal of review",
+      "category": "science",
+      "animated": false,
+      "sourcePath": "source/science/peer_reviewed.svg",
+      "assetPath": "generated/static/peer_reviewed.png",
+      "hash": "afce566bf1ad7eedf40e79d5a36903654253604337954f708cc2a60a30c36351",
+      "bytes": 3021,
+      "priority": 1,
+      "installRank": 38,
+      "presets": [
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "preprint",
+      "description": "Preprint: a paper not yet peer reviewed",
+      "category": "science",
+      "animated": false,
+      "sourcePath": "source/science/preprint.svg",
+      "assetPath": "generated/static/preprint.png",
+      "hash": "867cd0b24044bdc6c2b188c94d79f32a39c5a0697595bbc378edb6d25564af36",
+      "bytes": 4009,
+      "priority": 2,
+      "installRank": 67,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "hypothesis",
+      "description": "Hypothesis: an idea taking shape",
+      "category": "science",
+      "animated": false,
+      "sourcePath": "source/science/hypothesis.svg",
+      "assetPath": "generated/static/hypothesis.png",
+      "hash": "1565cb6b257774d97a9d376d711825583bf413ca7c3cd9994523382a8872372d",
+      "bytes": 3370,
+      "priority": 2,
+      "installRank": 68,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "experiment",
+      "description": "Experiment: a laboratory flask",
+      "category": "science",
+      "animated": false,
+      "sourcePath": "source/science/experiment.svg",
+      "assetPath": "generated/static/experiment.png",
+      "hash": "5e7176ed00053bbc6aa634697e1d6731a9c2318fe49baf0e16c28b35b2b0333e",
+      "bytes": 2714,
+      "priority": 2,
+      "installRank": 69,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "quantum",
+      "description": "Quantum: lobed orbitals around a nucleus",
+      "category": "science",
+      "animated": false,
+      "sourcePath": "source/science/quantum.svg",
+      "assetPath": "generated/static/quantum.png",
+      "hash": "f4d61a2af0464b90d53a681f358ddf75a5aebf4b4e8aa6389ea108eeb6a2e62a",
+      "bytes": 4855,
+      "priority": 2,
+      "installRank": 70,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "fusion",
+      "description": "Fusion: two nuclei converging",
+      "category": "science",
+      "animated": false,
+      "sourcePath": "source/science/fusion.svg",
+      "assetPath": "generated/static/fusion.png",
+      "hash": "df513a4279dd2073d20d86600714ec025065bc90a08be79135ea4156989a8090",
+      "bytes": 5233,
+      "priority": 2,
+      "installRank": 71,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "nanotech",
+      "description": "Nanotechnology: a molecular lattice",
+      "category": "science",
+      "animated": false,
+      "sourcePath": "source/science/nanotech.svg",
+      "assetPath": "generated/static/nanotech.png",
+      "hash": "39bba55eb12c4fb4e49d24c6950547fddb64c522e34da9e666c37f0ebb32404c",
+      "bytes": 6644,
+      "priority": 3,
+      "installRank": 103,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "space",
+      "description": "Space: a planet on its orbit",
+      "category": "science",
+      "animated": false,
+      "sourcePath": "source/science/space.svg",
+      "assetPath": "generated/static/space.png",
+      "hash": "d589895cd2116da15d5692452e97a73b0252c435bcc9f279b0d24a89c76a3eea",
+      "bytes": 5568,
+      "priority": 1,
+      "installRank": 22,
+      "presets": [
+        "essential",
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "rocket",
+      "description": "A rocket: an elegant spacecraft ascending",
+      "category": "science",
+      "animated": false,
+      "sourcePath": "source/science/rocket.svg",
+      "assetPath": "generated/static/rocket.png",
+      "hash": "f5d19b04fad32de05e0a2a5b93c456070ba98bd9109a395756ad8f0b5ee60d13",
+      "bytes": 4373,
+      "priority": 1,
+      "installRank": 21,
+      "presets": [
+        "essential",
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "moonbase",
+      "description": "Moonbase: a habitat on the lunar surface",
+      "category": "science",
+      "animated": false,
+      "sourcePath": "source/science/moonbase.svg",
+      "assetPath": "generated/static/moonbase.png",
+      "hash": "d699e1ff62dda4a289547d03a12e786ccefa3eb34f38bcb1414abe0455ee3e36",
+      "bytes": 3694,
+      "priority": 2,
+      "installRank": 72,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "mars",
+      "description": "Mars: the red planet with a subtle orbital ring",
+      "category": "science",
+      "animated": false,
+      "sourcePath": "source/science/mars.svg",
+      "assetPath": "generated/static/mars.png",
+      "hash": "4619b033fb1b2df914c3144a5d6b17d70d781af9134166f240ab43ba593d9edf",
+      "bytes": 5510,
+      "priority": 1,
+      "installRank": 47,
+      "presets": [
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "dyson_sphere",
+      "description": "A Dyson sphere: a star enclosed by a geometric megastructure",
+      "category": "science",
+      "animated": false,
+      "sourcePath": "source/science/dyson_sphere.svg",
+      "assetPath": "generated/static/dyson_sphere.png",
+      "hash": "a45e8f822ed396a039a0ff8df1ceb79e1157bdd65fd768dc29e8cb2c94deec12",
+      "bytes": 9294,
+      "priority": 2,
+      "installRank": 73,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "black_hole",
+      "description": "A black hole: gravity bending light around nothing",
+      "category": "science",
+      "animated": false,
+      "sourcePath": "source/science/black_hole.svg",
+      "assetPath": "generated/static/black_hole.png",
+      "hash": "224e8896b9840a640a5100adcadae75e00cc3b76580b82b92c6efe3fe5d0e8e9",
+      "bytes": 5339,
+      "priority": 2,
+      "installRank": 48,
+      "presets": [
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "wormhole",
+      "description": "A wormhole: a tunnel through spacetime",
+      "category": "science",
+      "animated": false,
+      "sourcePath": "source/science/wormhole.svg",
+      "assetPath": "generated/static/wormhole.png",
+      "hash": "2092487417bc14460a0182b9c6c722781635b1147b445995ca8fe8fd4c619a05",
+      "bytes": 7994,
+      "priority": 3,
+      "installRank": 104,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "civilization",
+      "description": "Civilisation: a futuristic skyline",
+      "category": "science",
+      "animated": false,
+      "sourcePath": "source/science/civilization.svg",
+      "assetPath": "generated/static/civilization.png",
+      "hash": "59b4b1afb1c9c9881adaa15fbc148d25eb46cc747751dacf5d27c80720502a57",
+      "bytes": 1931,
+      "priority": 2,
+      "installRank": 74,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kardashev",
+      "description": "The Kardashev scale: planet, star, galaxy",
+      "category": "science",
+      "animated": false,
+      "sourcePath": "source/science/kardashev.svg",
+      "assetPath": "generated/static/kardashev.png",
+      "hash": "33817819f296f2d97ca69e30ce559cb75b6183f26706c1c3d5cb321bd3ba74ac",
+      "bytes": 5612,
+      "priority": 2,
+      "installRank": 75,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "first_contact",
+      "description": "First contact: two distinct signals meeting",
+      "category": "science",
+      "animated": false,
+      "sourcePath": "source/science/first_contact.svg",
+      "assetPath": "generated/static/first_contact.png",
+      "hash": "287b58ca4b3794c946b96c616e361d8cd05b7d824b528fe10d4929ce7937f359",
+      "bytes": 5631,
+      "priority": 3,
+      "installRank": 105,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "based",
+      "description": "Based: a confident Synth behind dark visors",
+      "category": "reactions",
+      "animated": false,
+      "sourcePath": "source/reactions/based.svg",
+      "assetPath": "generated/static/based.png",
+      "hash": "6d5b38eaa67ba03e4c2b11cee3bb3fde8be70b3fbd56e6d3be1bf3d8718821c1",
+      "bytes": 3346,
+      "priority": 1,
+      "installRank": 4,
+      "presets": [
+        "essential",
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "big_brain",
+      "description": "Big brain: an exaggerated, glowing intellect",
+      "category": "reactions",
+      "animated": false,
+      "sourcePath": "source/reactions/big_brain.svg",
+      "assetPath": "generated/static/big_brain.png",
+      "hash": "374b73726ca36b0875caeae19f943e56f2fa49b9bfed9a98643d749b0a5189de",
+      "bytes": 6199,
+      "priority": 1,
+      "installRank": 10,
+      "presets": [
+        "essential",
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "galaxy_brain",
+      "description": "Galaxy brain: a mind containing a miniature galaxy",
+      "category": "reactions",
+      "animated": false,
+      "sourcePath": "source/reactions/galaxy_brain.svg",
+      "assetPath": "generated/static/galaxy_brain.png",
+      "hash": "3f15f3335f861a4aebe671adedefe02d08da8f3b3bbcbf06340a26ec3068a6f8",
+      "bytes": 5849,
+      "priority": 2,
+      "installRank": 31,
+      "presets": [
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "accelerate",
+      "description": "Accelerate: rapidly ascending arrows",
+      "category": "reactions",
+      "animated": false,
+      "sourcePath": "source/reactions/accelerate.svg",
+      "assetPath": "generated/static/accelerate.png",
+      "hash": "3045add78d1a88291c00d5786c2dd253d742abfaaa23b75f3cde85ea15537cd6",
+      "bytes": 3759,
+      "priority": 1,
+      "installRank": 5,
+      "presets": [
+        "essential",
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "we_are_so_back",
+      "description": "We are so back: a triumphant figure in the light",
+      "category": "reactions",
+      "animated": false,
+      "sourcePath": "source/reactions/we_are_so_back.svg",
+      "assetPath": "generated/static/we_are_so_back.png",
+      "hash": "5e6af2889f7c37e898754b4cb69e0789d2e4a3e6e76c37bca4e6c8bd75a94052",
+      "bytes": 6905,
+      "priority": 1,
+      "installRank": 6,
+      "presets": [
+        "essential",
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "its_over",
+      "description": "It's over: a deflated, powered-down Synth",
+      "category": "reactions",
+      "animated": false,
+      "sourcePath": "source/reactions/its_over.svg",
+      "assetPath": "generated/static/its_over.png",
+      "hash": "8f61e1b121b812f774d5851d3fc3f51d64b07dc1b1897a33fa808af67bd36c36",
+      "bytes": 4038,
+      "priority": 1,
+      "installRank": 7,
+      "presets": [
+        "essential",
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "let_it_cook",
+      "description": "Let it cook: a processor running hot",
+      "category": "reactions",
+      "animated": false,
+      "sourcePath": "source/reactions/let_it_cook.svg",
+      "assetPath": "generated/static/let_it_cook.png",
+      "hash": "b56210b9a4903ca2767f4ae55cbe78d3cbf29a4e50eab4df77ca310020fb03ba",
+      "bytes": 4630,
+      "priority": 1,
+      "installRank": 30,
+      "presets": [
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "copium",
+      "description": "Copium: a futuristic respirator, deeply inhaled",
+      "category": "reactions",
+      "animated": false,
+      "sourcePath": "source/reactions/copium.svg",
+      "assetPath": "generated/static/copium.png",
+      "hash": "cbf7d14eddeb98ace505727d957db00995ba409c63a816fe24b9713121f54f1b",
+      "bytes": 4210,
+      "priority": 1,
+      "installRank": 8,
+      "presets": [
+        "essential",
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "hopium",
+      "description": "Hopium: a glowing capsule of optimism",
+      "category": "reactions",
+      "animated": false,
+      "sourcePath": "source/reactions/hopium.svg",
+      "assetPath": "generated/static/hopium.png",
+      "hash": "7e219cafa66a88a5be5c80e99bb8659445f366df687264c62f1f769fbebac437",
+      "bytes": 5188,
+      "priority": 1,
+      "installRank": 9,
+      "presets": [
+        "essential",
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "thinking_si",
+      "description": "Thinking: a Synth deep in thought",
+      "category": "reactions",
+      "animated": false,
+      "sourcePath": "source/reactions/thinking_si.svg",
+      "assetPath": "generated/static/thinking_si.png",
+      "hash": "7b27d86bbbbf3c75d5cc5dcdd5b512a2fabb7bcbf3fe7b52ba7a69c1b7ee899d",
+      "bytes": 4209,
+      "priority": 2,
+      "installRank": 32,
+      "presets": [
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "si_laugh",
+      "description": "A Synth laughing out loud",
+      "category": "reactions",
+      "animated": false,
+      "sourcePath": "source/reactions/si_laugh.svg",
+      "assetPath": "generated/static/si_laugh.png",
+      "hash": "1fa039f84e3a3477d8f8ae7708ee617c75b5336399cee300739241c88e7ffca1",
+      "bytes": 4456,
+      "priority": 2,
+      "installRank": 33,
+      "presets": [
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "si_sad",
+      "description": "A sad Synth",
+      "category": "reactions",
+      "animated": false,
+      "sourcePath": "source/reactions/si_sad.svg",
+      "assetPath": "generated/static/si_sad.png",
+      "hash": "8d2a088274d7612cd6ac44a060dba1f919a1ec188a2881e378fbaffebe888ff1",
+      "bytes": 4183,
+      "priority": 2,
+      "installRank": 76,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "si_shocked",
+      "description": "A shocked Synth",
+      "category": "reactions",
+      "animated": false,
+      "sourcePath": "source/reactions/si_shocked.svg",
+      "assetPath": "generated/static/si_shocked.png",
+      "hash": "b75e231a180fe10edee39a1dda37e0a2d0735290b6bb91d923ef863b1eb083de",
+      "bytes": 4800,
+      "priority": 2,
+      "installRank": 34,
+      "presets": [
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "si_facepalm",
+      "description": "A Synth facepalming",
+      "category": "reactions",
+      "animated": false,
+      "sourcePath": "source/reactions/si_facepalm.svg",
+      "assetPath": "generated/static/si_facepalm.png",
+      "hash": "f0b773163cb554f7ed6a5528126b427bb2150f9ad2776df0431c5d81186d6e8b",
+      "bytes": 4856,
+      "priority": 2,
+      "installRank": 77,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "si_peek",
+      "description": "A Synth peeking around the corner",
+      "category": "reactions",
+      "animated": false,
+      "sourcePath": "source/reactions/si_peek.svg",
+      "assetPath": "generated/static/si_peek.png",
+      "hash": "be059ce0eb240e6eda998275ec1e512131f5ac12655b7975f28de99cd7348861",
+      "bytes": 4008,
+      "priority": 2,
+      "installRank": 78,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "si_approve",
+      "description": "A Synth giving its approval",
+      "category": "reactions",
+      "animated": false,
+      "sourcePath": "source/reactions/si_approve.svg",
+      "assetPath": "generated/static/si_approve.png",
+      "hash": "aeea2923d720659f5f158492dbc2e8d1a7c44ce6201b38b92b1b2fefa2a64ed2",
+      "bytes": 4794,
+      "priority": 1,
+      "installRank": 35,
+      "presets": [
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "si_disapprove",
+      "description": "A Synth expressing disapproval",
+      "category": "reactions",
+      "animated": false,
+      "sourcePath": "source/reactions/si_disapprove.svg",
+      "assetPath": "generated/static/si_disapprove.png",
+      "hash": "ce74cfa384f7d7b819ccd1c214791f6a27d18238eaf911cce69124601d02838c",
+      "bytes": 4529,
+      "priority": 2,
+      "installRank": 79,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "touch_grass",
+      "description": "Touch grass: a robotic hand meeting the living world",
+      "category": "reactions",
+      "animated": false,
+      "sourcePath": "source/reactions/touch_grass.svg",
+      "assetPath": "generated/static/touch_grass.png",
+      "hash": "23232afdc24361c7e3e919eafe7ba68da5bd45b4861bab5a84672e6952a7037e",
+      "bytes": 5380,
+      "priority": 2,
+      "installRank": 37,
+      "presets": [
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "trust_the_science",
+      "description": "Trust the science: a Synth scientist examining the evidence",
+      "category": "reactions",
+      "animated": false,
+      "sourcePath": "source/reactions/trust_the_science.svg",
+      "assetPath": "generated/static/trust_the_science.png",
+      "hash": "4c23c37d6d10c0e395130ce6e9ced4dc0e18afe9f69e8d76d6569384baed7f7e",
+      "bytes": 6410,
+      "priority": 2,
+      "installRank": 80,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "source_please",
+      "description": "Source please: show me the link",
+      "category": "reactions",
+      "animated": false,
+      "sourcePath": "source/reactions/source_please.svg",
+      "assetPath": "generated/static/source_please.png",
+      "hash": "9bbb980b73b30a957970b09418bd10d752917dc9bd244562ab974d4e7397d407",
+      "bytes": 5063,
+      "priority": 1,
+      "installRank": 11,
+      "presets": [
+        "essential",
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "citation_needed",
+      "description": "Citation needed: a claim without a source",
+      "category": "reactions",
+      "animated": false,
+      "sourcePath": "source/reactions/citation_needed.svg",
+      "assetPath": "generated/static/citation_needed.png",
+      "hash": "b0ad4c35bba83996ca4351e863a8623048e97f3b6aabe82f2f6b061c8002fcd5",
+      "bytes": 3159,
+      "priority": 2,
+      "installRank": 36,
+      "presets": [
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "speculation",
+      "description": "Speculation: an uncertain thought, still forming",
+      "category": "reactions",
+      "animated": false,
+      "sourcePath": "source/reactions/speculation.svg",
+      "assetPath": "generated/static/speculation.png",
+      "hash": "b5ea1c04475f04e50f8cee354115df9dfd388cc4786656c749553464842ab189",
+      "bytes": 4421,
+      "priority": 3,
+      "installRank": 106,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "confirmed",
+      "description": "Confirmed: a premium geometric seal",
+      "category": "reactions",
+      "animated": false,
+      "sourcePath": "source/reactions/confirmed.svg",
+      "assetPath": "generated/static/confirmed.png",
+      "hash": "95d64be3b0b1fa34012e80cc8f9c0f17ff4d9bf0c9fa771780ffe9c88f89b27a",
+      "bytes": 5091,
+      "priority": 1,
+      "installRank": 12,
+      "presets": [
+        "essential",
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "hype",
+      "description": "Hype: an excited Synth with stars in its eyes",
+      "category": "reactions",
+      "animated": false,
+      "sourcePath": "source/reactions/hype.svg",
+      "assetPath": "generated/static/hype.png",
+      "hash": "72711e703b97648e152c85dd36368b78cf2720eb8472eed0ec5a845b90cf08bc",
+      "bytes": 5724,
+      "priority": 1,
+      "installRank": 29,
+      "presets": [
+        "standard",
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "2030",
+      "description": "The year 2030 in futuristic numerals",
+      "category": "reactions",
+      "animated": false,
+      "sourcePath": "source/reactions/2030.svg",
+      "assetPath": "generated/static/2030.png",
+      "hash": "baf70fc1083a4a563911f4c141443f2421990a735c73d558876fdec6c1661526",
+      "bytes": 6065,
+      "priority": 3,
+      "installRank": 107,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "2050",
+      "description": "The year 2050 in futuristic numerals",
+      "category": "reactions",
+      "animated": false,
+      "sourcePath": "source/reactions/2050.svg",
+      "assetPath": "generated/static/2050.png",
+      "hash": "7567895f7d1cff301e11a4302170a7a4b3fe14994f7a24569cb595714bf3395b",
+      "bytes": 5903,
+      "priority": 3,
+      "installRank": 108,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "2100",
+      "description": "The year 2100 in futuristic numerals",
+      "category": "reactions",
+      "animated": false,
+      "sourcePath": "source/reactions/2100.svg",
+      "assetPath": "generated/static/2100.png",
+      "hash": "ebba5b794041a57fd4f62df742fcca1ab844125525a7854bac95e27072e900e7",
+      "bytes": 5005,
+      "priority": 3,
+      "installRank": 109,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "ein_online",
+      "description": "EIN online: the intelligence network is live",
+      "category": "ein",
+      "animated": false,
+      "sourcePath": "source/ein/ein_online.svg",
+      "assetPath": "generated/static/ein_online.png",
+      "hash": "610275441bd5ca5bfa46bcb70ca13de7daab813e695b96c217f8e2426a170076",
+      "bytes": 4798,
+      "priority": 3,
+      "installRank": 110,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "ein_offline",
+      "description": "EIN offline: the intelligence network is paused or unreachable",
+      "category": "ein",
+      "animated": false,
+      "sourcePath": "source/ein/ein_offline.svg",
+      "assetPath": "generated/static/ein_offline.png",
+      "hash": "1554a81cd9e3bdeb3f80a6d6bc1e2f0457f89f8a1ae1400a40a72c4402aa89bf",
+      "bytes": 4733,
+      "priority": 4,
+      "installRank": 117,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "ein_scanning",
+      "description": "EIN scanning: sources are being swept for new research",
+      "category": "ein",
+      "animated": false,
+      "sourcePath": "source/ein/ein_scanning.svg",
+      "assetPath": "generated/static/ein_scanning.png",
+      "hash": "5474d527801a45df9136b6a4bfbc074e5689c5f615b60f8e01d98bef0d0cad1c",
+      "bytes": 5618,
+      "priority": 4,
+      "installRank": 118,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "ein_analyzing",
+      "description": "EIN analysing: findings are under analysis",
+      "category": "ein",
+      "animated": false,
+      "sourcePath": "source/ein/ein_analyzing.svg",
+      "assetPath": "generated/static/ein_analyzing.png",
+      "hash": "6eec38b3c9e16740de73ea6ced2606f6b31c25f33c9870f69b9662b410b70b31",
+      "bytes": 4257,
+      "priority": 4,
+      "installRank": 119,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "ein_verified",
+      "description": "EIN verified: a claim checked against its sources",
+      "category": "ein",
+      "animated": false,
+      "sourcePath": "source/ein/ein_verified.svg",
+      "assetPath": "generated/static/ein_verified.png",
+      "hash": "3615454466e678b6a1b51bbb8e79a8572c8d0d4c421e12d85847e86ba894a00f",
+      "bytes": 4322,
+      "priority": 3,
+      "installRank": 111,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "ein_warning",
+      "description": "EIN warning: treat with caution",
+      "category": "ein",
+      "animated": false,
+      "sourcePath": "source/ein/ein_warning.svg",
+      "assetPath": "generated/static/ein_warning.png",
+      "hash": "8ca8a9e01735757f27a3882752f5bdd220a9c0b457e4869185f15198eadd3431",
+      "bytes": 4218,
+      "priority": 3,
+      "installRank": 112,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "ein_breakthrough",
+      "description": "EIN breakthrough: a major development",
+      "category": "ein",
+      "animated": false,
+      "sourcePath": "source/ein/ein_breakthrough.svg",
+      "assetPath": "generated/static/ein_breakthrough.png",
+      "hash": "3ce19420551fddfca54e32b9727f396e5e6950f082b5fad887c3c29dfe822415",
+      "bytes": 5098,
+      "priority": 3,
+      "installRank": 113,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "ein_research",
+      "description": "EIN research: a new paper or finding",
+      "category": "ein",
+      "animated": false,
+      "sourcePath": "source/ein/ein_research.svg",
+      "assetPath": "generated/static/ein_research.png",
+      "hash": "7a28c0a33c63f53f09461f77de1bbac18e185da4feca54967961196cf8252553",
+      "bytes": 4018,
+      "priority": 4,
+      "installRank": 120,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "ein_briefing",
+      "description": "EIN briefing: a scheduled intelligence briefing",
+      "category": "ein",
+      "animated": false,
+      "sourcePath": "source/ein/ein_briefing.svg",
+      "assetPath": "generated/static/ein_briefing.png",
+      "hash": "bb2c9ee1fe7d3c427b2b4971e1a8c6432f9a35496dcb99343a56acf38126ec8f",
+      "bytes": 4254,
+      "priority": 4,
+      "installRank": 121,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "ein_correction",
+      "description": "EIN correction: a published item has been corrected",
+      "category": "ein",
+      "animated": false,
+      "sourcePath": "source/ein/ein_correction.svg",
+      "assetPath": "generated/static/ein_correction.png",
+      "hash": "6f06e673595c7a4490865887cf63881c780faf061cdbc92d2931044ccc4fef8d",
+      "bytes": 4392,
+      "priority": 4,
+      "installRank": 122,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "evidence_high",
+      "description": "Evidence: high (strong, replicated or systematic evidence)",
+      "category": "ein",
+      "animated": false,
+      "sourcePath": "source/ein/evidence_high.svg",
+      "assetPath": "generated/static/evidence_high.png",
+      "hash": "cf9a8d65694bf3014157e78bb5b6563458cacd1c38fc3165bbe67d1eee24c009",
+      "bytes": 3695,
+      "priority": 3,
+      "installRank": 114,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "evidence_medium",
+      "description": "Evidence: medium (credible but limited evidence)",
+      "category": "ein",
+      "animated": false,
+      "sourcePath": "source/ein/evidence_medium.svg",
+      "assetPath": "generated/static/evidence_medium.png",
+      "hash": "62ca29d4f8ef007a599db6b4dff6f1b07a01f8c8b8ebc198ab82bd8731316f83",
+      "bytes": 3799,
+      "priority": 3,
+      "installRank": 115,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "evidence_low",
+      "description": "Evidence: low (preliminary, anecdotal or speculative)",
+      "category": "ein",
+      "animated": false,
+      "sourcePath": "source/ein/evidence_low.svg",
+      "assetPath": "generated/static/evidence_low.png",
+      "hash": "29cdbec44cc49d0b574599fd7f480e683ced5457753c86bdebadca1ea7043145",
+      "bytes": 3734,
+      "priority": 3,
+      "installRank": 116,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "clinical_trial",
+      "description": "Clinical trial: tested in human participants",
+      "category": "ein",
+      "animated": false,
+      "sourcePath": "source/ein/clinical_trial.svg",
+      "assetPath": "generated/static/clinical_trial.png",
+      "hash": "195e8eaeb8915c90f93f13aafe7484c7c3d52fa0e98a0c28aa20b9994cd900bc",
+      "bytes": 4044,
+      "priority": 4,
+      "installRank": 123,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "preclinical",
+      "description": "Preclinical: laboratory or animal research",
+      "category": "ein",
+      "animated": false,
+      "sourcePath": "source/ein/preclinical.svg",
+      "assetPath": "generated/static/preclinical.png",
+      "hash": "7656ab2ee41e63d52c00cf3b58beaa5a20dce159f42618e842356ab62d49234e",
+      "bytes": 5742,
+      "priority": 4,
+      "installRank": 124,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "replicated",
+      "description": "Replicated: independently reproduced",
+      "category": "ein",
+      "animated": false,
+      "sourcePath": "source/ein/replicated.svg",
+      "assetPath": "generated/static/replicated.png",
+      "hash": "e08f8cfa82a65872919dfbb670920103170d4201cb2105c870e8dcc4c51e7b2a",
+      "bytes": 5067,
+      "priority": 4,
+      "installRank": 125,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "retracted",
+      "description": "Retracted: withdrawn by the authors or publisher",
+      "category": "ein",
+      "animated": false,
+      "sourcePath": "source/ein/retracted.svg",
+      "assetPath": "generated/static/retracted.png",
+      "hash": "05b50255a4240542c43dc1b5f2a3b0d458c9955ec3b6eb270ee4db1b1a3656d3",
+      "bytes": 4564,
+      "priority": 4,
+      "installRank": 126,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "epoch_pulse",
+      "description": "The emblem with a calm ripple expanding from its ring",
+      "category": "branding",
+      "animated": true,
+      "frames": 36,
+      "frameDelayMs": 50,
+      "sourcePath": "source/branding/epoch_pulse/",
+      "assetPath": "generated/animated/epoch_pulse.gif",
+      "hash": "f3b880b198e7abe10bf42be92d2f181c3beb80f12fb0e448374e787c2731f529",
+      "bytes": 90478,
+      "priority": 2,
+      "installRank": 1,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "singularity_spin",
+      "description": "The singularity, turning slowly around its centre",
+      "category": "intelligence",
+      "animated": true,
+      "frames": 36,
+      "frameDelayMs": 50,
+      "sourcePath": "source/intelligence/singularity_spin/",
+      "assetPath": "generated/animated/singularity_spin.gif",
+      "hash": "c73135c9218f0226b92bb74cd87416b366c7a485d68de2619e2152c4c8cbd951",
+      "bytes": 82042,
+      "priority": 2,
+      "installRank": 2,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "asi_awaken",
+      "description": "Superintelligence waking: nested forms counter-rotating around a brightening core",
+      "category": "intelligence",
+      "animated": true,
+      "frames": 36,
+      "frameDelayMs": 50,
+      "sourcePath": "source/intelligence/asi_awaken/",
+      "assetPath": "generated/animated/asi_awaken.gif",
+      "hash": "8e838e2b302a31243e9dfb0d79d52337d9082707fd13a86e9eb2e2bf52a3d4a6",
+      "bytes": 111284,
+      "priority": 2,
+      "installRank": 3,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "accelerating",
+      "description": "Chevrons streaming upward, faster and brighter as they rise",
+      "category": "reactions",
+      "animated": true,
+      "frames": 28,
+      "frameDelayMs": 40,
+      "sourcePath": "source/reactions/accelerating/",
+      "assetPath": "generated/animated/accelerating.gif",
+      "hash": "48660206105fc36d7f61ca042cf44b6dfc8bb53881f21a8d33495fdf8560071b",
+      "bytes": 50214,
+      "priority": 2,
+      "installRank": 4,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "dna_rotate",
+      "description": "A double helix turning on its axis",
+      "category": "transhumanism",
+      "animated": true,
+      "frames": 36,
+      "frameDelayMs": 50,
+      "sourcePath": "source/transhumanism/dna_rotate/",
+      "assetPath": "generated/animated/dna_rotate.gif",
+      "hash": "e4b68ed9c6cf930f585a520bb179461be81c5432173ceec50b80706c3f2a1212",
+      "bytes": 66618,
+      "priority": 2,
+      "installRank": 5,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "mind_uploading",
+      "description": "A mind streaming into the network, bit by bit",
+      "category": "transcendence",
+      "animated": true,
+      "frames": 36,
+      "frameDelayMs": 50,
+      "sourcePath": "source/transcendence/mind_uploading/",
+      "assetPath": "generated/animated/mind_uploading.gif",
+      "hash": "20898a1fa9526560e2e67ec3c82b5312a0e0dcfeb368ff1d979ae869b315a63a",
+      "bytes": 42881,
+      "priority": 3,
+      "installRank": 10,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "neural_activity",
+      "description": "A neural network with signals pulsing through it",
+      "category": "intelligence",
+      "animated": true,
+      "frames": 36,
+      "frameDelayMs": 50,
+      "sourcePath": "source/intelligence/neural_activity/",
+      "assetPath": "generated/animated/neural_activity.gif",
+      "hash": "b4369fda85c22fe706b7523c87bce87f52be7edaff8abeefc7b08a8c374f41cd",
+      "bytes": 104392,
+      "priority": 2,
+      "installRank": 6,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "breakthrough_alert",
+      "description": "EIN breakthrough alert: a slowly turning star with a gentle ripple",
+      "category": "ein",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 50,
+      "sourcePath": "source/ein/breakthrough_alert/",
+      "assetPath": "generated/animated/breakthrough_alert.gif",
+      "hash": "df819b93dcafdf51f764d0ca578610bcde9573326996c359c1b3a3ff64a6e30a",
+      "bytes": 68049,
+      "priority": 2,
+      "installRank": 7,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "ein_processing",
+      "description": "EIN processing: the radar sweep of the intelligence network",
+      "category": "ein",
+      "animated": true,
+      "frames": 36,
+      "frameDelayMs": 50,
+      "sourcePath": "source/ein/ein_processing/",
+      "assetPath": "generated/animated/ein_processing.gif",
+      "hash": "5d8dbe4d8aa513e0b073af2db2b37d8b8b67f1df60d75a07d1996ebad9b00994",
+      "bytes": 77548,
+      "priority": 2,
+      "installRank": 8,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "infinity_loop",
+      "description": "A point of light travelling an endless loop",
+      "category": "transhumanism",
+      "animated": true,
+      "frames": 40,
+      "frameDelayMs": 50,
+      "sourcePath": "source/transhumanism/infinity_loop/",
+      "assetPath": "generated/animated/infinity_loop.gif",
+      "hash": "841c93ecbcbd537a9a984d5a9eecae9c47b7e5975dc90d4f77fd586c95b95928",
+      "bytes": 57480,
+      "priority": 2,
+      "installRank": 9,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    }
+  ]
+}

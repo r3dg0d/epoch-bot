@@ -9,6 +9,23 @@ export interface PublishContext {
   breakthrough: boolean;
   /** Role IDs to mention — only ever non-empty when an administrator approved breakthrough mentions. */
   mentionRoleIds: string[];
+  /** EPOCH FLASH format (exceptional, evidence-gated alerts). */
+  flash?: boolean;
+  /** Material update to an already-published event: posted as a reply to the original. */
+  followUpOf?: { channelId: string; messageId: string } | null;
+  /** EPOCH 2.0 evidence axes and editorial breakdown, when scored by the editorial model. */
+  editorial?: {
+    sourceClass: string;
+    verification: string;
+    maturity: string | null;
+    field: string;
+    dimensions: Record<string, number>;
+    total: number;
+    band: string;
+    gates: string[];
+  };
+  /** Other reports of the same event (independent coverage), for the source list. */
+  related?: Array<{ title: string; url: string; source: string; relation: string }>;
 }
 
 /** Discord-facing side of the pipeline; mocked in tests. */
@@ -48,7 +65,7 @@ export interface Publisher {
   postReport(
     guildId: string,
     channelId: string,
-    kind: 'daily' | 'weekly' | 'monthly',
+    kind: 'daily' | 'weekly' | 'monthly' | 'annual',
     report: unknown,
   ): Promise<string>;
 }

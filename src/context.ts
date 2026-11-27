@@ -3,7 +3,11 @@ import type { Logger } from 'pino';
 import type { GuildSettingsStore } from './configuration/guildSettings.js';
 import type { AppConfig } from './configuration/schema.js';
 import type { Database } from './database/db.js';
+import type { CommunityHub } from './community/hub.js';
+import type { EmojiService } from './emojis/commands.js';
+import type { ExpressionService } from './expressions/commands.js';
 import type { EngagementService } from './engagement/service.js';
+import type { InitializationService } from './initialization/service.js';
 import type { Assistant } from './intelligence/assistant.js';
 import type { SiGateway } from './intelligence/gateway.js';
 import type { SpamDetector } from './moderation/antispam.js';
@@ -40,6 +44,10 @@ export interface AppContext {
   intelligence: IntelligenceService;
   scheduler: Scheduler;
   engagement: EngagementService;
+  emoji: EmojiService;
+  expressions: ExpressionService;
+  init: InitializationService;
+  community: CommunityHub;
   mutex: KeyedMutex;
   startedAt: number;
 }

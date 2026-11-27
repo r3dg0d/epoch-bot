@@ -31,6 +31,7 @@ export class FakeGuild implements GuildGateway {
   features: string[] = [];
   everyone: SnapRole;
   botUserId = nextId();
+  listingBots: string[] = [];
   botRole: SnapRole;
   roles: SnapRole[] = [];
   channels: SnapChannel[] = [];
@@ -104,6 +105,7 @@ export class FakeGuild implements GuildGateway {
         botRoleId: this.botRole.id,
         botHighestPosition: top,
         botPermissions: this.botRole.permissions,
+        listingBotIds: [...this.listingBots],
         roles: this.roles,
         channels: this.channels,
         automodRules: this.automod,
@@ -144,12 +146,16 @@ export class FakeGuild implements GuildGateway {
   createChannel(input: ChannelInput): Promise<string> {
     return this.op('createChannel', input, () => {
       const id = nextId();
+      // Discord inserts at the requested position and shifts same-kind siblings down.
+      if (input.position !== undefined)
+        for (const c of this.channels)
+          if (c.kind === input.kind && c.position >= input.position) c.position++;
       this.channels.push({
         id,
         name: input.name,
         kind: input.kind,
         parentId: input.parentId ?? null,
-        position: this.channels.length,
+        position: input.position ?? this.channels.length,
         topic: input.topic ?? null,
         rateLimit: input.rateLimit ?? 0,
         overwrites: structuredClone(input.overwrites),

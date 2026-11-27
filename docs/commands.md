@@ -32,9 +32,13 @@ Generate and publish intelligence briefings
 
 | Command | Level | Options |
 |---|---|---|
-| `/briefing daily` — Daily intelligence briefing | curator | `publish?` (true/false) — Post to #daily-intelligence (default: preview only) |
-| `/briefing weekly` — THE NEXT EPOCH — STATE OF CIVILIZATION | curator | `publish?` (true/false) — Post to #daily-intelligence |
-| `/briefing monthly` — Monthly technological progress report | curator | `publish?` (true/false) — Post to #daily-intelligence |
+| `/briefing daily` — The Daily Signal: preview, or publish now | curator | `publish?` (true/false) — Post to #daily-intelligence (default: preview only) |
+| `/briefing weekly` — State of Civilization (weekly): preview, or publish now | curator | `publish?` (true/false) — Post to #daily-intelligence (default: preview only) |
+| `/briefing monthly` — The Frontier Report (monthly): preview, or publish now | curator | `publish?` (true/false) — Post to #daily-intelligence (default: preview only) |
+| `/briefing annual` — The Human Epoch (annual): preview, or publish now | curator | `publish?` (true/false) — Post to #daily-intelligence (default: preview only) |
+| `/briefing preview` — Preview an edition privately (never posts) | curator | `kind?` (text: daily \| weekly \| monthly \| annual) — Edition |
+| `/briefing latest` — Show the most recent published edition | member | `kind?` (text: daily \| weekly \| monthly \| annual) — Edition |
+| `/briefing schedule` — Publication schedule and next editions | member | — |
 
 ## /case
 
@@ -46,6 +50,19 @@ View or revert a moderation case
 | `/case revert` — Revert a case (false-positive recovery) | moderator | `number` (integer) — Case number |
 | `/case recent` — Recent cases | moderator | — |
 
+## /community
+
+[Admin] Community growth & utilities control panel
+
+| Command | Level | Options |
+|---|---|---|
+| `/community dashboard` — Members, growth, promotion, partnerships, assistant and warnings | admin | — |
+| `/community setup` — Preview, then provision the complete utilities system | admin | — |
+| `/community status` — Short health check with configuration warnings | admin | — |
+| `/community configure` — Bot-commands hygiene, assistant limits and partnership intake | admin | `restrict-commands?` (true/false) — Redirect nonessential EPOCH commands to #bot-commands<br>`cleanup-seconds?` (integer) — Delete EPOCH’s own replies in #bot-commands after N seconds (0 = keep)<br>`assistant-conversational?` (true/false) — Answer every message in #epoch-assistant (default: mentions/replies only)<br>`assistant-per-user-day?` (integer) — Assistant requests per member per day<br>`assistant-global-hour?` (integer) — Assistant requests per hour, server-wide<br>`assistant-concurrency?` (integer) — Simultaneous assistant requests<br>`assistant-queue?` (integer) — Requests allowed to wait<br>`assistant-archive?` (true/false) — Use the Intelligence Network archive as context<br>`partnerships-open?` (true/false) — Accept partnership applications<br>`partnerships-review-channel?` (text: staff-chat \| moderation-logs \| verification-logs \| security-alerts \| member-reports \| intelligence-review \| bot-status) — Private staff channel for applications<br>`partnerships-per-member?` (integer) — Applications per member per 30 days |
+| `/community repair` — Re-seed data, restore dashboards, guides and partnership announcements | admin | — |
+| `/community export` — Download the community configuration and aggregate statistics (JSON) | admin | — |
+
 ## /config
 
 Admin: EPOCH configuration for this server
@@ -55,6 +72,7 @@ Admin: EPOCH configuration for this server
 | `/config view` — Show effective configuration (secrets are never shown) | admin | — |
 | `/config si` — SI assistant settings | admin | `enabled?` (true/false) — Enable the assistant here<br>`allow-channel?` (channel) — Add a channel to the allowlist (empty list = everywhere)<br>`clear-allowlist?` (true/false) — Remove all allowlisted channels<br>`history?` (true/false) — Keep short per-user conversation history |
 | `/config moderation` — Moderation settings | admin | `anti-spam?` (true/false) — Heuristic anti-spam<br>`allow-domain?` (text) — Never flag links to this domain |
+| `/config links` — X/Twitter link fixer (embeds with video, likes and reposts) | admin | `fix-twitter?` (true/false) — Reply to x.com links with a working embed<br>`service?` (text: fxtwitter \| fixupx \| vxtwitter) — Embed service |
 | `/config engagement` — Engagement settings | admin | `daily-topic?` (true/false) — Post a daily discussion question in #general<br>`milestones?` (true/false) — Announce message milestones (no pings) |
 | `/config rules` — Replace the community rules (one rule per line via modal is not supported; use | separators) | admin | `rules?` (text) — Rules separated by |  (empty = reset to defaults) |
 | `/config forget-member` — Delete stored data about a member (stats, SI history, feedback). Cases are retained. | admin | `user-id` (text) — User ID |
@@ -67,6 +85,23 @@ Steel-man both sides of a proposition
 |---|---|---|
 | `/debate` | member | `proposition` (text) — e.g. “AGI will arrive before 2035” |
 
+## /emoji
+
+The Next Epoch custom emoji collection
+
+| Command | Level | Options |
+|---|---|---|
+| `/emoji setup` — Detect capacity, recommend a preset and install it after confirmation | admin | `preset?` (text: essential \| standard \| complete) — Override the recommendation |
+| `/emoji preview` — Show the installation plan and the contact sheet, without changing anything | admin | `preset?` (text: essential \| standard \| complete) — Preset to preview<br>`target?` (text: server \| bot) — Server emojis (members can use them) or EPOCH’s own application emojis (bot messages only) |
+| `/emoji install` — Install a preset or specific emojis | admin | `preset?` (text: essential \| standard \| complete) — Preset<br>`names?` (text) — Comma-separated emoji names (instead of a preset)<br>`target?` (text: server \| bot) — Server emojis (members can use them) or EPOCH’s own application emojis (bot messages only) |
+| `/emoji sync` — Reconcile with Discord and update EPOCH emojis whose artwork changed | admin | `target?` (text: server \| bot) — Server emojis (members can use them) or EPOCH’s own application emojis (bot messages only) |
+| `/emoji list` — List the collection and what is installed | member | `category?` (text: branding \| intelligence \| transhumanism \| transcendence \| philosophy \| science \| reactions \| ein \| animated) — Category |
+| `/emoji status` — Capacity, installed emojis, drift and the last run | moderator | `target?` (text: server \| bot) — Server emojis (members can use them) or EPOCH’s own application emojis (bot messages only) |
+| `/emoji remove` — Remove emojis EPOCH installed (never touches other emojis) | admin | `names` (text) — Comma-separated names, or "all" for every EPOCH-installed emoji<br>`target?` (text: server \| bot) — Server emojis (members can use them) or EPOCH’s own application emojis (bot messages only) |
+| `/emoji regenerate` — Re-render the collection from source and verify the packaged assets | admin | — |
+| `/emoji repair` — Re-upload deleted EPOCH emojis, finish interrupted uploads, restore renamed ones | admin | `target?` (text: server \| bot) — Server emojis (members can use them) or EPOCH’s own application emojis (bot messages only) |
+| `/emoji export` — Download the collection with a manifest of this server’s emoji IDs | admin | — |
+
 ## /epoch
 
 About EPOCH
@@ -76,6 +111,13 @@ About EPOCH
 | `/epoch status` — Health and version | member | — |
 | `/epoch privacy` — What data EPOCH stores and why | member | — |
 | `/epoch invite` — Least-privilege invite link | member | — |
+| `/epoch statistics` — Intelligence Network coverage statistics | member | — |
+| `/epoch queue` — Pipeline queue state | curator | — |
+| `/epoch models` — Model routes, free-tier verification and circuit state | curator | — |
+| `/epoch budget` — Spend ledger, request budgets and provider-reported usage | curator | — |
+| `/epoch health` — Intelligence Network health dashboard | curator | — |
+| `/epoch corrections` — Searchable correction log | member | `search?` (text) — Filter by text |
+| `/epoch help` — How to use EPOCH: assistant, research, community and utilities | member | — |
 
 ## /event
 
@@ -94,6 +136,18 @@ Explain a concept clearly
 |---|---|---|
 | `/explain` | member | `concept` (text) — What should be explained? |
 
+## /expressions
+
+Coordinate emojis, stickers and soundboard sounds
+
+| Command | Level | Options |
+|---|---|---|
+| `/expressions setup` — Plan stickers + sounds for this server (emojis via /emoji setup) | admin | `preset?` (text: essential \| standard \| complete) — Collection preset |
+| `/expressions preview` — Read-only plan and previews for stickers and sounds | admin | — |
+| `/expressions status` — Emojis, stickers and sounds at a glance | admin | — |
+| `/expressions sync` — Reconcile sticker and sound registries with Discord | admin | — |
+| `/expressions repair` — Re-install missing or outdated EPOCH stickers and sounds | admin | — |
+
 ## /feedback
 
 Send feedback about the server or EPOCH to the staff
@@ -110,6 +164,24 @@ Structured forecast with scenarios (clearly labelled as speculation)
 |---|---|---|
 | `/forecast` | member | `question` (text) — What should be forecast? |
 
+## /growth
+
+[Staff] Community growth analytics (aggregate)
+
+| Command | Level | Options |
+|---|---|---|
+| `/growth overview` — Members, joins, departures, verification and sources | moderator | — |
+| `/growth daily` — Yesterday’s growth summary | moderator | — |
+| `/growth weekly` — Last week’s growth report | moderator | — |
+| `/growth monthly` — Last month’s growth report | moderator | — |
+| `/growth sources` — Recruitment source comparison | moderator | `days?` (integer) — Look-back window (default 30) |
+| `/growth retention` — Aggregate retention after 7 and 30 days | moderator | — |
+| `/growth milestones` — Member-count milestones reached | moderator | — |
+| `/growth configure` — [Admin] Reports, milestones and data retention | admin | `daily-summary?` (true/false) — Post a daily summary<br>`weekly-report?` (true/false) — Post a weekly report<br>`monthly-report?` (true/false) — Post a monthly report<br>`report-channel?` (text: staff-chat \| moderation-logs \| verification-logs \| security-alerts \| member-reports \| intelligence-review \| bot-status) — Private staff channel for reports<br>`public-milestones?` (true/false) — Also announce milestones in #announcements<br>`milestones?` (text) — Comma-separated member counts<br>`retention-days?` (integer) — Days per-member join records are kept |
+| `/growth report` — [Admin] Publish a report now (to the report channel) | admin | `period` (text: daily \| weekly \| monthly) — Period |
+| `/growth export` — [Admin] Download daily snapshots (CSV, aggregate only) | admin | — |
+| `/growth repair` — [Admin] Re-sync invites, take a snapshot, re-check milestones | admin | — |
+
 ## /history
 
 Moderation history for a member
@@ -117,6 +189,34 @@ Moderation history for a member
 | Command | Level | Options |
 |---|---|---|
 | `/history` | moderator | `member` (user) — Member |
+
+## /initialize
+
+Publish and maintain the introductory message of every channel
+
+| Command | Level | Options |
+|---|---|---|
+| `/initialize all` — Initialize every applicable channel (preview, then confirm) | admin | — |
+| `/initialize preview` — Preview all initialization content without changing anything | admin | — |
+| `/initialize channel` — Initialize one channel | admin | `channel` (channel) — Channel |
+| `/initialize refresh` — Update existing initialization messages that changed | admin | — |
+| `/initialize repair` — Restore missing initialization messages and pins | admin | — |
+| `/initialize status` — Initialization statistics | moderator | — |
+| `/initialize emojis` — Re-read the server’s custom emojis and refresh messages that use them | admin | — |
+| `/initialize reset` — Remove initialization messages (after confirmation) | admin | — |
+
+## /intel
+
+EPOCH intelligence: trackers, events, timelines and trends
+
+| Command | Level | Options |
+|---|---|---|
+| `/intel topic` — Current documented status of a research tracker | member | `tracker` (text) — Tracker |
+| `/intel search` — Search canonical events | member | `query` (text) — Keywords |
+| `/intel timeline` — What changed over time in a tracker | member | `tracker` (text) — Tracker |
+| `/intel compare` — Compare two trackers | member | `a` (text) — First tracker<br>`b` (text) — Second tracker |
+| `/intel watchlist` — Scheduled milestones and documented next steps | member | — |
+| `/intel trending` — Topics with the most qualifying developments this week | member | — |
 
 ## /intelligence
 
@@ -144,6 +244,25 @@ Kick a member
 |---|---|---|
 | `/kick` | moderator | `member` (user) — Member<br>`reason` (text) — Reason (recorded in the case)<br>`notify?` (true/false) — Send the member a DM about this action (default: yes) |
 
+## /listings
+
+Discover The Next Epoch’s official Discord server listings
+
+| Command | Level | Options |
+|---|---|---|
+| `/listings` | member | — |
+
+## /listings-admin
+
+[Admin] The registry of verified Discord server listings
+
+| Command | Level | Options |
+|---|---|---|
+| `/listings-admin add` — Register a verified server listing | admin | `key` (text) — Identifier, e.g. discadia<br>`name?` (text) — Platform name<br>`listing-url?` (text) — Official listing page (https://)<br>`vote-url?` (text) — Voting page, if the platform supports votes<br>`website?` (text) — Platform home page (https://)<br>`bot-id?` (text) — User ID of the platform’s Discord bot<br>`bump-command?` (text) — The platform’s own bump command, as documented by the platform (without /)<br>`cooldown-minutes?` (integer) — The platform’s documented cooldown<br>`description?` (text) — Short platform description<br>`public?` (true/false) — Show it in /listings, /support and announcements |
+| `/listings-admin edit` — Modify listing information | admin | `key` (text) — Listing<br>`name?` (text) — Platform name<br>`listing-url?` (text) — Official listing page (https://)<br>`vote-url?` (text) — Voting page, if the platform supports votes<br>`website?` (text) — Platform home page (https://)<br>`bot-id?` (text) — User ID of the platform’s Discord bot<br>`bump-command?` (text) — The platform’s own bump command, as documented by the platform (without /)<br>`cooldown-minutes?` (integer) — The platform’s documented cooldown<br>`description?` (text) — Short platform description<br>`public?` (true/false) — Show it in /listings, /support and announcements<br>`clear?` (text: listing-url \| vote-url \| description \| bot-id \| bump-command \| cooldown) — Clear one field |
+| `/listings-admin remove` — Remove a listing (built-in directories are hidden instead) | admin | `key` (text) — Listing |
+| `/listings-admin list` — Display configured server listings | admin | — |
+
 ## /lock
 
 Lock a channel (reversible with /unlock)
@@ -162,6 +281,25 @@ Server-wide raid lockdown (reversible)
 | `/lockdown disable` — Restore pre-lockdown permissions | admin | — |
 | `/lockdown status` — Show lockdown status | admin | — |
 
+## /partnership
+
+Community partnerships of The Next Epoch
+
+| Command | Level | Options |
+|---|---|---|
+| `/partnership apply` — Apply for a partnership with The Next Epoch | member | — |
+| `/partnership list` — Our official partner communities | member | — |
+| `/partnership info` — Details of one partnership | member | `id` (integer) — Partnership number |
+| `/partnership status` — Status of your applications | member | — |
+| `/partnership review` — [Staff] Open applications, or one application by number | moderator | `id?` (integer) — Application number |
+| `/partnership approve` — [Staff] Approve and publish an application | moderator | `id` (integer) — Application number<br>`note?` (text) — Internal note |
+| `/partnership reject` — [Staff] Reject an application | moderator | `id` (integer) — Application number<br>`reason?` (text) — Internal reason |
+| `/partnership suspend` — [Staff] Suspend an active partnership (removes the announcement) | moderator | `id` (integer) — Application number<br>`reason?` (text) — Internal reason |
+| `/partnership terminate` — [Staff] End a partnership permanently (removes the announcement) | moderator | `id` (integer) — Application number<br>`reason?` (text) — Internal reason |
+| `/partnership update` — [Staff] Edit a partnership’s public details and its announcement | moderator | `id` (integer) — Partnership number<br>`name?` (text) — Community name<br>`description?` (text) — Description<br>`topics?` (text) — Shared interests<br>`collaboration?` (text) — Collaboration opportunities<br>`invite?` (text) — Partner invite link |
+| `/partnership dashboard` — [Staff] Applications and partnerships at a glance | moderator | — |
+| `/partnership export` — [Admin] Download applications and partnerships (CSV) | admin | — |
+
 ## /poll
 
 Create a community poll (native Discord poll)
@@ -178,6 +316,30 @@ Member profile
 |---|---|---|
 | `/profile` | member | `member?` (user) — Member (default: you) |
 
+## /promotion
+
+Community promotion: manual server-directory bumps, reminders and statistics
+
+| Command | Level | Options |
+|---|---|---|
+| `/promotion status` — Is The Next Epoch ready for another bump? | member | — |
+| `/promotion listings` — Where The Next Epoch is listed | member | — |
+| `/promotion leaderboard` — Community contributors (reliably attributed manual bumps) | member | `period?` (text: daily \| weekly \| monthly \| all) — Time period (default: this week) |
+| `/promotion stats` — Contribution statistics for you (or another member) | member | `member?` (user) — Member to look up (default: you) |
+| `/promotion subscribe` — Get the Bump Reminder role (pinged when a bump is available) | member | — |
+| `/promotion unsubscribe` — Remove the Bump Reminder role | member | — |
+| `/promotion help` — How bumping works and the rules | member | — |
+| `/promotion setup` — [Admin] Seed providers, then post the #bump dashboard | admin | — |
+| `/promotion configure` — [Admin] Reminder settings, or a provider/listing when `provider` is given | admin | `reminders?` (true/false) — Send reminders when a bump becomes available<br>`mention-role?` (true/false) — Mention the Bump Reminder role on the first reminder<br>`quiet-hours?` (true/false) — Hold reminders during quiet hours<br>`quiet-start?` (text) — Quiet hours start, HH:MM (community time)<br>`quiet-end?` (text) — Quiet hours end, HH:MM<br>`follow-ups?` (text) — Follow-up minutes after the first reminder, e.g. "60,180" ("none" clears)<br>`max-per-day?` (integer) — Most reminder messages per 24 hours<br>`message?` (text) — Reminder text ("default" restores the house text)<br>`cleanup?` (true/false) — Delete EPOCH’s previous reminder after the next bump<br>`milestone-roles?` (true/false) — Award honorary contribution roles (confirm directory policy first)<br>`supporter?` (integer) — Bumps for Community Supporter<br>`advocate?` (integer) — Bumps for Community Advocate<br>`ambassador?` (integer) — Bumps for Epoch Ambassador<br>`provider?` (text) — Directory provider key (e.g. disboard)<br>`cooldown-minutes?` (integer) — Provider: actual cooldown in minutes (0 = unknown)<br>`provider-reminders?` (true/false) — Provider: send reminders for it<br>`policy-verified?` (true/false) — Provider: you reviewed its current official rules<br>`listing-url?` (text) — Listing: public URL of our listing<br>`listing-status?` (text: draft \| submitted \| pending-review \| approved \| rejected \| suspended \| inactive) — Listing: status (only you can mark it approved)<br>`listing-notes?` (text) — Listing: administrative notes<br>`listing-source?` (text) — Listing: recruitment source key for its invite |
+| `/promotion provider-add` — [Admin] Register another server directory | admin | `key` (text) — Short key, e.g. mydirectory<br>`name` (text) — Display name<br>`method` (text: slash-command \| website-bump \| website-vote \| listing-only) — How promotion works on this directory<br>`website?` (text) — Official website (https://…)<br>`bot-id?` (text) — Directory bot user ID (for detecting its replies)<br>`command?` (text) — Its bump command name, e.g. bump<br>`cooldown-minutes?` (integer) — Actual cooldown in minutes<br>`detect?` (true/false) — Detect its bot’s success replies (slash-command + bot ID)<br>`policy-verified?` (true/false) — You reviewed its current official rules<br>`instructions?` (text) — Manual bump instructions for members |
+| `/promotion provider-remove` — [Admin] Remove a custom directory | admin | `provider` (text) — Directory provider key (e.g. disboard) |
+| `/promotion provider-enable` — [Admin] Enable a directory | admin | `provider` (text) — Directory provider key (e.g. disboard) |
+| `/promotion provider-disable` — [Admin] Disable a directory | admin | `provider` (text) — Directory provider key (e.g. disboard) |
+| `/promotion record` — [Admin] Record a successful manual promotion EPOCH could not observe | admin | `provider` (text) — Directory provider key (e.g. disboard)<br>`member?` (user) — Who did it (leave empty if unknown)<br>`minutes-ago?` (integer) — When it happened (default: now)<br>`note?` (text) — Note for the record |
+| `/promotion dashboard` — [Admin] Post or refresh the #bump dashboard | admin | — |
+| `/promotion repair` — [Admin] Re-seed providers, recover reminders, restore the dashboard | admin | — |
+| `/promotion export` — [Admin] Download promotion events and listings (CSV) | admin | — |
+
 ## /purge
 
 Bulk-delete recent messages in this channel
@@ -185,6 +347,19 @@ Bulk-delete recent messages in this channel
 | Command | Level | Options |
 |---|---|---|
 | `/purge` | moderator | `count` (integer) — Messages to scan (1–100)<br>`member?` (user) — Only delete messages from this member |
+
+## /recruitment
+
+[Staff] Invite links per recruitment source
+
+| Command | Level | Options |
+|---|---|---|
+| `/recruitment sources` — List recruitment sources (or add one) | moderator | `add-key?` (text) — [Admin] New source key<br>`add-label?` (text) — [Admin] Its display name |
+| `/recruitment stats` — Tracked invites and their usage | moderator | — |
+| `/recruitment create` — [Admin] Create a dedicated, permanent invite for a source | admin | `source` (text) — Recruitment source<br>`channel?` (channel) — Landing channel (default: #welcome) |
+| `/recruitment register` — [Admin] Assign an existing invite code to a source | admin | `code` (text) — Invite code or URL<br>`source` (text) — Recruitment source |
+| `/recruitment disable` — [Admin] Stop attributing a tracked invite (the invite itself is not deleted) | admin | `code` (text) — Invite code |
+| `/recruitment export` — [Admin] Download tracked invites (CSV) | admin | — |
 
 ## /report
 
@@ -210,6 +385,9 @@ Search and explore the research library
 | `/research sources` — Where EPOCH’s research comes from | member | — |
 | `/research saved` — Your saved research library | member | — |
 | `/research config` — Admin: research settings (alias of /intelligence config) | admin | `publish-threshold?` (integer) — Minimum score to publish |
+| `/research query` — Search the library and OpenAlex for research (bounded) | member | `text` (text) — What to look for |
+| `/research paper` — Look up a paper or trial by DOI, PMID, arXiv ID or NCT ID | member | `id` (text) — e.g. 10.1038/…, 2401.01234, NCT01234567 |
+| `/research verify` — Check a link or identifier against primary registries (retractions included) | member | `source` (text) — URL, DOI, PMID, arXiv ID or NCT ID |
 
 ## /review
 
@@ -225,11 +403,16 @@ Provision and maintain The Next Epoch server architecture
 
 | Command | Level | Options |
 |---|---|---|
-| `/setup run` — Inspect the server, preview the provisioning plan, and apply it after confirmation | admin | `apply-identity?` (true/false) — Also set the server name/description from branding (default: no) |
+| `/setup run` — Inspect the server, preview the provisioning plan, and apply it after confirmation | admin | `apply-identity?` (true/false) — Also set the server name/description from branding (default: no)<br>`emojis?` (text: essential \| standard \| complete) — Afterwards, offer to install the custom emoji collection<br>`expressions?` (true/false) — Afterwards, offer to install the essential stickers and soundboard sounds |
 | `/setup preview` — Show what /setup would change, without changing anything | admin | — |
 | `/setup repair` — Restore missing or drifted channels, roles, permissions and messages | admin | — |
 | `/setup status` — Show provisioning status, drift and the last run | admin | — |
 | `/setup update` — Change preset or enable extra categories/channels, then apply | admin | `preset?` (text: minimal \| standard \| full) — Provisioning preset<br>`enable?` (text) — Category or channel key to add (e.g. transhumanism, cosmism) |
+| `/setup utilities` — Preview, then provision the UTILITIES category and the whole community system | admin | — |
+| `/setup promotion` — Preview, then provision #bump, the Bump Reminder role and the dashboard | admin | — |
+| `/setup assistant` — Preview, then provision #epoch-assistant and #bot-commands | admin | — |
+| `/setup partnerships` — Preview, then provision #server-partnerships and its application panel | admin | — |
+| `/setup growth` — Preview, then start recruitment tracking and growth reports | admin | — |
 | `/setup backup` — Download a layout backup (and write a full database snapshot on the host) | admin | — |
 | `/setup restore` — Restore settings and the managed-resource registry from a layout backup | admin | `file` (file) — epoch-layout JSON produced by /setup backup |
 
@@ -251,18 +434,59 @@ Set channel slowmode
 |---|---|---|
 | `/slowmode` | moderator | `seconds` (integer) — 0 to disable, max 21600<br>`channel?` (channel) — Channel (default: this one) |
 
+## /socials
+
+Discover all official The Next Epoch platforms
+
+| Command | Level | Options |
+|---|---|---|
+| `/socials` | member | — |
+
+## /socials-admin
+
+[Admin] Official platforms and the community-expansion announcement
+
+| Command | Level | Options |
+|---|---|---|
+| `/socials-admin announce` — Publish the community-expansion announcement in #announcements | admin | `publish-new?` (true/false) — Publish a new message even though one already exists (the old one stays) |
+| `/socials-admin preview` — Privately preview the announcement | admin | — |
+| `/socials-admin refresh` — Update the existing announcement in place from the registry | admin | — |
+| `/socials-admin add` — Register a new official platform | admin | `key` (text) — Identifier, e.g. reddit<br>`name` (text) — Display name<br>`url` (text) — Official https:// URL<br>`category?` (text: community \| social \| directory \| resource) — Platform category<br>`button-label?` (text) — Button text, e.g. Follow on X<br>`description?` (text) — What members find there<br>`emoji?` (text) — One emoji or symbol<br>`position?` (integer) — Display order (lower first)<br>`enabled?` (true/false) — Show it (default: yes) |
+| `/socials-admin edit` — Modify a platform | admin | `key` (text) — Platform<br>`name?` (text) — Display name<br>`url?` (text) — Official https:// URL<br>`category?` (text: community \| social \| directory \| resource) — Platform category<br>`button-label?` (text) — Button text<br>`description?` (text) — What members find there<br>`emoji?` (text) — One emoji or symbol ("none" to clear)<br>`position?` (integer) — Display order (lower first)<br>`enabled?` (true/false) — Show or hide it |
+| `/socials-admin remove` — Remove a platform | admin | `key` (text) — Platform |
+| `/socials-admin list` — Display configured platforms | admin | — |
+
+## /soundboard
+
+Manage The Next Epoch soundboard sounds
+
+| Command | Level | Options |
+|---|---|---|
+| `/soundboard setup` — Check capacity and install the recommended soundboard sounds | admin | `preset?` (text: essential \| standard \| complete) — Collection preset |
+| `/soundboard preview` — Show the plan and previews without changing anything | admin | `preset?` (text: essential \| standard \| complete) — Collection preset |
+| `/soundboard list` — List the soundboard sounds collection | admin | `category?` (text) — Category |
+| `/soundboard install` — Install a preset or chosen soundboard sounds | admin | `preset?` (text: essential \| standard \| complete) — Collection preset<br>`names?` (text) — Comma-separated sound names or slugs (from /soundboard list) |
+| `/soundboard remove` — Delete EPOCH-installed soundboard sounds (never anyone else’s) | admin | `names` (text) — Comma-separated sound names or slugs (from /soundboard list) |
+| `/soundboard sync` — Reconcile the registry with Discord (no uploads) | admin | — |
+| `/soundboard repair` — Re-install missing or outdated EPOCH soundboard sounds | admin | — |
+| `/soundboard export` — Download the soundboard sounds with this server’s IDs | admin | — |
+| `/soundboard status` — Installed, missing and outdated assets | admin | — |
+
 ## /source
 
 Admin: manage intelligence sources
 
 | Command | Level | Options |
 |---|---|---|
-| `/source add` — Add a source | admin | `name` (text) — Display name<br>`kind` (text: rss \| arxiv \| github-releases \| pubmed \| europepmc \| crossref \| openalex \| semanticscholar \| clinicaltrials \| biorxiv \| webpage \| searxng) — Adapter<br>`url?` (text) — Feed/page/instance URL<br>`query?` (text) — Search query (API adapters)<br>`repo?` (text) — owner/name (github-releases)<br>`tier?` (text: priority \| general \| database \| longform) — Polling tier<br>`credibility?` (number) — 0–1 source credibility (default 0.6)<br>`priority?` (integer) — 0–100 |
+| `/source add` — Add a source | admin | `name` (text) — Display name<br>`kind` (text: rss \| arxiv \| github-releases \| pubmed \| europepmc \| crossref \| openalex \| semanticscholar \| clinicaltrials \| biorxiv \| webpage \| searxng \| hackernews \| hf-papers) — Adapter<br>`url?` (text) — Feed/page/instance URL<br>`query?` (text) — Search query (API adapters)<br>`repo?` (text) — owner/name (github-releases)<br>`tier?` (text: priority \| general \| database \| longform) — Polling tier<br>`credibility?` (number) — 0–1 source credibility (default 0.6)<br>`priority?` (integer) — 0–100 |
 | `/source remove` — Remove a source | admin | `id` (integer) — Source ID |
 | `/source toggle` — Enable/disable a source | admin | `id` (integer) — Source ID<br>`enabled` (true/false) — Enabled |
 | `/source priority` — Change source priority | admin | `id` (integer) — Source ID<br>`value` (integer) — 0–100 |
-| `/source test` — Fetch a source definition without saving it | admin | `kind` (text: rss \| arxiv \| github-releases \| pubmed \| europepmc \| crossref \| openalex \| semanticscholar \| clinicaltrials \| biorxiv \| webpage \| searxng) — Adapter<br>`url?` (text) — URL<br>`query?` (text) — Query<br>`repo?` (text) — owner/name |
+| `/source test` — Fetch a source definition without saving it | admin | `kind` (text: rss \| arxiv \| github-releases \| pubmed \| europepmc \| crossref \| openalex \| semanticscholar \| clinicaltrials \| biorxiv \| webpage \| searxng \| hackernews \| hf-papers) — Adapter<br>`url?` (text) — URL<br>`query?` (text) — Query<br>`repo?` (text) — owner/name |
 | `/source list` — List sources | admin | — |
+| `/source status` — Source health: failing sources, last success, errors | admin | — |
+| `/source enable` — Enable a source | admin | `id` (integer) — Source ID (see /source list) |
+| `/source disable` — Disable a source | admin | `id` (integer) — Source ID (see /source list) |
 
 ## /stats
 
@@ -271,6 +495,22 @@ Community statistics
 | Command | Level | Options |
 |---|---|---|
 | `/stats` | member | `days?` (integer) — Window (default 30) |
+
+## /sticker
+
+Manage The Next Epoch stickers
+
+| Command | Level | Options |
+|---|---|---|
+| `/sticker setup` — Check capacity and install the recommended stickers | admin | `preset?` (text: essential \| standard \| complete) — Collection preset |
+| `/sticker preview` — Show the plan and previews without changing anything | admin | `preset?` (text: essential \| standard \| complete) — Collection preset |
+| `/sticker list` — List the stickers collection | admin | `category?` (text) — Category |
+| `/sticker install` — Install a preset or chosen stickers | admin | `preset?` (text: essential \| standard \| complete) — Collection preset<br>`names?` (text) — Comma-separated sticker names or slugs (from /sticker list) |
+| `/sticker remove` — Delete EPOCH-installed stickers (never anyone else’s) | admin | `names` (text) — Comma-separated sticker names or slugs (from /sticker list) |
+| `/sticker sync` — Reconcile the registry with Discord (no uploads) | admin | — |
+| `/sticker repair` — Re-install missing or outdated EPOCH stickers | admin | — |
+| `/sticker export` — Download the stickers with this server’s IDs | admin | — |
+| `/sticker status` — Installed, missing and outdated assets | admin | — |
 
 ## /suggest
 
@@ -287,6 +527,14 @@ Summarize text you provide
 | Command | Level | Options |
 |---|---|---|
 | `/summarize` | member | `text` (text) — Text to summarize (only what you paste is used) |
+
+## /support
+
+Learn how to support the growth of The Next Epoch
+
+| Command | Level | Options |
+|---|---|---|
+| `/support` | member | — |
 
 ## /timeout
 

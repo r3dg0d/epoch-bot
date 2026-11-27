@@ -13,6 +13,8 @@ import type { GuildGateway, MessagePayload, Plan } from './types.js';
 export interface PlanOptions {
   mode: Plan['mode'];
   applyIdentity?: boolean;
+  /** Restrict the plan to steps for these resource keys (scoped setups such as `/setup utilities`). */
+  scope?: ReadonlySet<string>;
 }
 
 /** High-level `/setup` orchestration shared by the slash commands and the test-suite. */
@@ -37,6 +39,7 @@ export class ProvisioningService {
     const desired = buildDesiredState(architecture, this.cfg, snapshot.features, {
       applyIdentity: opts.applyIdentity ?? false,
       rulesText: settings.rules ?? DEFAULT_RULES,
+      optionalFeatures: new Set(settings.community.promotion.milestoneRoles ? ['contribution-roles'] : []),
     });
     const managed = this.store.all(snapshot.id);
     const alive = new Set<string>();
@@ -53,6 +56,14 @@ export class ProvisioningService {
       preset: presetName,
       messageAlive: (r) => alive.has(r.key),
     });
+    if (opts.scope) {
+      const scope = opts.scope;
+      const rolesTouched = plan.steps.some((s) => s.kind === 'role' && scope.has(s.key));
+      plan.steps = plan.steps.filter(
+        (s) => scope.has(s.key) || (s.kind === 'role-positions' && rolesTouched),
+      );
+      plan.orphaned = [];
+    }
     return { plan, desired };
   }
 

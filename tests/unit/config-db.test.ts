@@ -29,6 +29,22 @@ describe('configuration', () => {
     expect(c.si.enabled).toBe(false);
     expect(c.branding.colors.cyan).toBe(0x00e5ff);
   });
+  it('only accepts free OpenRouter models until pricing is configured', () => {
+    const env = { SI_ENABLED: 'true', SI_PROVIDER: 'openrouter', SI_API_KEY: 'k' };
+    expect(() => loadConfig({ env: { ...env, SI_MODEL: 'google/gemma-4-31b-it:free' } })).not.toThrow();
+    expect(() =>
+      loadConfig({
+        env: { ...env, SI_MODEL: 'nvidia/nemotron-3.5-super-vl:free' },
+        yamlText: 'si:\n  fallbackModels: [anthropic/claude-opus-5-5]\n',
+      }),
+    ).toThrow(/must be free/);
+    expect(() =>
+      loadConfig({
+        env: { ...env, SI_MODEL: 'anthropic/claude-opus-5-5' },
+        yamlText: 'si:\n  pricing: { inputPerMTokUsd: 5, outputPerMTokUsd: 25 }\n',
+      }),
+    ).not.toThrow();
+  });
   it('maps environment variables and lets env override YAML', () => {
     const c = loadConfig({
       env: { SETUP_PRESET: 'full', MIN_ACCOUNT_AGE_DAYS: '14', VERIFICATION_ENABLED: 'false' },

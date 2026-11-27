@@ -3,7 +3,7 @@ import { PermissionFlagsBits as P } from 'discord.js';
 import { ProvisioningService } from '../../src/provisioning/service.js';
 import { REQUIRED_PERMISSION_BITS } from '../../src/provisioning/permissions.js';
 import { loadPresetFile, resolveArchitecture } from '../../src/provisioning/presets.js';
-import { ROLES } from '../../src/templates/architecture.js';
+import { ROLES, activeRoles } from '../../src/templates/architecture.js';
 import { FakeGuild } from '../helpers/fakeGuild.js';
 import { testEnv } from '../helpers/env.js';
 
@@ -31,7 +31,7 @@ describe('provisioning', () => {
     const exp = expectedChannels('standard');
     expect(g.channels.filter((c) => c.kind === 'category')).toHaveLength(exp.categories);
     expect(g.channels.filter((c) => c.kind !== 'category')).toHaveLength(exp.channels);
-    expect(g.roles).toHaveLength(ROLES.length + 2);
+    expect(g.roles).toHaveLength(activeRoles().length + 2);
     expect(g.messages.size).toBe(5);
     expect(g.automod).toHaveLength(4);
   });
@@ -98,7 +98,7 @@ describe('provisioning', () => {
     });
     const { report } = await svc.converge(g, 'owner', { mode: 'setup' });
     expect(report?.status).toBe('completed');
-    expect(g.roles).toHaveLength(ROLES.length + 2);
+    expect(g.roles).toHaveLength(activeRoles().length + 2);
   });
 
   it('adopts pre-existing channels and roles by name instead of duplicating them', async () => {
@@ -140,6 +140,44 @@ describe('provisioning', () => {
     expect(plan.steps).toEqual([
       expect.objectContaining({ id: 'channel:staff-chat:update', changes: ['permissions'] }),
     ]);
+  });
+
+  it('grants server-listing bots (DISBOARD, Top.gg) access to public channels only, and keeps it on repair', async () => {
+    const { svc } = setup();
+    const g = new FakeGuild();
+    await svc.converge(g, 'owner', { mode: 'setup' });
+    const [disboard, topgg] = ['302050872383242240', '422087909634736160'];
+    g.listingBots = [disboard, topgg];
+    // Bots added after setup: repair plans permission updates, then converges to zero drift.
+    const { plan } = await svc.prepare(g, { mode: 'repair' });
+    expect(plan.steps.length).toBeGreaterThan(0);
+    expect(plan.steps.every((s) => s.changes?.join() === 'permissions')).toBe(true);
+    const { remaining } = await svc.converge(g, 'owner', { mode: 'repair' });
+    expect(remaining.steps).toEqual([]);
+
+    const ow = (name: string, id: string) =>
+      g.channels.find((c) => c.name === name)!.overwrites.find((o) => o.id === id);
+    for (const bot of [disboard, topgg]) {
+      const general = ow('general', bot)!;
+      expect(general.type).toBe('member');
+      for (const p of [P.ViewChannel, P.SendMessages, P.EmbedLinks, P.ReadMessageHistory])
+        expect(general.allow & p).toBe(p);
+      expect(general.allow & (P.ManageMessages | P.MentionEveryone | P.AttachFiles)).toBe(0n);
+      const welcome = ow('welcome', bot)!;
+      expect(welcome.allow & (P.ViewChannel | P.CreateInstantInvite)).toBe(
+        P.ViewChannel | P.CreateInstantInvite,
+      );
+      expect(welcome.allow & P.SendMessages).toBe(0n);
+      expect(ow('announcements', bot)!.allow & P.SendMessages).toBe(0n);
+      expect(ow('announcements', bot)!.deny & P.SendMessages).toBe(P.SendMessages);
+      expect(welcome.deny & P.SendMessages).toBe(P.SendMessages);
+      expect(general.deny).toBe(0n);
+      for (const staff of ['staff-chat', 'moderation-logs', 'member-reports'])
+        expect(ow(staff, bot)).toBeUndefined();
+    }
+    // A listing bot leaving makes the stale overwrites drift, which repair cleans up.
+    g.listingBots = [];
+    expect((await svc.prepare(g, { mode: 'repair' })).plan.steps.length).toBeGreaterThan(0);
   });
 
   it('never deletes resources that leave the template — they are reported as orphaned', async () => {

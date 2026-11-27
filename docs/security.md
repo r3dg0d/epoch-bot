@@ -13,6 +13,7 @@
 | **Hostile feeds** | XML parsed with DOCTYPE/processing instructions ignored; HTML stripped to text; fields length-clipped; metadata only. |
 | **Resource exhaustion** | Per-user command and feature rate limits, bounded in-memory structures with sweeping, Discord cache limits, response caps, job-queue throttling, posting caps, systemd `MemoryMax`/`CPUQuota`/`TasksMax`. |
 | **Accidental destructive operations** | `/setup` never deletes; preview + single confirmation; lockdown is reversible from a snapshot; purge is limited to 100 messages; restores require confirmation. |
+| **Emoji management** | EPOCH requests *Create Expressions*, not *Manage Expressions*, so Discord itself prevents it from editing or deleting emojis it did not create. Additionally, removal, rename and replacement are planned only for emojis in EPOCH's registry or reported as created by EPOCH. Name collisions with other emojis are skipped. All `/emoji` changes are admin-only, previewed, and confirmed with a single-use token. |
 | **Secret leakage** | Secrets only via environment/EnvironmentFile (read by systemd as root); config printing is redacted; Pino redaction paths plus a scrubber for Discord tokens, API keys and bearer headers; `.env`, databases and backups are git-ignored; backups are mode 0600. |
 | **Platform abuse** | Official bot API only — no self-bots, user tokens, or restriction bypasses. |
 
