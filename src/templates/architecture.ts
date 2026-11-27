@@ -80,6 +80,14 @@ export const CATEGORIES: CategorySpec[] = [
     access: 'community',
     channels: [
       text('general', 'General conversation about the future and everything else.'),
+      // Optional: not in the presets' explicit lists; created with `/setup update enable:reddit-feed`.
+      text(
+        'reddit-feed',
+        'New discussions from r/TheNextEpoch, delivered by EPOCH Bridge. Join the conversation on Reddit.',
+        {
+          access: 'feed',
+        },
+      ),
       text('introductions', 'Introduce yourself — share only what you are comfortable sharing.', {
         slowmodeSeconds: 60,
       }),

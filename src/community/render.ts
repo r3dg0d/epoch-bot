@@ -420,6 +420,7 @@ export function growthReport(
   s: PeriodSummary,
   sources: SourceStats[],
   current: { members: number; verified: number | null },
+  platforms: string[] = [],
 ): APIEmbed {
   const title = {
     daily: 'DAILY GROWTH SUMMARY',
@@ -447,6 +448,7 @@ export function growthReport(
           .join('\n')
       : 'No joins in this period.',
   );
+  if (platforms.length) field(e, 'Across platforms', platforms.join('\n'));
   if (s.unknownAttribution)
     field(
       e,

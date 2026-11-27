@@ -14,6 +14,8 @@ export interface Heartbeat {
   pingMs: number;
   guilds: number;
   uptimeS: number;
+  /** Integration health per platform (state + short detail; no secrets). */
+  integrations?: Record<string, { state: string; detail: string }>;
 }
 
 export function heartbeatOf(client: Client, now = Date.now()): Heartbeat {
@@ -39,10 +41,13 @@ export function startHeartbeat(
   file: string,
   onError: (err: unknown) => void,
   everyMs = 60_000,
+  integrations?: () => Record<string, { state: string; detail: string }>,
 ): () => void {
   const beat = () => {
     try {
-      writeHeartbeat(file, heartbeatOf(client));
+      const hb = heartbeatOf(client);
+      if (integrations) hb.integrations = integrations();
+      writeHeartbeat(file, hb);
     } catch (err) {
       onError(err);
     }

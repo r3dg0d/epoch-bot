@@ -419,6 +419,17 @@ the required manual administrator actions: [docs/community.md](docs/community.md
 
 Deployment, monitoring, backups and the operator CLI: **[docs/operations.md](docs/operations.md)**.
 
+### Cross-platform
+
+- **Publishing workflow** (`/publish`): drafts for Discord, Bluesky and Reddit, approved per exact version by an
+  administrator, delivered once per platform (partial success and retries without duplicates). Live for Discord;
+  Bluesky and Reddit are implemented and **off** until configured.
+- **Bluesky** (`/bluesky`): staff-approved posts to @thenextepochhq.bsky.social; app password stored with
+  `sudo epoch-bluesky-login`.
+- **Reddit — EPOCH Bridge** (`apps/epoch-bridge`, Devvit): new r/TheNextEpoch posts → Discord notifications;
+  approved drafts → Reddit via a moderator hand-off. **Awaiting Reddit upload, review and installation.**
+- `/reddit info · latest · stats · schedule`, `/reddit-admin …`; cross-platform lines in growth reports.
+
 See **[docs/security.md](docs/security.md)** for the full threat model. Highlights: least-privilege invite (no Administrator), server-side authorisation on every interaction, single-use user-bound confirmation tokens against component replay, parameterised SQL everywhere, SSRF-hardened HTTP client (scheme/credential checks, private-address blocking at *connect time* to defeat DNS rebinding, redirect re-validation, size and time limits), secret redaction in logs, data-retention jobs, `/config forget-member`, no self-bot or user-token automation.
 
 ## Troubleshooting

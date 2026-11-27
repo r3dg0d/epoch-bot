@@ -8,6 +8,9 @@
  *   epoch-admin init <channel-key...> [--yes] update EPOCH's managed messages in those channels
  *   epoch-admin announcement refresh [--yes]  re-render the community-expansion announcement in place
  *   epoch-admin backup                        write a consistent database backup now
+ *   epoch-admin bluesky verify                check the stored Bluesky app password (no post is made)
+ *   epoch-admin bluesky test-draft            create one UNPUBLISHED test draft in the review channel
+ *   epoch-admin reddit-webhook [--print-secret] find or create the EPOCH Bridge webhook in the ingest channel
  *   epoch-admin invite <source...> [--yes]    permanent tracked invite per recruitment source (→ #welcome)
  *
  * Guild: --guild <id>, or the only guild EPOCH is in. On NixOS run it through the `epoch-admin` wrapper,
@@ -46,7 +49,7 @@ const [cmd, ...rest] = positional;
 const YES = flag('--yes');
 const ACTOR = 'epoch-admin';
 
-const USAGE = `usage: epoch-admin <status | repair [--yes] | init <channel-key...> [--yes] | announcement refresh [--yes] | invite <source...> [--yes] | backup> [--guild <id>]`;
+const USAGE = `usage: epoch-admin <status | repair [--yes] | init <channel-key...> [--yes] | announcement refresh [--yes] | invite <source...> [--yes] | bluesky verify|test-draft | backup> [--guild <id>]`;
 if (!cmd || flag('--help')) {
   console.log(USAGE);
   process.exit(cmd ? 0 : 2);
@@ -130,8 +133,10 @@ try {
       console.log(
         `announcement ${a ? `https://discord.com/channels/${guildId}/${a.channel_id}/${a.message_id} (registry v${a.registry_version}, current v${hub.socials.version(guildId)})` : 'not published'}`,
       );
+      for (const [k, v] of Object.entries(hub.integrationHealth(guildId)))
+        console.log(`${k.padEnd(12)} ${v.state} — ${v.detail}`);
       console.log(
-        `bluesky      ${JSON.stringify(hub.blueskyState(guildId))} · ${hub.bluesky.list(guildId).length} draft(s) waiting`,
+        `drafts       ${hub.publishing.store.list(guildId, { statuses: ['pending', 'partial', 'failed'] }).length} waiting or incomplete`,
       );
       const { plan } = await provisioning.prepare(gw, { mode: 'repair' });
       console.log(
@@ -194,6 +199,64 @@ try {
       const r = await hub.refreshExpansion(guildId);
       audit(guildId, 'socials.refresh', { status: r.status });
       console.log(r.status);
+      break;
+    }
+    case 'bluesky': {
+      if (rest[0] === 'verify') {
+        const h = await hub.adapters.bluesky.healthCheck(guildId);
+        hub.reddit.setState(guildId, 'bluesky', h.ok ? 'ok' : 'error', h.detail.slice(0, 200));
+        console.log(h.ok ? `ok — signed in as ${h.detail} (no post was made)` : `failed — ${h.detail}`);
+        if (!h.ok) code = 1;
+        break;
+      }
+      if (rest[0] === 'test-draft') {
+        const r = await hub.publishing.create(guildId, {
+          sourceKind: 'manual',
+          sourceRef: `test:${new Date().toISOString().slice(0, 10)}`,
+          body: 'Test draft from epoch-admin. Do not approve — discard it after checking the review card.',
+          targets: ['bluesky'],
+          variants: {
+            bluesky: {
+              text: 'Test draft from epoch-admin. Do not approve — discard it after checking the review card.',
+            },
+          },
+          createdBy: null,
+        });
+        if ('draft' in r) {
+          audit(guildId, 'bluesky.test-draft', { draft: r.draft.id });
+          console.log(`draft #${r.draft.id} created (unpublished) — review card posted in the staff channel`);
+        } else {
+          console.log(
+            r.error === 'none'
+              ? `Bluesky is not available: ${hub.adapters.bluesky.explain(guildId)}`
+              : JSON.stringify(r),
+          );
+          code = 1;
+        }
+        break;
+      }
+      throw new Error('usage: epoch-admin bluesky verify | test-draft');
+    }
+    case 'reddit-webhook': {
+      const key = hub.redditConfig(guildId).ingestChannel;
+      const chId = provisioning.store.channelId(guildId, key);
+      if (!chId) throw new Error(`No managed #${key} channel.`);
+      const ch = await guild.channels.fetch(chId);
+      if (!ch || !('fetchWebhooks' in ch)) throw new Error(`#${key} cannot hold webhooks.`);
+      const hooks = await ch.fetchWebhooks();
+      let hook = hooks.find((h) => h.name === 'EPOCH Bridge' && h.owner?.id === client.user?.id && !!h.token);
+      if (!hook) {
+        hook = await ch.createWebhook({
+          name: 'EPOCH Bridge',
+          reason: 'EPOCH Bridge (Reddit) event delivery',
+        });
+        audit(guildId, 'reddit.webhook', { channelId: chId, webhookId: hook.id });
+        console.error(`created webhook ${hook.id} in #${key}`);
+      } else console.error(`using existing webhook ${hook.id} in #${key}`);
+      // The URL is a secret: printed only on request, for the operator's own terminal.
+      console.log(
+        flag('--print-secret') ? hook.url : `webhook ${hook.id} (re-run with --print-secret to show its URL)`,
+      );
       break;
     }
     case 'invite': {

@@ -60,10 +60,146 @@ Every action is written to the audit log with actor `epoch-admin`.
 Both run on the CPU only (the GPU stays free) at low scheduling priority. They are used only after the free
 remote models (`si.localModels`, then `si.localFallback` in `/etc/epoch/config.yaml`).
 
+## Cross-platform publishing
+
+Every public post outside Discord goes through one approval workflow (`/publish`, migration 011):
+
+1. A draft is created — by an administrator (`/publish draft`, `/bluesky draft`, `/reddit-admin draft`) or
+   automatically for announcements, member milestones and Intelligence Network breakthroughs.
+2. EPOCH posts a **review card** in #bot-status showing each platform's exact formatting.
+3. An administrator presses **Approve vN & publish** (or `/publish approve`). The approval is bound to that
+   version: `/publish edit` creates version N+1 and clears the approval.
+4. Each target platform is delivered **once** (`publication_deliveries`). If one fails, the others stay
+   published and `/publish retry` only re-sends the failed ones.
+
+| Platform | State | How it publishes |
+|---|---|---|
+| Discord | live | Embed in #announcements (never mentions anyone) |
+| Bluesky | implemented, off until an app password is stored and `/bluesky configure enabled:true` | AT Protocol `createRecord` with a deterministic record key |
+| Reddit | implemented, off until EPOCH Bridge is installed and `/reddit-admin configure enabled:true publishing:true` | Moderator hand-off code (or Bridge external endpoint once Reddit grants it) |
+| X | disabled — awaiting authorized API access | — |
+| Grivio | directory listing only | — |
+
+**Duplicate protection survives restarts and restores.** Interrupted deliveries become retryable on start-up;
+a Bluesky retry first looks up the draft's fixed record key (so restoring an older database cannot post twice);
+EPOCH Bridge keeps its own idempotency key per draft; Discord retries look for the earlier message's marker.
+
+Breakthrough drafts are written from the Intelligence Network's own analysis: the evidence label states
+peer-reviewed or preprint, limitations are always included, and nothing is published without approval.
+Reddit drafts never contain Discord invites (Devvit rules forbid app posts that send users off Reddit).
+
 ## Bluesky
 
-Off by default. To enable: create an **app password** in Bluesky (Settings → Privacy and security → App
-passwords), add `BLUESKY_HANDLE=thenextepochhq.bsky.social` and `BLUESKY_APP_PASSWORD=…` to
-`/etc/epoch/epoch.env` (root, 0400), restart EPOCH, then `/bluesky configure enabled:true`. EPOCH drafts posts
-for announcements, milestones and breakthroughs into #bot-status; nothing is posted until an administrator
-presses **Approve & post**.
+Account: `@thenextepochhq.bsky.social`. Off by default.
+
+**Store or rotate the app password** (Bluesky → Settings → Privacy and security → App passwords):
+
+```sh
+sudo epoch-bluesky-login            # hidden prompt; validates with Bluesky; nothing is posted
+```
+
+The password is read without echo, passed over stdin (never argv), checked by signing in, and only then written
+to `/etc/epoch/epoch.env` (mode kept at 0400, other variables untouched). `/etc/epoch/epoch.env` is never copied to
+backups. To rotate: create a new app password, run the command again, then revoke the old one in Bluesky.
+
+Then in Discord: `/bluesky configure enabled:true`. Check with `sudo epoch-admin bluesky verify` (sign-in only)
+and `sudo epoch-admin bluesky test-draft` (one unpublished draft in #bot-status — discard it afterwards).
+
+The client refreshes sessions, retries rate limits (429) and server/network errors with back-off, and never
+retries authentication errors. Health is checked hourly; a failure appears in the watchdog.
+
+## Reddit (EPOCH Bridge)
+
+r/TheNextEpoch is connected through **EPOCH Bridge** (`apps/epoch-bridge`), a Devvit app installed in the
+subreddit. Reddit no longer issues new legacy API clients; Devvit is Reddit's supported developer platform.
+
+```text
+r/TheNextEpoch ─onPostCreate─► EPOCH Bridge ─signed event via Discord webhook─► #bot-status (private)
+EPOCH reads it from the gateway, verifies HMAC-SHA256 + timestamp, de-duplicates, deletes the message
+   └─► notification in #reddit-feed with a "View Discussion" button
+```
+
+Nothing on this PC is exposed: EPOCH Bridge only calls `discord.com` (on Devvit's global allowlist), and EPOCH
+only makes outbound requests. No ports, tunnels or public endpoints.
+
+**Events (protocol v1, `src/reddit/protocol.ts`, shared verbatim with the Bridge):** `reddit.post.created`,
+`reddit.post.removed`, `reddit.comment.created` (off by default), `reddit.community.snapshot`,
+`reddit.bridge.heartbeat` (every 30 min), `reddit.publication.receipt` / `.failed`. Each has an id, type,
+subreddit, object id, timestamp and schema version. EPOCH rejects bad signatures, events older than 15 minutes,
+other subreddits, unknown fields and oversized payloads; rejected events are recorded by hash only. Duplicates
+are recorded and ignored. Notifications that cannot be sent wait in a queue (`/reddit-admin refresh`), bursts are
+paced by the minimum interval, and a removed post's notification is deleted quietly. The Bridge retries Discord
+rate limits and keeps undelivered events for up to 24 hours.
+
+Reddit content is untrusted: it is escaped, never executed, and **never sent to a language model**.
+
+### Installing EPOCH Bridge (manual steps — require your Reddit login)
+
+```sh
+cd ~/Projects/epoch-bot/apps/epoch-bridge
+npm install && npm run check && npm run build
+npx devvit login --copy-paste        # browser authentication as TheNextEpochBot (or your moderator account)
+npx devvit upload                    # first upload reserves the app name "epoch-bridge"
+npx devvit playtest <test-subreddit> # optional: private test subreddit with fewer than 200 members
+sudo epoch-reddit-bridge-setup       # creates the webhook + signing secret, shows them once
+npx devvit settings set signingSecret
+npx devvit settings set discordWebhookUrl
+npx devvit publish                   # unlisted review — the documented route to install in r/TheNextEpoch
+npx devvit install r/TheNextEpoch
+```
+
+Reddit reviews the app because it uses HTTP fetch; the README, Terms (`TERMS.md`) and Privacy Policy
+(`PRIVACY.md`) must be linked in the app's details form. Then in Discord:
+
+```text
+/setup update enable:reddit-feed              (creates the public #reddit-feed channel)
+/reddit-admin configure enabled:true          (start accepting events)
+/reddit-admin status                          (should turn "ok" after the first heartbeat)
+```
+
+**Publishing to Reddit:** `/reddit-admin configure publishing:true`. After approval, the review card shows
+**Reddit hand-off code**; a moderator pastes it into r/TheNextEpoch → Mod Tools → **Publish EPOCH draft**.
+Codes are signed, single-use, limited to r/TheNextEpoch and valid for 24 hours; the Bridge reports a receipt and
+EPOCH marks the draft published. Direct publishing would need Devvit's **External Endpoints** (limited access,
+request form in the Devvit docs) plus `REDDIT_BRIDGE_ENDPOINT` / `REDDIT_BRIDGE_TOKEN` in `epoch.env`.
+
+**Secret rotation:** `sudo epoch-reddit-bridge-setup --rotate` keeps the old secret as
+`REDDIT_BRIDGE_SECRET_PREVIOUS` (both accepted); set the new one in Devvit, then remove the previous line.
+
+### Commands
+
+| Command | Who | Purpose |
+|---|---|---|
+| `/reddit info · latest · stats · schedule` | members | Subreddit, wiki, weekly schedule, recent posts, statistics with source and time |
+| `/reddit-admin status · configure · notifications · test · diagnostics · refresh · draft` | admin | Integration state, filters (flairs, ignored accounts, interval), signature self-test, receipts, backfill, drafts |
+| `/publish draft · edit · preview · approve · discard · status · retry · history` | admin | Cross-platform drafts and approvals |
+
+The weekly discussions themselves are Reddit's native scheduled posts (9:00 AM Pacific); EPOCH only displays
+the schedule and never creates scheduled posts.
+
+## Integration health
+
+The heartbeat file carries each integration's state. The watchdog alerts only on `error` (e.g. Bluesky sign-in
+failing) and `stale` (no Bridge heartbeat for 2 hours); `disabled`, `not-configured` and `not-installed` are
+not outages. `sudo epoch-admin status` shows all states. Growth reports include Reddit members and Bluesky
+followers (with source and time; "unavailable" or "stale" rather than estimates), publication delivery rates and
+joins through the platform-specific tracked invites.
+
+## Troubleshooting
+
+| Symptom | Check |
+|---|---|
+| `/reddit-admin status` says not-installed | Bridge not installed or secrets not set in Devvit; Devvit logs: `npx devvit logs r/TheNextEpoch` |
+| Events rejected: bad signature | Signing secrets differ — re-run `sudo epoch-reddit-bridge-setup` and set it in Devvit |
+| Events rejected: outside time window | System clock of this PC; Bridge retries with fresh timestamps |
+| No notifications | `#reddit-feed` exists? `/reddit-admin status`; flairs/ignored filters; `/reddit-admin refresh` |
+| Bluesky error state | `sudo epoch-admin bluesky verify`; app password revoked? run `sudo epoch-bluesky-login` |
+| Draft stuck "partial" | Reddit hand-off not yet pasted, or a failed platform: `/publish status id:N`, `/publish retry id:N` |
+
+## Known limitations
+
+- Reddit → Discord and Discord → Reddit need EPOCH Bridge to be uploaded, reviewed and installed (manual steps above).
+- Direct Discord → Reddit publishing needs Reddit's limited-access External Endpoints; until then a moderator pastes a code.
+- Posts made through the Bridge appear as the app account (`u/epoch-bridge`), not as a person.
+- Reddit statistics are limited to what Devvit exposes (member count); comment activity is only counted when enabled.
+- X publishing is disabled until authorized API access exists; Grivio has no publishing API.

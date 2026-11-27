@@ -350,6 +350,21 @@ Community promotion: manual server-directory bumps, reminders and statistics
 | `/promotion repair` — [Admin] Re-seed providers, recover reminders, restore the dashboard | admin | — |
 | `/promotion export` — [Admin] Download promotion events and listings (CSV) | admin | — |
 
+## /publish
+
+[Admin] Cross-platform publication drafts with approval
+
+| Command | Level | Options |
+|---|---|---|
+| `/publish draft` — Create a draft for review (nothing is published yet) | admin | `body` (text) — Post text<br>`targets` (text: all \| bluesky \| reddit \| discord \| bluesky,reddit) — Where to publish<br>`title?` (text) — Title (required for Reddit)<br>`link?` (text) — Source link (https://)<br>`reddit-flair?` (text) — Existing Reddit post flair |
+| `/publish edit` — Edit a draft (clears any approval) | admin | `id` (integer) — Draft number<br>`body?` (text) — New text<br>`title?` (text) — New title<br>`link?` (text) — Replace the source link |
+| `/publish preview` — Show each platform’s formatting | admin | `id` (integer) — Draft number |
+| `/publish approve` — Approve the current version and publish | admin | `id` (integer) — Draft number |
+| `/publish discard` — Discard a draft | admin | `id` (integer) — Draft number |
+| `/publish status` — Delivery status per platform | admin | `id` (integer) — Draft number |
+| `/publish retry` — Retry failed platforms (no duplicates) | admin | `id` (integer) — Draft number |
+| `/publish history` — Recent drafts and publications | admin | — |
+
 ## /purge
 
 Bulk-delete recent messages in this channel
@@ -370,6 +385,31 @@ Bulk-delete recent messages in this channel
 | `/recruitment register` — [Admin] Assign an existing invite code to a source | admin | `code` (text) — Invite code or URL<br>`source` (text) — Recruitment source |
 | `/recruitment disable` — [Admin] Stop attributing a tracked invite (the invite itself is not deleted) | admin | `code` (text) — Invite code |
 | `/recruitment export` — [Admin] Download tracked invites (CSV) | admin | — |
+
+## /reddit
+
+The Next Epoch on Reddit: r/TheNextEpoch
+
+| Command | Level | Options |
+|---|---|---|
+| `/reddit info` — Subreddit, wiki, weekly discussions and statistics | member | — |
+| `/reddit latest` — Recent posts in r/TheNextEpoch | member | — |
+| `/reddit stats` — Community statistics with their sources | member | — |
+| `/reddit schedule` — The weekly discussion schedule | member | — |
+
+## /reddit-admin
+
+[Admin] EPOCH Bridge (r/TheNextEpoch) integration
+
+| Command | Level | Options |
+|---|---|---|
+| `/reddit-admin status` — Integration state, heartbeat and event counts | admin | — |
+| `/reddit-admin configure` — Integration settings | admin | `enabled?` (true/false) — Accept events from EPOCH Bridge<br>`publishing?` (true/false) — Allow approved drafts to target Reddit<br>`feed-channel?` (text: welcome \| rules \| verification \| server-guide \| roles \| general \| reddit-feed \| introductions \| questions \| suggestions \| memes \| off-topic \| si-discussion \| agi-and-asi \| singularity \| local-models \| si-development \| robotics \| alignment-and-safety \| transhumanism \| longevity \| anti-aging-research \| human-augmentation \| biological-immortality \| brain-computer-interfaces) — Channel for new-post notifications<br>`flairs?` (text) — Only these flairs (comma-separated; "none" = all)<br>`ignore?` (text) — Ignored accounts (comma-separated)<br>`min-interval?` (integer) — Seconds between notifications<br>`breakthrough-flair?` (text) — Existing flair for research posts ("none" to clear) |
+| `/reddit-admin notifications` — Which Reddit events produce notifications | admin | `posts?` (true/false) — New posts (default on)<br>`comments?` (true/false) — New comments (default off — can be noisy)<br>`removals?` (true/false) — Take notifications down when a post is removed |
+| `/reddit-admin test` — Verify the signing secret and preview a notification (nothing is posted) | admin | — |
+| `/reddit-admin diagnostics` — Recent event receipts and rejections | admin | — |
+| `/reddit-admin refresh` — Read Bridge events that arrived while EPOCH was offline | admin | — |
+| `/reddit-admin draft` — Create a Reddit publication draft for approval | admin | `title` (text) — Post title<br>`body` (text) — Post text (Markdown)<br>`flair?` (text) — Existing post flair |
 
 ## /report
 

@@ -110,6 +110,50 @@ export const communitySettingsSchema = z.object({
       maxApplicationsPer30Days: z.number().int().min(1).max(20).default(2),
     })
     .default({ enabled: true, reviewChannel: 'staff-chat', maxApplicationsPer30Days: 2 }),
+  /** r/TheNextEpoch through EPOCH Bridge (Devvit). Off until the Bridge is installed and configured. */
+  reddit: z
+    .object({
+      enabled: z.boolean().default(false),
+      /** The only subreddit EPOCH accepts events from and publishes to. */
+      subreddit: z
+        .string()
+        .regex(/^[A-Za-z0-9_]{2,21}$/)
+        .default('TheNextEpoch'),
+      /** Private staff channel the Bridge's webhook posts signed events into (EPOCH deletes them after reading). */
+      ingestChannel: z.string().max(40).default('bot-status'),
+      /** Public channel for new-post notifications (enable with /setup update enable:reddit-feed). */
+      feedChannel: z.string().max(40).default('reddit-feed'),
+      events: z
+        .object({
+          posts: z.boolean().default(true),
+          comments: z.boolean().default(false),
+          removals: z.boolean().default(true),
+        })
+        .default({ posts: true, comments: false, removals: true }),
+      /** Only notify for these flairs (empty = every flair). */
+      flairs: z.array(z.string().max(64)).max(50).default([]),
+      ignoredAuthors: z.array(z.string().max(32)).max(100).default(['AutoModerator']),
+      /** Minimum seconds between two Discord notifications (bursts are queued, not dropped). */
+      minIntervalSeconds: z.number().int().min(0).max(3600).default(60),
+      /** Allow approved drafts to target Reddit. */
+      publishing: z.boolean().default(false),
+      /** Existing post flair to use for Intelligence Network breakthroughs (null = none). */
+      breakthroughFlair: z.string().max(64).nullable().default(null),
+      schedule: z
+        .array(z.object({ day: z.string().max(12), title: z.string().max(60) }))
+        .max(7)
+        .default([
+          { day: 'Monday', title: 'Intelligence Monday' },
+          { day: 'Tuesday', title: 'Transhumanist Tuesday' },
+          { day: 'Wednesday', title: 'Future Horizons' },
+          { day: 'Thursday', title: 'Beyond Biology' },
+          { day: 'Friday', title: 'Frontier Friday' },
+          { day: 'Saturday', title: 'Philosophical Saturday' },
+          { day: 'Sunday', title: 'The Epoch Weekly' },
+        ]),
+      scheduleTime: z.string().max(40).default('9:00 AM Pacific Time'),
+    })
+    .prefault({}),
   /** Official Bluesky account: drafts are reviewed by an administrator before anything is posted. */
   bluesky: z
     .object({

@@ -234,11 +234,24 @@ async function main() {
   });
 
   // Community growth & utilities: reminders/dashboards every minute; growth snapshot + reports daily.
+  let lastPlatformCheck = 0;
   scheduler.register('community:tick', async () => {
     const r = await community.tick();
     if (r.sent || r.deferred || r.dropped) log.info(r, 'promotion reminders processed');
+    for (const g of client.guilds.cache.values()) {
+      // Queued Reddit notifications (rate-limited) and hourly platform health/statistics.
+      await community
+        .flushRedditNotifications(g.id)
+        .catch((err: unknown) => log.warn({ err }, 'reddit notify failed'));
+      if (Date.now() - lastPlatformCheck > 3_600_000)
+        await community
+          .checkPlatforms(g.id)
+          .catch((err: unknown) => log.warn({ err }, 'platform check failed'));
+    }
+    if (Date.now() - lastPlatformCheck > 3_600_000) lastPlatformCheck = Date.now();
   });
   scheduler.register('community:daily', async (guildId) => {
+    community.reddit.prune(90);
     const posted = await community.daily(guildId);
     if (posted.length) log.info({ guildId, posted }, 'growth reports published');
   });
@@ -278,6 +291,10 @@ async function main() {
         scheduler.ensure(g.id, 'community:daily', '5 0 * * *', community.tz);
         const invites = await community.syncInvites(g);
         await community.refreshDashboard(g.id, { verify: true });
+        const recovered = community.publishing.recover();
+        const backfilled = await community.backfillBridge(g.id).catch(() => 0);
+        if (recovered || backfilled)
+          log.info({ guildId: g.id, recovered, backfilled }, 'publishing/bridge recovery');
         log.info({ guildId: g.id, ...seeded, invites }, 'community system ready');
       } catch (err) {
         log.warn({ err: (err as Error).message, guildId: g.id }, 'community start-up step failed');
@@ -301,8 +318,15 @@ async function main() {
     scheduler.start();
     if (cfg.intelligence.enabled) intelligence.start();
     if (process.env.HEARTBEAT_FILE)
-      stopHeartbeat = startHeartbeat(client, process.env.HEARTBEAT_FILE, (err) =>
-        log.warn({ err }, 'heartbeat write failed'),
+      stopHeartbeat = startHeartbeat(
+        client,
+        process.env.HEARTBEAT_FILE,
+        (err) => log.warn({ err }, 'heartbeat write failed'),
+        60_000,
+        () => {
+          const g = client.guilds.cache.first();
+          return g ? community.integrationHealth(g.id) : {};
+        },
       );
   });
 

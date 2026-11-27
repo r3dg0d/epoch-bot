@@ -20,7 +20,8 @@ import { applyConfirmedEmoji } from '../emojis/commands.js';
 import { applyConfirmedExpressions } from '../expressions/commands.js';
 import { enableLockdown } from '../commands/moderation.js';
 import { analyzeItem, itemLine } from '../commands/intelligence.js';
-import { audit, defer, freshActor, logTo, ok, reply, replyError, warn } from '../commands/util.js';
+import { defer, freshActor, logTo, ok, reply, replyError, warn } from '../commands/util.js';
+import { publicationAction } from '../commands/publish.js';
 import { revertCase } from '../moderation/actions.js';
 import { atLeast } from '../security/authz.js';
 import { ROLES } from '../templates/architecture.js';
@@ -87,8 +88,14 @@ export async function handleButton(ctx: AppContext, i: ButtonInteraction<'cached
     }
   }
   if (p.ns === 'promo' || p.ns === 'partner' || p.ns === 'cdash') return handleCommunityButton(ctx, i, p);
-  if (p.ns === 'bsky' && (p.action === 'approve' || p.action === 'discard'))
-    return handleBlueskyButton(ctx, i, p.action, intArg(p, 0));
+  if (p.ns === 'pub' && ['approve', 'discard', 'retry', 'handoff'].includes(p.action))
+    return handlePublicationButton(
+      ctx,
+      i,
+      p.action as 'approve' | 'discard' | 'retry' | 'handoff',
+      intArg(p, 0),
+      intArg(p, 1),
+    );
   if (p.ns === 'token' && (p.action === 'confirm' || p.action === 'cancel') && p.args[0])
     return handleToken(ctx, i, p.action, p.args[0]);
   if (p.ns === 'review') return handleReview(ctx, i, p.action as 'approve' | 'reject', intArg(p, 0));
@@ -96,37 +103,21 @@ export async function handleButton(ctx: AppContext, i: ButtonInteraction<'cached
   return replyError(ctx, i, 'Unknown control.');
 }
 
-/** Bluesky draft review: administrators only, re-checked against live roles on every press. */
-async function handleBlueskyButton(
+/** Publication draft review: administrators only, re-checked against live roles on every press. */
+async function handlePublicationButton(
   ctx: AppContext,
   i: ButtonInteraction<'cached'>,
-  action: 'approve' | 'discard',
+  action: 'approve' | 'discard' | 'retry' | 'handoff',
   id: number | null,
+  version: number | null,
 ) {
   if (id === null) return replyError(ctx, i, 'Unknown draft.');
   const who = await freshActor(ctx, i);
-  if (!atLeast(who.level, 'admin')) return replyError(ctx, i, 'Only administrators can publish to Bluesky.');
-  const d = ctx.community.bluesky.get(id);
-  if (!d || d.guild_id !== i.guildId) return replyError(ctx, i, 'Unknown draft.');
+  if (!atLeast(who.level, 'admin')) return replyError(ctx, i, 'Only administrators can publish.');
+  const d = ctx.community.publishing.store.get(id);
+  if (!d || d.guildId !== i.guildId) return replyError(ctx, i, 'Unknown draft.');
   await defer(i);
-  if (action === 'discard') {
-    const done = await ctx.community.discardBluesky(id, i.user.id);
-    if (done) audit(ctx, i.guildId, i.user.id, 'bluesky.discard', { draft: id });
-    return reply(i, done ? ok(ctx, 'Draft discarded') : warn(ctx, 'Already handled'));
-  }
-  const r = await ctx.community.approveBluesky(id, i.user.id);
-  if (r.status === 'posted') {
-    audit(ctx, i.guildId, i.user.id, 'bluesky.post', { draft: id, url: r.url });
-    return reply(i, ok(ctx, 'Posted to Bluesky', r.url));
-  }
-  if (r.status === 'not-configured')
-    return replyError(
-      ctx,
-      i,
-      'Bluesky credentials are not configured on the server (BLUESKY_HANDLE / BLUESKY_APP_PASSWORD).',
-    );
-  if (r.status === 'failed') return replyError(ctx, i, `Bluesky rejected the post: ${r.error}`);
-  return reply(i, warn(ctx, 'Already handled', 'Someone else approved or discarded this draft.'));
+  return publicationAction(ctx, i, action, d.id, version);
 }
 
 async function handleToken(

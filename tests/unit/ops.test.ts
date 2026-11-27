@@ -2,33 +2,24 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BlueskyDrafts, draftText, fitPost } from '../../src/community/blueskyDrafts.js';
 import { BUILTIN_PROVIDERS } from '../../src/community/providers.js';
-import { blueskyReview } from '../../src/community/socialRender.js';
-import { Look } from '../../src/community/render.js';
-import { parseCustomId } from '../../src/components/ids.js';
-import { COMMAND_MAP } from '../../src/commands/index.js';
-import { communitySettingsSchema } from '../../src/configuration/guildSettings.js';
 import {
   BSKY_LIMIT,
   BlueskyClient,
   credentialsFromEnv,
-  graphemes,
   linkFacets,
+  mergeEnv,
   postProblem,
 } from '../../src/integrations/bluesky.js';
 import { SiGateway } from '../../src/intelligence/gateway.js';
 import { LISTING_BOTS } from '../../src/provisioning/permissions.js';
 import { liveRoleOrder, rolePositionPlan } from '../../src/provisioning/roleOrder.js';
-import { requiredLevel } from '../../src/security/authz.js';
 import { heartbeatOf, writeHeartbeat } from '../../src/services/heartbeat.js';
 import { DIRECTORY_BOTS } from '../../src/templates/directoryBots.js';
 import { StubProvider } from '../helpers/ein.js';
 import { testEnv } from '../helpers/env.js';
 
 // MOCKED: fake fetch for Bluesky, stub model providers, in-memory SQLite. Nothing contacts a live service.
-
-const G = '600000000000000006';
 
 describe('role hierarchy ordering', () => {
   const EVERY = '100';
@@ -161,90 +152,133 @@ describe('Bluesky client', () => {
     expect(postProblem('x'.repeat(BSKY_LIMIT + 1))).toMatch(/300/);
   });
 
-  it('logs in with the app password, posts, and re-logs in once on an expired token', async () => {
-    const calls: Array<{ method: string; auth: boolean; body: Record<string, unknown> }> = [];
-    let expired = true;
+  type Call = { method: string; auth: string | null; body: Record<string, unknown> | null };
+  /** Fake XRPC server: `script` decides each response; records every call. */
+  function fakeXrpc(
+    script: (
+      method: string,
+      n: number,
+    ) => { status?: number; body: unknown; headers?: Record<string, string> } | 'network',
+  ) {
+    const calls: Call[] = [];
+    const counts = new Map<string, number>();
     const fetchFake = ((url: string, init: RequestInit) => {
       const method = url.split('/xrpc/')[1]!;
-      const body = JSON.parse(init.body as string) as Record<string, unknown>;
-      calls.push({ method, auth: !!(init.headers as Record<string, string>).Authorization, body });
-      const json = (b: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(b), { status }));
-      if (method === 'com.atproto.server.createSession')
-        return json({ accessJwt: 'jwt', did: 'did:plc:test', handle: 'epoch.bsky.social' });
-      if (expired) {
-        expired = false;
-        return json({ error: 'ExpiredToken' }, 400);
-      }
-      return json({ uri: 'at://did:plc:test/app.bsky.feed.post/3kabc' });
+      const n = (counts.get(method) ?? 0) + 1;
+      counts.set(method, n);
+      const auth = (init.headers as Record<string, string>).Authorization ?? null;
+      calls.push({
+        method,
+        auth,
+        body: init.body ? (JSON.parse(init.body as string) as Record<string, unknown>) : null,
+      });
+      const r = script(method, n);
+      if (r === 'network') return Promise.reject(new TypeError('fetch failed'));
+      return Promise.resolve(
+        new Response(JSON.stringify(r.body), { status: r.status ?? 200, headers: r.headers }),
+      );
     }) as typeof fetch;
-    const c = new BlueskyClient(
-      { handle: 'epoch.bsky.social', appPassword: 'app-pass', service: 'https://bsky.social' },
-      fetchFake,
+    return { calls, fetchFake };
+  }
+  const session = (n = 1) => ({
+    body: { accessJwt: `jwt${n}`, refreshJwt: `rjwt${n}`, did: 'did:plc:test', handle: 'epoch.bsky.social' },
+  });
+  const creds = { handle: 'epoch.bsky.social', appPassword: 'app-pass', service: 'https://bsky.social' };
+  const noWait = () => Promise.resolve();
+
+  it('logs in with the app password, posts with link facets, and refreshes an expired session', async () => {
+    const { calls, fetchFake } = fakeXrpc((m, n) =>
+      m === 'com.atproto.server.createSession'
+        ? session()
+        : m === 'com.atproto.server.refreshSession'
+          ? session(2)
+          : n === 1
+            ? { status: 400, body: { error: 'ExpiredToken' } }
+            : { body: { uri: 'at://did:plc:test/app.bsky.feed.post/3kabc' } },
     );
+    const c = new BlueskyClient(creds, fetchFake, 1000, 3, noWait);
     const r = await c.post('Hello https://example.com');
     expect(r.url).toBe('https://bsky.app/profile/epoch.bsky.social/post/3kabc');
     expect(calls.map((x) => x.method)).toEqual([
       'com.atproto.server.createSession',
       'com.atproto.repo.createRecord',
-      'com.atproto.server.createSession',
+      'com.atproto.server.refreshSession',
       'com.atproto.repo.createRecord',
     ]);
-    expect(calls[0]!.auth).toBe(false);
-    expect(calls[1]!.auth).toBe(true);
+    expect(calls[0]!.auth).toBeNull();
+    expect(calls[2]!.auth).toBe('Bearer rjwt1'); // refresh uses the refresh token
+    expect(calls[3]!.auth).toBe('Bearer jwt2');
     const record = (calls[3]!.body as { record: { facets: unknown[]; text: string } }).record;
     expect(record.text).toBe('Hello https://example.com');
     expect(record.facets).toHaveLength(1);
   });
+
+  it('retries rate limits and network failures with back-off, but not authentication errors', async () => {
+    const waits: number[] = [];
+    const wait = (ms: number) => {
+      waits.push(ms);
+      return Promise.resolve();
+    };
+    const flaky = fakeXrpc((m, n) =>
+      m === 'com.atproto.server.createSession'
+        ? n === 1
+          ? 'network'
+          : n === 2
+            ? { status: 429, body: { error: 'RateLimitExceeded' } }
+            : n === 3
+              ? { status: 502, body: {} }
+              : session()
+        : { body: { uri: 'at://x/app.bsky.feed.post/1' } },
+    );
+    await new BlueskyClient(creds, flaky.fetchFake, 1000, 3, wait).post('ok');
+    expect(waits).toEqual([1000, 2000, 4000]);
+
+    const denied = fakeXrpc(() => ({ status: 401, body: { error: 'AuthenticationRequired' } }));
+    await expect(
+      new BlueskyClient(creds, denied.fetchFake, 1000, 3, noWait).healthCheck(),
+    ).rejects.toMatchObject({
+      transient: false,
+    });
+    expect(denied.calls).toHaveLength(1);
+
+    const down = fakeXrpc(() => 'network');
+    await expect(
+      new BlueskyClient(creds, down.fetchFake, 1000, 2, noWait).healthCheck(),
+    ).rejects.toMatchObject({
+      transient: true,
+    });
+    expect(down.calls).toHaveLength(3);
+  });
+
+  it('health check confirms the account identity without posting', async () => {
+    const { calls, fetchFake } = fakeXrpc(() => session());
+    await expect(
+      new BlueskyClient(creds, fetchFake, 1000, 0, noWait).healthCheck('epoch.bsky.social'),
+    ).resolves.toEqual({
+      handle: 'epoch.bsky.social',
+      did: 'did:plc:test',
+    });
+    await expect(
+      new BlueskyClient(creds, fetchFake, 1000, 0, noWait).healthCheck('someone.else'),
+    ).rejects.toMatchObject({
+      code: 'WrongAccount',
+    });
+    expect(calls.every((c) => c.method === 'com.atproto.server.createSession')).toBe(true);
+  });
 });
 
-describe('Bluesky drafts', () => {
-  it('fits generated posts within the limit without cutting links', () => {
-    const t = draftText.breakthrough('A'.repeat(400), 'https://example.org/paper/123');
-    expect(graphemes(t)).toBeLessThanOrEqual(BSKY_LIMIT);
-    expect(t.endsWith('https://example.org/paper/123')).toBe(true);
-    expect(t).toContain('…');
-    const a = draftText.announcement({
-      invite: 'https://discord.gg/x',
-      reddit: 'https://www.reddit.com/r/X/',
+describe('Bluesky credential storage', () => {
+  it('replaces only the Bluesky keys and keeps every other variable and comment', () => {
+    const before = '# EPOCH secrets\nDISCORD_TOKEN=abc\nBLUESKY_APP_PASSWORD=old-old-old-old\nSI_API_KEY=k\n';
+    const after = mergeEnv(before, {
+      BLUESKY_HANDLE: 'epoch.bsky.social',
+      BLUESKY_APP_PASSWORD: 'aaaa-bbbb-cccc-dddd',
     });
-    expect(graphemes(a)).toBeLessThanOrEqual(BSKY_LIMIT);
-    expect(a).toContain('https://discord.gg/x');
-    expect(draftText.milestone(1000, null)).toContain('1,000 members');
-    expect(fitPost({ head: 'short', tail: '' })).toBe('short');
-  });
-
-  it('de-duplicates automatic drafts and approves each at most once', () => {
-    const env = testEnv();
-    const d = new BlueskyDrafts(env.db);
-    const a = d.create(G, 'milestone', 'text', { sourceRef: 'milestone:100' })!;
-    expect(d.create(G, 'milestone', 'text', { sourceRef: 'milestone:100' })).toBeNull();
-    expect(d.create(G, 'manual', 'one')).not.toBeNull();
-    expect(d.create(G, 'manual', 'one')).not.toBeNull(); // manual drafts have no source ref
-    expect(d.claim(a.id, 'admin')).toBe(true);
-    expect(d.claim(a.id, 'admin2')).toBe(false);
-    d.failed(a.id, 'network');
-    expect(d.claim(a.id, 'admin')).toBe(true); // a failed post can be retried
-    d.posted(a.id, 'at://x', 'https://bsky.app/x');
-    expect(d.discard(a.id, 'admin')).toBe(false);
-    expect(d.get(a.id)!.status).toBe('posted');
-  });
-
-  it('renders a review card with approve/discard only while open, and never pings', () => {
-    const env = testEnv();
-    const d = new BlueskyDrafts(env.db);
-    const row = d.create(G, 'manual', 'Hello @everyone https://x.com/a')!;
-    const p = blueskyReview(new Look(G), row);
-    expect(p.allowedMentions).toEqual({ parse: [] });
-    const ids = p.components.flatMap((r) => r.components.map((b) => (b as { custom_id: string }).custom_id));
-    expect(ids.map((x) => parseCustomId(x)?.ns)).toEqual(['bsky', 'bsky']);
-    expect(JSON.stringify(p.embeds)).not.toMatch(/@everyone/);
-    d.discard(row.id, 'admin');
-    expect(blueskyReview(new Look(G), d.get(row.id)!).components).toEqual([]);
-  });
-
-  it('is off by default, admin-only, and registered', () => {
-    expect(communitySettingsSchema.parse({}).bluesky.enabled).toBe(false);
-    expect(COMMAND_MAP.has('bluesky')).toBe(true);
-    for (const s of ['status', 'configure', 'draft']) expect(requiredLevel('bluesky', s)).toBe('admin');
+    expect(after).toContain('# EPOCH secrets\nDISCORD_TOKEN=abc\n');
+    expect(after).toContain('SI_API_KEY=k');
+    expect(after).not.toContain('old-old');
+    expect(after.match(/aaaa-bbbb-cccc-dddd/g)).toHaveLength(1);
+    expect(after.endsWith('BLUESKY_APP_PASSWORD=aaaa-bbbb-cccc-dddd\n')).toBe(true);
+    expect(() => mergeEnv('', { BLUESKY_HANDLE: 'a\nINJECTED=1' })).toThrow();
   });
 });

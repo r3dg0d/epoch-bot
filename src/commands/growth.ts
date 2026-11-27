@@ -147,6 +147,7 @@ export const growthCommand: Command = {
               s,
               hub.recruitment.sourceStats(gid, start).filter((x) => x.joins),
               await hub.counts(i.guild),
+              hub.platformSummary(gid, start, end),
             ),
           ],
           allowedMentions: { parse: [] },

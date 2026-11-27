@@ -28,9 +28,23 @@ import { PromotionService, classifyReply, decideReminder, type ObservedMessage }
 import { DISBOARD_BOT_ID, ProviderRegistry, listings } from './providers.js';
 import { RecruitmentService, type LiveInvite } from './recruitment.js';
 import { SocialRegistry } from './socials.js';
-import { BlueskyClient, credentialsFromEnv } from '../integrations/bluesky.js';
-import { BlueskyDrafts, draftText, type DraftKind, type DraftRow } from './blueskyDrafts.js';
-import { blueskyReview } from './socialRender.js';
+import { BlueskyClient, credentialsFromEnv, publicProfile } from '../integrations/bluesky.js';
+import {
+  blueskyAdapter,
+  discordAdapter,
+  grivioAdapter,
+  redditAdapter,
+  xAdapter,
+  type PlatformAdapter,
+} from '../publishing/adapters.js';
+import { announcementDraft, breakthroughDraft, milestoneDraft } from '../publishing/format.js';
+import { reviewCard } from '../publishing/render.js';
+import { PublishingService } from '../publishing/service.js';
+import { PublicationStore, type Draft, type DraftInput, type Platform } from '../publishing/store.js';
+import { EVENT_PREFIX } from '../reddit/protocol.js';
+import { postNotification, safeThumbnail } from '../reddit/render.js';
+import { RedditService, safePermalink, secretsFromEnv, type RedditConfig } from '../reddit/service.js';
+import type { Evidence } from '../research/evidence.js';
 import {
   EXPANSION_KIND,
   EXPANSION_VERSION,
@@ -90,7 +104,9 @@ export class CommunityHub {
   readonly partnerships: PartnershipService;
   readonly guard: AssistantGuard;
   readonly socials: SocialRegistry;
-  readonly bluesky: BlueskyDrafts;
+  readonly publishing: PublishingService;
+  readonly reddit: RedditService;
+  readonly adapters: Record<Platform, PlatformAdapter>;
   /** Creates the Bluesky client from BLUESKY_HANDLE / BLUESKY_APP_PASSWORD (null when not configured). */
   blueskyClient: () => BlueskyClient | null = () => {
     const c = credentialsFromEnv();
@@ -115,7 +131,35 @@ export class CommunityHub {
     this.partnerships = new PartnershipService(db, clock);
     this.guard = new AssistantGuard(db, clock);
     this.socials = new SocialRegistry(db, clock);
-    this.bluesky = new BlueskyDrafts(db, clock);
+    this.reddit = new RedditService(db, () => secretsFromEnv(), clock);
+    const community = (g: string) => this.settings.get(g).community;
+    this.adapters = {
+      discord: discordAdapter({
+        post: (d) => this.send(d.guildId, 'announcements', this.discordPublication(d)),
+        find: (d) => this.findPublication(d),
+      }),
+      bluesky: blueskyAdapter({
+        enabled: (g) => community(g).bluesky.enabled,
+        client: () => this.blueskyClient(),
+      }),
+      reddit: redditAdapter({
+        enabled: (g) => community(g).reddit.enabled && community(g).reddit.publishing,
+        subreddit: (g) => community(g).reddit.subreddit,
+        secret: () => secretsFromEnv()[0] ?? null,
+        endpoint: () =>
+          process.env.REDDIT_BRIDGE_ENDPOINT && process.env.REDDIT_BRIDGE_TOKEN
+            ? { url: process.env.REDDIT_BRIDGE_ENDPOINT, token: process.env.REDDIT_BRIDGE_TOKEN }
+            : null,
+      }),
+      x: xAdapter,
+      grivio: grivioAdapter,
+    };
+    this.publishing = new PublishingService({
+      store: new PublicationStore(db, clock),
+      adapters: this.adapters,
+      review: (d, deliveries) => this.reviewDraft(d, deliveries),
+      log,
+    });
   }
 
   /** Community time zone (shared with the intelligence network's editions). */
@@ -564,14 +608,9 @@ export class CommunityHub {
         }).catch(() => undefined);
       this.growth.markAnnounced(guild.id, th);
       if (this.settings.get(guild.id).community.bluesky.drafts.milestones)
-        await this.proposeBluesky(
-          guild.id,
-          'milestone',
-          draftText.milestone(th, this.socials.invite(guild.id)),
-          {
-            sourceRef: `milestone:${th}`,
-          },
-        ).catch((err) => this.log.warn({ err }, 'bluesky milestone draft failed'));
+        await this.propose(guild.id, milestoneDraft(th, this.inviteFor(guild.id, 'bluesky'))).catch((err) =>
+          this.log.warn({ err }, 'milestone draft failed'),
+        );
     }
     return reached;
   }
@@ -613,6 +652,7 @@ export class CommunityHub {
       s,
       this.recruitment.sourceStats(guildId, start).filter((x) => x.joins),
       now,
+      this.platformSummary(guildId, start, end),
     );
     try {
       const sent = await this.send(guildId, this.settings.get(guildId).community.growth.reportChannel, {
@@ -775,15 +815,14 @@ export class CommunityHub {
         ],
       );
       if (this.settings.get(guildId).community.bluesky.drafts.announcements)
-        await this.proposeBluesky(
+        await this.propose(
           guildId,
-          'announcement',
-          draftText.announcement({
-            invite: this.socials.invite(guildId),
+          announcementDraft({
+            messageId: sent.messageId,
+            invite: this.inviteFor(guildId, 'bluesky'),
             reddit: this.socials.get(guildId, 'reddit')?.url ?? null,
           }),
-          { sourceRef: `expansion:${sent.messageId}` },
-        ).catch((err) => this.log.warn({ err }, 'bluesky announcement draft failed'));
+        ).catch((err) => this.log.warn({ err }, 'announcement draft failed'));
       return {
         status: 'published' as const,
         row: this.db.get<AnnouncementRow>('SELECT * FROM community_announcements WHERE id = ?', [
@@ -820,7 +859,7 @@ export class CommunityHub {
     });
   }
 
-  // ── Bluesky (staff-approved posting) ─────────────────────────────────────────
+  // ── Cross-platform publishing ─────────────────────────────────────────────────
 
   blueskyState(guildId: string): { enabled: boolean; configured: boolean } {
     return {
@@ -830,74 +869,379 @@ export class CommunityHub {
   }
 
   /**
-   * Draft a Bluesky post and put it in front of staff. Returns 'disabled' while the integration is off,
-   * 'duplicate' when this source already has a draft, or the new draft.
+   * The tracked invite for a platform (Bluesky → the Bluesky invite, …), so growth reports attribute
+   * joins correctly; falls back to the official invite.
    */
-  async proposeBluesky(
-    guildId: string,
-    kind: DraftKind,
-    text: string,
-    opts: { sourceRef?: string; createdBy?: string } = {},
-  ): Promise<DraftRow | 'disabled' | 'duplicate'> {
-    const cfg = this.settings.get(guildId).community.bluesky;
-    if (!cfg.enabled) return 'disabled';
-    const d = this.bluesky.create(guildId, kind, text, opts);
-    if (!d) return 'duplicate';
-    const sent = await this.send(guildId, cfg.reviewChannel, blueskyReview(this.look(guildId), d));
-    if (sent) this.bluesky.setReview(d.id, sent.channelId, sent.messageId);
-    return this.bluesky.get(d.id)!;
+  inviteFor(guildId: string, platform: 'bluesky' | 'reddit' | 'x' | 'grivio'): string | null {
+    const source = platform === 'x' ? 'x-twitter' : platform;
+    const tracked = this.recruitment
+      .invites(guildId)
+      .find((i) => i.source_key === source && i.status === 'active' && i.created_by_epoch);
+    return tracked ? `https://discord.gg/${tracked.code}` : this.socials.invite(guildId);
   }
 
-  /** Post an approved draft (at most once). Caller has verified administrator access. */
-  async approveBluesky(
-    id: number,
-    actorId: string,
-  ): Promise<
-    | { status: 'posted'; url: string }
-    | { status: 'gone' | 'not-configured' }
-    | { status: 'failed'; error: string }
-  > {
-    const d = this.bluesky.get(id);
-    if (!d || !['pending', 'failed'].includes(d.status)) return { status: 'gone' };
-    const client = this.blueskyClient();
-    if (!client) return { status: 'not-configured' };
-    if (!this.bluesky.claim(id, actorId)) return { status: 'gone' };
+  /** Propose a draft for staff review. Silently skipped when no target platform is available. */
+  async propose(guildId: string, input: DraftInput): Promise<Draft | null> {
+    const r = await this.publishing.create(guildId, input);
+    if ('draft' in r) return r.draft;
+    if (r.error === 'invalid')
+      this.log.warn({ problems: r.problems, kind: input.sourceKind }, 'draft not created');
+    return null;
+  }
+
+  private async reviewDraft(d: Draft, deliveries: ReturnType<PublishingService['store']['deliveries']>) {
     try {
-      const r = await client.post(d.text);
-      this.bluesky.posted(id, r.uri, r.url);
-      await this.refreshBlueskyReview(id);
-      return { status: 'posted', url: r.url };
+      const payload = reviewCard(d, deliveries, this.adapters);
+      if (d.reviewChannelId && d.reviewMessageId) {
+        if (await this.edit(d.guildId, d.reviewChannelId, d.reviewMessageId, payload)) return;
+      }
+      const channel = this.settings.get(d.guildId).community.bluesky.reviewChannel;
+      const sent = await this.send(d.guildId, channel, payload);
+      if (sent) this.publishing.store.setReview(d.id, sent.channelId, sent.messageId);
     } catch (err) {
-      const error = err instanceof Error ? err.message : String(err);
-      this.bluesky.failed(id, error);
-      await this.refreshBlueskyReview(id);
-      return { status: 'failed', error };
+      this.log.warn({ err, draft: d.id }, 'review card update failed');
     }
   }
 
-  async discardBluesky(id: number, actorId: string): Promise<boolean> {
-    const ok = this.bluesky.discard(id, actorId);
-    if (ok) await this.refreshBlueskyReview(id);
-    return ok;
+  private discordPublication(d: Draft) {
+    const look = this.look(d.guildId);
+    const e = look.embed('identity', d.title ? d.title.slice(0, 256) : '◈ THE NEXT EPOCH');
+    e.setDescription(d.variants.discord?.body ?? d.body);
+    if (d.links.length)
+      e.addFields({
+        name: 'Sources',
+        value: d.links
+          .map((l) => `[${l.label}](${l.url})`)
+          .join('\n')
+          .slice(0, 1024),
+      });
+    // The marker lets a retry find this message instead of posting it twice.
+    e.setFooter({ text: `THE NEXT EPOCH · publication #${d.id}.${d.createdAt}` });
+    return { embeds: [e.toJSON()], components: [], allowedMentions: { parse: [] as [] } };
   }
 
-  private async refreshBlueskyReview(id: number): Promise<void> {
-    const d = this.bluesky.get(id);
-    if (!d?.review_channel_id || !d.review_message_id) return;
-    await this.edit(
-      d.guild_id,
-      d.review_channel_id,
-      d.review_message_id,
-      blueskyReview(this.look(d.guild_id), d),
-    ).catch(() => undefined);
+  private async findPublication(d: Draft): Promise<{ channelId: string; messageId: string } | null> {
+    const id = this.store.channelId(d.guildId, 'announcements');
+    if (!id) return null;
+    const ch = await this.textChannel(d.guildId, id);
+    const recent = await ch?.messages.fetch({ limit: 50 }).catch(() => null);
+    const marker = `publication #${d.id}.${d.createdAt}`;
+    const m = recent?.find(
+      (x) => x.author.id === this.client.user?.id && x.embeds.some((e) => e.footer?.text.includes(marker)),
+    );
+    return m ? { channelId: id, messageId: m.id } : null;
   }
 
-  /** Hook for the Intelligence Network: a published breakthrough becomes a Bluesky draft. */
+  /** Hook for the Intelligence Network: a published breakthrough becomes a draft (Bluesky + Reddit). */
   async onBreakthrough(guildId: string, item: { id: number; title: string; url: string }): Promise<void> {
-    if (!this.settings.get(guildId).community.bluesky.drafts.breakthroughs) return;
-    await this.proposeBluesky(guildId, 'breakthrough', draftText.breakthrough(item.title, item.url), {
-      sourceRef: `item:${item.id}`,
-    });
+    const c = this.settings.get(guildId).community;
+    if (!c.bluesky.drafts.breakthroughs) return;
+    const row = this.db.get<{
+      source_name: string;
+      evidence: string | null;
+      topics: string;
+      summary: string | null;
+      analysis: string | null;
+    }>('SELECT source_name, evidence, topics, summary, analysis FROM ein_items WHERE id = ?', [item.id]);
+    if (!row) return;
+    let analysis: { summary?: string; whyItMatters?: string | null; limitations?: string[] } = {};
+    try {
+      analysis = JSON.parse(row.analysis ?? '{}') as typeof analysis;
+    } catch {
+      /* deterministic fallback below */
+    }
+    const topics = ((): string[] => {
+      try {
+        return JSON.parse(row.topics) as string[];
+      } catch {
+        return [];
+      }
+    })();
+    await this.propose(
+      guildId,
+      breakthroughDraft(
+        {
+          id: item.id,
+          title: item.title,
+          url: item.url,
+          sourceName: row.source_name,
+          evidence: (row.evidence as Evidence | null) ?? null,
+          topics,
+          summary: analysis.summary ?? row.summary ?? item.title,
+          whyItMatters: analysis.whyItMatters ?? null,
+          limitations: analysis.limitations ?? [],
+        },
+        { redditFlair: c.reddit.breakthroughFlair, targets: ['bluesky', 'reddit'] },
+      ),
+    );
+  }
+
+  // ── Reddit (EPOCH Bridge) ─────────────────────────────────────────────────────
+
+  redditConfig(guildId: string): RedditConfig & { ingestChannel: string; feedChannel: string } {
+    return this.settings.get(guildId).community.reddit;
+  }
+
+  isBridgeMessage(m: {
+    guildId: string | null;
+    channelId: string;
+    webhookId: string | null;
+    content: string;
+  }): boolean {
+    if (!m.guildId || !m.webhookId || !m.content.startsWith(`${EVENT_PREFIX}.`)) return false;
+    return this.store.channelId(m.guildId, this.redditConfig(m.guildId).ingestChannel) === m.channelId;
+  }
+
+  /**
+   * Handle one Bridge webhook message: verify, act, then delete it so the staff channel stays clean.
+   * Returns what happened (for logs and tests). Never echoes Reddit content into logs.
+   */
+  async onBridgeMessage(m: {
+    guildId: string;
+    channelId: string;
+    id: string;
+    content: string;
+    delete?: () => Promise<unknown>;
+  }): Promise<string> {
+    const cfg = this.redditConfig(m.guildId);
+    if (!cfg.enabled) return 'disabled';
+    const r = await this.reddit.ingest(m.guildId, m.content, cfg);
+    let result: string = r.status;
+    if (r.status === 'rejected') this.log.warn({ reason: r.reason }, 'reddit bridge event rejected');
+    if (r.status === 'processed') {
+      try {
+        result = await this.applyBridgeEvent(m.guildId, r.event);
+      } catch (err) {
+        this.reddit.mark(r.event.id, 'failed', (err as Error).message.slice(0, 200));
+        this.log.warn({ err, type: r.event.type }, 'reddit bridge event failed');
+        result = 'failed';
+      }
+    }
+    await m.delete?.().catch(() => undefined);
+    return result;
+  }
+
+  private async applyBridgeEvent(
+    guildId: string,
+    ev: Parameters<RedditService['filter']>[0],
+  ): Promise<string> {
+    const cfg = this.redditConfig(guildId);
+    switch (ev.type) {
+      case 'reddit.bridge.heartbeat':
+        this.reddit.setState(
+          guildId,
+          'reddit',
+          'ok',
+          `Bridge ${String(ev.data.appVersion)} · publishing: ${String(ev.data.publishing)}`,
+        );
+        return 'heartbeat';
+      case 'reddit.community.snapshot':
+        if (typeof ev.data.subscribers === 'number')
+          this.reddit.recordMetric(guildId, 'reddit', 'subscribers', ev.data.subscribers, 'epoch-bridge');
+        return 'snapshot';
+      case 'reddit.post.created': {
+        const cached = this.reddit.cachePost(guildId, ev, cfg.subreddit);
+        if (!cached) {
+          this.reddit.mark(ev.id, 'ignored', 'unsafe permalink');
+          return 'ignored';
+        }
+        await this.flushRedditNotifications(guildId, { [cached.post_id]: ev });
+        return 'post';
+      }
+      case 'reddit.post.removed': {
+        if (!ev.object) return 'ignored';
+        const n = this.reddit.markRemoved(guildId, ev.object);
+        // Quietly take the notification down; moderation details are never posted publicly.
+        if (n) await this.deleteOwn(guildId, n.channelId, n.messageId);
+        return 'removed';
+      }
+      case 'reddit.comment.created': {
+        // Opt-in (off by default). Compact, and only for posts EPOCH already knows and has not removed.
+        const parent = this.reddit.post(guildId, String(ev.data.postId));
+        const url = safePermalink(String(ev.data.permalink).replace(/\/[a-z0-9]+\/?$/i, '/'), cfg.subreddit);
+        if (!parent || parent.removed || !url) return 'ignored';
+        await this.send(guildId, cfg.feedChannel, {
+          content: `💬 New reply${typeof ev.data.author === 'string' ? ` from **u/${ev.data.author.replace(/[^A-Za-z0-9_-]/g, '')}**` : ''} in **${parent.title.replace(/[*_`~|>[\]()@]/g, '').slice(0, 120)}**`,
+          embeds: [],
+          components: [
+            {
+              type: 1,
+              components: [
+                {
+                  type: 2,
+                  style: 5,
+                  label: 'View Discussion',
+                  url: `https://www.reddit.com${parent.permalink}`,
+                },
+              ],
+            },
+          ],
+          allowedMentions: { parse: [] },
+        });
+        return 'comment';
+      }
+      case 'reddit.publication.receipt':
+      case 'reddit.publication.failed': {
+        const [, draftId, createdAt] = String(ev.data.key).split(':');
+        const d = this.publishing.store.get(Number(draftId));
+        if (!d || String(d.createdAt) !== createdAt || d.guildId !== guildId) return 'ignored';
+        const link =
+          ev.type === 'reddit.publication.receipt'
+            ? safePermalink(String(ev.data.permalink), cfg.subreddit)
+            : null;
+        await this.publishing.receipt(
+          d.id,
+          'reddit',
+          ev.type === 'reddit.publication.receipt' && link && ev.object
+            ? { ok: true, externalId: ev.object, externalUrl: link }
+            : { ok: false, error: String(ev.data.error ?? 'EPOCH Bridge could not publish the post') },
+        );
+        return 'receipt';
+      }
+    }
+    return 'ignored';
+  }
+
+  /** Send queued post notifications, respecting the minimum interval (bursts wait, nothing is dropped). */
+  async flushRedditNotifications(
+    guildId: string,
+    fresh: Record<string, Parameters<RedditService['filter']>[0]> = {},
+  ): Promise<number> {
+    const cfg = this.redditConfig(guildId);
+    if (!cfg.enabled || !cfg.events.posts) return 0;
+    const channelId = this.store.channelId(guildId, cfg.feedChannel);
+    if (!channelId) return 0;
+    let sent = 0;
+    for (const p of this.reddit.pendingNotifications(guildId)) {
+      if (this.clock() - this.reddit.lastNotifiedAt(guildId) < cfg.minIntervalSeconds * 1000) break;
+      const ev = fresh[p.post_id];
+      const url = safePermalink(p.permalink, cfg.subreddit);
+      if (!url) continue;
+      const out = await this.send(
+        guildId,
+        cfg.feedChannel,
+        postNotification({
+          subreddit: cfg.subreddit,
+          title: p.title,
+          author: p.author,
+          flair: p.flair,
+          preview: typeof ev?.data.preview === 'string' ? ev.data.preview : null,
+          url,
+          createdAt: p.created_at,
+          thumbnail: safeThumbnail(ev?.data.thumbnail),
+          spoiler: ev?.data.spoiler === true,
+          nsfw: ev?.data.nsfw === true,
+        }),
+      );
+      if (!out) break;
+      this.reddit.setNotified(guildId, p.post_id, out.channelId, out.messageId);
+      sent++;
+    }
+    return sent;
+  }
+
+  /** Read Bridge messages that arrived while EPOCH was offline (idempotent). */
+  async backfillBridge(guildId: string): Promise<number> {
+    const cfg = this.redditConfig(guildId);
+    if (!cfg.enabled) return 0;
+    const id = this.store.channelId(guildId, cfg.ingestChannel);
+    if (!id) return 0;
+    const ch = await this.textChannel(guildId, id);
+    const msgs = await ch?.messages.fetch({ limit: 100 }).catch(() => null);
+    let n = 0;
+    for (const m of [...(msgs?.values() ?? [])].reverse()) {
+      if (!this.isBridgeMessage(m)) continue;
+      await this.onBridgeMessage({
+        guildId,
+        channelId: m.channelId,
+        id: m.id,
+        content: m.content,
+        delete: () => m.delete(),
+      });
+      n++;
+    }
+    return n;
+  }
+
+  /** Integration health for the heartbeat file (read by the external watchdog). No secrets. */
+  integrationHealth(guildId: string): Record<string, { state: string; detail: string }> {
+    const c = this.settings.get(guildId).community;
+    const bsky = this.reddit.getState(guildId, 'bluesky');
+    const failed = this.publishing.store.list(guildId, { statuses: ['failed'], limit: 50 }).length;
+    return {
+      bluesky: !c.bluesky.enabled
+        ? { state: 'disabled', detail: 'off' }
+        : !credentialsFromEnv()
+          ? { state: 'not-configured', detail: 'no app password' }
+          : { state: bsky?.state ?? 'ok', detail: bsky?.detail ?? 'not checked yet' },
+      reddit: this.reddit.bridgeState(guildId, c.reddit.enabled),
+      publishing: { state: failed ? 'error' : 'ok', detail: failed ? `${failed} draft(s) failed` : 'ok' },
+    };
+  }
+
+  /**
+   * Cross-platform lines for growth reports. Every figure names its source and time; missing data is
+   * shown as unavailable and data older than two days as stale — nothing is estimated.
+   */
+  platformSummary(guildId: string, start: number, end: number): string[] {
+    const ago = (t: number) => `<t:${Math.floor(t / 1000)}:R>`;
+    const metric = (platform: string, name: string, label: string, source: string, missing: string) => {
+      const m = this.reddit.latestMetric(guildId, platform, name);
+      if (!m) return `${label}: unavailable — ${missing}`;
+      const stale = this.clock() - m.observed_at > 2 * 86_400_000 ? ' (stale)' : '';
+      return `${label}: **${m.value.toLocaleString('en-US')}** (${source}, ${ago(m.observed_at)})${stale}`;
+    };
+    const lines = [
+      metric('reddit', 'subscribers', 'Reddit members', 'EPOCH Bridge', 'EPOCH Bridge is not connected'),
+      metric('bluesky', 'followers', 'Bluesky followers', 'Bluesky public API', 'not checked yet'),
+    ];
+    const pubs = this.db.all<{ platform: string; status: string; n: number }>(
+      `SELECT d.platform, d.status, COUNT(*) AS n FROM publication_deliveries d JOIN publication_drafts p ON p.id = d.draft_id
+       WHERE p.guild_id = ? AND d.updated_at >= ? AND d.updated_at < ? AND d.status IN ('delivered', 'failed') GROUP BY d.platform, d.status`,
+      [guildId, start, end],
+    );
+    if (pubs.length) {
+      const by = new Map<string, { ok: number; failed: number }>();
+      for (const p of pubs) {
+        const cur = by.get(p.platform) ?? { ok: 0, failed: 0 };
+        if (p.status === 'delivered') cur.ok += p.n;
+        else cur.failed += p.n;
+        by.set(p.platform, cur);
+      }
+      lines.push(
+        `Publications: ${[...by].map(([k, v]) => `${k} ${v.ok}/${v.ok + v.failed} delivered`).join(' · ')}`,
+      );
+    } else lines.push('Publications: none in this period');
+    const tracked = this.recruitment
+      .sourceStats(guildId, start)
+      .filter((x) => ['reddit', 'x-twitter', 'bluesky', 'grivio'].includes(x.source));
+    lines.push(
+      `Tracked invites: ${tracked.map((x) => `${x.label} ${x.joins} joined`).join(' · ') || 'no tracked joins in this period'}`,
+    );
+    return lines;
+  }
+
+  /** Hourly: Bluesky session check (when enabled) and public follower count. */
+  async checkPlatforms(guildId: string): Promise<void> {
+    const c = this.settings.get(guildId).community;
+    if (c.bluesky.enabled && credentialsFromEnv()) {
+      const h = await this.adapters.bluesky.healthCheck(guildId);
+      this.reddit.setState(
+        guildId,
+        'bluesky',
+        h.ok ? 'ok' : 'error',
+        h.ok ? `signed in as ${h.detail}` : h.detail.slice(0, 200),
+      );
+    }
+    const handle =
+      credentialsFromEnv()?.handle ?? this.socials.get(guildId, 'bluesky')?.url.split('/profile/')[1];
+    if (handle) {
+      const p = await publicProfile(handle);
+      if (p) {
+        this.reddit.recordMetric(guildId, 'bluesky', 'followers', p.followers, 'bluesky-public-api');
+        this.reddit.recordMetric(guildId, 'bluesky', 'posts', p.posts, 'bluesky-public-api');
+      }
+    }
   }
 
   // ── Bot-commands hygiene ───────────────────────────────────────────────────

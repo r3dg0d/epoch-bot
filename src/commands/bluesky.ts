@@ -81,30 +81,43 @@ export const blueskyCommand: Command = {
       if (changes.length) audit(ctx, gid, i.user.id, 'bluesky.configure', { changes });
     }
     if (sub === 'draft') {
-      const text = i.options.getString('text', true);
+      const text = sanitizeInline(i.options.getString('text', true));
       const problem = postProblem(text);
       if (problem) return replyError(ctx, i, problem);
-      const d = await hub.proposeBluesky(gid, 'manual', sanitizeInline(text), { createdBy: i.user.id });
-      if (d === 'disabled')
+      const r = await hub.publishing.create(gid, {
+        sourceKind: 'manual',
+        body: text,
+        targets: ['bluesky'],
+        variants: { bluesky: { text } },
+        createdBy: i.user.id,
+      });
+      if ('error' in r)
         return replyError(
           ctx,
           i,
-          'Bluesky drafting is off. Turn it on with `/bluesky configure enabled:true`.',
+          r.error === 'none'
+            ? `Bluesky is not available: ${hub.adapters.bluesky.explain(gid)}`
+            : r.error === 'invalid'
+              ? r.problems.join('\n')
+              : 'That draft already exists.',
         );
-      if (d === 'duplicate') return replyError(ctx, i, 'That draft already exists.');
-      audit(ctx, gid, i.user.id, 'bluesky.draft', { draft: d.id });
+      audit(ctx, gid, i.user.id, 'bluesky.draft', { draft: r.draft.id });
       return reply(
         i,
         ok(
           ctx,
-          `Draft #${d.id} created`,
-          `${graphemes(d.text)}/${BSKY_LIMIT} characters. Review it in the staff channel.`,
+          `Draft #${r.draft.id} created`,
+          `${graphemes(text)}/${BSKY_LIMIT} characters. Review it in the staff channel — nothing is posted until an administrator approves it.`,
         ),
       );
     }
     const st = hub.blueskyState(gid);
     const b = ctx.settings.get(gid).community.bluesky;
-    const queue = hub.bluesky.list(gid);
+    const queue = hub.publishing.store.list(gid, {
+      platform: 'bluesky',
+      statuses: ['pending', 'partial', 'failed'],
+    });
+    const health = hub.integrationHealth(gid).bluesky ?? { state: 'unknown', detail: '' };
     const e = ok(ctx, 'Bluesky');
     field(
       e,
@@ -113,19 +126,15 @@ export const blueskyCommand: Command = {
         `Drafting: **${b.enabled ? 'on' : 'off'}** · review in #${b.reviewChannel}`,
         `Credentials: ${st.configured ? '**configured**' : '**not configured** — add BLUESKY_HANDLE and BLUESKY_APP_PASSWORD (an app password, not the account password) to the server environment'}`,
         `Automatic drafts: announcements ${b.drafts.announcements ? 'on' : 'off'} · milestones ${b.drafts.milestones ? 'on' : 'off'} · breakthroughs ${b.drafts.breakthroughs ? 'on' : 'off'}`,
-        'Nothing is ever posted without an administrator pressing **Approve & post**.',
+        `Health: **${health.state}** — ${sanitizeInline(health.detail)}`,
+        'Nothing is ever posted without an administrator approving the exact draft version.',
       ].join('\n'),
     );
     field(
       e,
       'Waiting for review',
       queue.length
-        ? queue
-            .map(
-              (d) =>
-                `#${d.id} · ${d.kind} · ${d.status}${d.error ? ` (${sanitizeInline(d.error).slice(0, 80)})` : ''}`,
-            )
-            .join('\n')
+        ? queue.map((d) => `#${d.id} v${d.version} · ${d.sourceKind} · ${d.status}`).join('\n')
         : 'none',
     );
     return reply(i, e);

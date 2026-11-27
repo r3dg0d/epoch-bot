@@ -238,6 +238,17 @@ async function fixLinks(ctx: AppContext, m: Message<true>, g: GuildSettings) {
 }
 
 async function onMessage(ctx: AppContext, m: Message) {
+  // EPOCH Bridge: signed events posted by its webhook into the private ingest channel.
+  if (m.inGuild() && m.webhookId && ctx.community.isBridgeMessage(m)) {
+    await ctx.community.onBridgeMessage({
+      guildId: m.guildId,
+      channelId: m.channelId,
+      id: m.id,
+      content: m.content,
+      delete: () => m.delete(),
+    });
+    return;
+  }
   // Directory bots' public replies to members' manual /bump (authenticity checked by the provider bot ID).
   if (m.inGuild() && m.author.bot && !m.webhookId && m.author.id !== ctx.client.user?.id) {
     await ctx.community.onBotMessage(m);

@@ -177,6 +177,8 @@ export const COMMAND_LEVELS: Record<string, Level> = {
   'socials-admin': 'admin',
   'listings-admin': 'admin',
   bluesky: 'admin',
+  publish: 'admin',
+  'reddit-admin': 'admin',
 };
 
 export function requiredLevel(command: string, sub?: string | null): Level {

@@ -13,6 +13,8 @@ import { partnershipCommand } from './partnership.js';
 import { promotionCommand } from './promotion.js';
 import { SOCIAL_COMMANDS } from './socials.js';
 import { blueskyCommand } from './bluesky.js';
+import { publishCommand } from './publish.js';
+import { redditAdminCommand, redditCommand } from './reddit.js';
 import type { Command } from './types.js';
 import { verificationCommand, verifyCommand } from './verification.js';
 
@@ -45,6 +47,9 @@ export const COMMANDS: Command[] = [
   communityCommand,
   ...SOCIAL_COMMANDS,
   blueskyCommand,
+  publishCommand,
+  redditCommand,
+  redditAdminCommand,
 ];
 
 export const COMMAND_MAP = new Map(COMMANDS.map((c) => [c.data.name, c]));
