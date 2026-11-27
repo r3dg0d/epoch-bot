@@ -9,7 +9,9 @@
     "onAppInstall": "/internal/triggers/on-app-install",
     "onPostCreate": "/internal/triggers/on-post-create",
     "onPostDelete": "/internal/triggers/on-post-delete",
-    "onCommentCreate": "/internal/triggers/on-comment-create"
+    "onCommentCreate": "/internal/triggers/on-comment-create",
+    "onAppUpgrade": "/internal/triggers/on-app-upgrade",
+    "onCommentDelete": "/internal/triggers/on-comment-delete"
   },
   "scheduler": {
     "tasks": {

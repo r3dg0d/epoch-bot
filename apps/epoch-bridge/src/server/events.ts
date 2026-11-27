@@ -7,7 +7,9 @@
  */
 import { EVENT_PREFIX, MAX_ENVELOPE, seal, type BridgeEvent, type EventType } from './protocol.ts';
 
-export const APP_VERSION = '0.1.0';
+export const APP_VERSION = '0.0.2';
+/** Scheduled heartbeat interval; a late heartbeat is also sent with any event once this much time has passed. */
+export const HEARTBEAT_INTERVAL_MS = 30 * 60_000;
 
 /** The only acceptable webhook destination: Discord's webhook API over HTTPS. */
 export const WEBHOOK_RE = /^https:\/\/discord\.com\/api\/webhooks\/\d{17,20}\/[A-Za-z0-9_-]{30,100}$/;
@@ -80,11 +82,12 @@ export function postRemoved(postId: string, sub: { id: string; name: string }, n
 }
 
 export function commentCreated(
-  c: { id: string; postId: string; body?: string; permalink: string },
+  c: { id: string; postId: string; body?: string; permalink: string; spam?: boolean; deleted?: boolean },
   author: string | null,
   sub: { id: string; name: string },
   now: number,
 ) {
+  if (c.spam || c.deleted) return null;
   const id = t1(c.id);
   return base('reddit.comment.created', `comment.created:${id}`, sub, id, now, {
     postId: t3(c.postId),
@@ -93,6 +96,22 @@ export function commentCreated(
     permalink: c.permalink,
   });
 }
+
+export function commentRemoved(
+  commentId: string,
+  postId: string | null,
+  sub: { id: string; name: string },
+  now: number,
+) {
+  const id = t1(commentId);
+  return base('reddit.comment.removed', `comment.removed:${id}`, sub, id, now, {
+    postId: postId ? t3(postId) : null,
+  });
+}
+
+/** Whether a heartbeat is due, given when the last one was delivered (null = never). */
+export const heartbeatDue = (last: number | null, now: number) =>
+  last === null || now - last >= HEARTBEAT_INTERVAL_MS;
 
 export const heartbeat = (sub: { id: string; name: string }, now: number, publishing: string) =>
   base('reddit.bridge.heartbeat', `bridge.heartbeat:${Math.floor(now / 60_000)}`, sub, null, now, {

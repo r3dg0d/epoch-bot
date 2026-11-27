@@ -38,16 +38,16 @@ export function postNotification(p: {
     .setFooter({ text: `${EPOCH_FOOTER} · EPOCH Bridge` })
     .setTimestamp(p.createdAt);
   const preview = p.spoiler || p.nsfw ? null : p.preview ? clean(p.preview, 300) : null;
-  e.setDescription(
-    [
-      p.author ? `by **u/${clean(p.author, 32)}**` : null,
-      p.flair ? `\`${clean(p.flair, 64)}\`` : null,
-      p.spoiler ? '*Spoiler — open the discussion to read it.*' : null,
-      preview,
-    ]
-      .filter(Boolean)
-      .join('\n'),
-  );
+  const description = [
+    p.author ? `by **u/${clean(p.author, 32)}**` : null,
+    p.flair ? `\`${clean(p.flair, 64)}\`` : null,
+    p.spoiler ? '*Spoiler — open the discussion to read it.*' : null,
+    preview,
+  ]
+    .filter(Boolean)
+    .join('\n');
+  // Discord rejects an empty description: posts with no author/flair/text still get a notification.
+  if (description) e.setDescription(description);
   const thumb = p.spoiler || p.nsfw ? null : safeThumbnail(p.thumbnail);
   if (thumb) e.setThumbnail(thumb);
   return {

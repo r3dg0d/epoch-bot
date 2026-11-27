@@ -65,6 +65,8 @@ import {
 } from './render.js';
 
 export const PRIMARY_PROVIDER = 'disboard';
+/** At most this many comment notifications per 10 minutes (comments are opt-in and lower priority). */
+export const COMMENT_BURST = 5;
 
 export interface AnnouncementRow {
   id: number;
@@ -1004,10 +1006,22 @@ export class CommunityHub {
     delete?: () => Promise<unknown>;
   }): Promise<string> {
     const cfg = this.redditConfig(m.guildId);
-    if (!cfg.enabled) return 'disabled';
     const r = await this.reddit.ingest(m.guildId, m.content, cfg);
+    if (!cfg.enabled) {
+      // Verify and record (as contact evidence) but never act while the integration is off, and do not leave
+      // raw signed messages lying in the staff channel: they would only expire there.
+      if (r.status === 'processed') this.reddit.mark(r.event.id, 'ignored', 'integration disabled');
+      await m.delete?.().catch(() => undefined);
+      return 'disabled';
+    }
     let result: string = r.status;
-    if (r.status === 'rejected') this.log.warn({ reason: r.reason }, 'reddit bridge event rejected');
+    if (r.status === 'rejected') {
+      // Another installation of the app (e.g. the private playtest subreddit) shares the global secrets:
+      // its events are correctly rejected and recorded, but not worth a warning every 30 minutes.
+      if (r.reason.startsWith('wrong subreddit'))
+        this.log.debug({ reason: r.reason }, 'reddit bridge event rejected');
+      else this.log.warn({ reason: r.reason }, 'reddit bridge event rejected');
+    }
     if (r.status === 'processed') {
       try {
         result = await this.applyBridgeEvent(m.guildId, r.event);
@@ -1056,29 +1070,42 @@ export class CommunityHub {
         return 'removed';
       }
       case 'reddit.comment.created': {
-        // Opt-in (off by default). Compact, and only for posts EPOCH already knows and has not removed.
+        // Opt-in (off by default), compact, rate-limited, and only for posts EPOCH knows and has not removed.
+        if (!ev.object) return 'ignored';
         const parent = this.reddit.post(guildId, String(ev.data.postId));
-        const url = safePermalink(String(ev.data.permalink).replace(/\/[a-z0-9]+\/?$/i, '/'), cfg.subreddit);
-        if (!parent || parent.removed || !url) return 'ignored';
-        await this.send(guildId, cfg.feedChannel, {
-          content: `💬 New reply${typeof ev.data.author === 'string' ? ` from **u/${ev.data.author.replace(/[^A-Za-z0-9_-]/g, '')}**` : ''} in **${parent.title.replace(/[*_`~|>[\]()@]/g, '').slice(0, 120)}**`,
+        const url = safePermalink(String(ev.data.permalink), cfg.subreddit);
+        if (!parent || parent.removed || !parent.title || !url) {
+          this.reddit.mark(ev.id, 'ignored', 'unknown or removed post');
+          return 'ignored';
+        }
+        if (!this.reddit.recordComment(guildId, ev.object, parent.post_id)) {
+          this.reddit.mark(ev.id, 'ignored', 'already seen or removed');
+          return 'ignored';
+        }
+        if (this.reddit.commentNotificationsSince(guildId, this.clock() - 10 * 60_000) >= COMMENT_BURST) {
+          this.reddit.mark(ev.id, 'ignored', 'comment rate limit');
+          return 'ignored';
+        }
+        const author =
+          typeof ev.data.author === 'string' ? ev.data.author.replace(/[^A-Za-z0-9_-]/g, '') : '';
+        const sent = await this.send(guildId, cfg.feedChannel, {
+          content: `💬 New reply${author ? ` from **u/${author}**` : ''} in **${parent.title.replace(/[*_`~|>[\]()@<#:]/g, '').slice(0, 120)}**`,
           embeds: [],
-          components: [
-            {
-              type: 1,
-              components: [
-                {
-                  type: 2,
-                  style: 5,
-                  label: 'View Discussion',
-                  url: `https://www.reddit.com${parent.permalink}`,
-                },
-              ],
-            },
-          ],
+          components: [{ type: 1, components: [{ type: 2, style: 5, label: 'View Comment', url }] }],
           allowedMentions: { parse: [] },
         });
+        if (sent) this.reddit.setCommentNotified(guildId, ev.object, sent.channelId, sent.messageId);
         return 'comment';
+      }
+      case 'reddit.comment.removed': {
+        if (!ev.object) return 'ignored';
+        const n = this.reddit.commentRemoved(
+          guildId,
+          ev.object,
+          typeof ev.data.postId === 'string' ? ev.data.postId : null,
+        );
+        if (n) await this.deleteOwn(guildId, n.channelId, n.messageId);
+        return 'comment-removed';
       }
       case 'reddit.publication.receipt':
       case 'reddit.publication.failed': {
@@ -1117,23 +1144,32 @@ export class CommunityHub {
       const ev = fresh[p.post_id];
       const url = safePermalink(p.permalink, cfg.subreddit);
       if (!url) continue;
-      const out = await this.send(
-        guildId,
-        cfg.feedChannel,
-        postNotification({
-          subreddit: cfg.subreddit,
-          title: p.title,
-          author: p.author,
-          flair: p.flair,
-          preview: typeof ev?.data.preview === 'string' ? ev.data.preview : null,
-          url,
-          createdAt: p.created_at,
-          thumbnail: safeThumbnail(ev?.data.thumbnail),
-          spoiler: ev?.data.spoiler === true,
-          nsfw: ev?.data.nsfw === true,
-        }),
-      );
-      if (!out) break;
+      let out: { channelId: string; messageId: string } | null = null;
+      try {
+        out = await this.send(
+          guildId,
+          cfg.feedChannel,
+          postNotification({
+            subreddit: cfg.subreddit,
+            title: p.title,
+            author: p.author,
+            flair: p.flair,
+            preview: typeof ev?.data.preview === 'string' ? ev.data.preview : null,
+            url,
+            createdAt: p.created_at,
+            thumbnail: safeThumbnail(ev?.data.thumbnail),
+            spoiler: ev?.data.spoiler === true,
+            nsfw: ev?.data.nsfw === true,
+          }),
+        );
+      } catch (err) {
+        this.log.warn({ err: (err as Error).message, post: p.post_id }, 'reddit notification send failed');
+      }
+      if (!out) {
+        // Discord unavailable or the channel is gone: retry later with back-off (bounded), keep order.
+        this.reddit.notifyFailed(guildId, p.post_id);
+        break;
+      }
       this.reddit.setNotified(guildId, p.post_id, out.channelId, out.messageId);
       sent++;
     }
@@ -1174,7 +1210,12 @@ export class CommunityHub {
         : !credentialsFromEnv()
           ? { state: 'not-configured', detail: 'no app password' }
           : { state: bsky?.state ?? 'ok', detail: bsky?.detail ?? 'not checked yet' },
-      reddit: this.reddit.bridgeState(guildId, c.reddit.enabled),
+      reddit: (() => {
+        const h = this.reddit.bridgeHealth(guildId, c.reddit.enabled, {
+          feedChannel: !!this.store.channelId(guildId, c.reddit.feedChannel),
+        });
+        return { state: h.state, detail: h.detail };
+      })(),
       publishing: { state: failed ? 'error' : 'ok', detail: failed ? `${failed} draft(s) failed` : 'ok' },
     };
   }

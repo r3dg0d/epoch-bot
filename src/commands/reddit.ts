@@ -19,7 +19,7 @@ import {
   redditStats,
   type RedditInfo,
 } from '../reddit/render.js';
-import { secretsFromEnv } from '../reddit/service.js';
+import { HEARTBEAT_INTERVAL_MS, secretsFromEnv } from '../reddit/service.js';
 import { field, relTime, sanitizeInline } from '../services/embeds.js';
 import { CATEGORIES } from '../templates/architecture.js';
 import type { Command } from './types.js';
@@ -39,7 +39,7 @@ function info(ctx: AppContext, gid: string): RedditInfo {
     schedule: c.schedule,
     scheduleTime: c.scheduleTime,
     subscribers: subs ? { value: subs.value, observed_at: subs.observed_at } : null,
-    state: hub.reddit.bridgeState(gid, c.enabled).state,
+    state: hub.reddit.bridgeHealth(gid, c.enabled).state,
   };
 }
 
@@ -67,7 +67,13 @@ export const redditCommand: Command = {
     if (sub === 'schedule') return i.reply(eph(redditSchedule(inf)) as never);
     if (sub === 'latest')
       return i.reply(
-        eph(redditLatest(inf.subreddit, ctx.community.reddit.latest(gid, 5), inf.state === 'ok')) as never,
+        eph(
+          redditLatest(
+            inf.subreddit,
+            ctx.community.reddit.latest(gid, 5),
+            ['healthy', 'awaiting-heartbeat', 'degraded'].includes(inf.state),
+          ),
+        ) as never,
       );
     if (sub === 'stats') {
       const hub = ctx.community;
@@ -81,7 +87,7 @@ export const redditCommand: Command = {
           redditStats(inf, {
             weekAgo: hub.reddit.metricWeekAgo(gid, 'reddit', 'subscribers'),
             posts7d,
-            lastHeartbeat: hub.reddit.getState(gid, 'reddit')?.last_ok_at ?? null,
+            lastHeartbeat: hub.reddit.bridgeHealth(gid, true).lastContact,
           }),
         ) as never,
       );
@@ -167,7 +173,22 @@ export const redditAdminCommand: Command = {
         .setName('test')
         .setDescription('Verify the signing secret and preview a notification (nothing is posted)'),
     )
-    .addSubcommand((s) => s.setName('diagnostics').setDescription('Recent event receipts and rejections'))
+    .addSubcommand((s) =>
+      s
+        .setName('diagnostics')
+        .setDescription('Recent event receipts and rejections (no payloads)')
+        .addStringOption((o) =>
+          o
+            .setName('filter')
+            .setDescription('Only these receipts')
+            .addChoices(
+              { name: 'processed', value: 'processed' },
+              { name: 'ignored (incl. duplicates)', value: 'ignored' },
+              { name: 'rejected', value: 'rejected' },
+              { name: 'failed', value: 'failed' },
+            ),
+        ),
+    )
     .addSubcommand((s) =>
       s.setName('refresh').setDescription('Read Bridge events that arrived while EPOCH was offline'),
     )
@@ -216,6 +237,8 @@ export const redditAdminCommand: Command = {
         });
       });
       if (changes.length) audit(ctx, gid, i.user.id, 'reddit.configure', { changes });
+      // Turning the integration on: read Bridge messages from the last minutes right away.
+      if (o.getBoolean('enabled') === true) await hub.backfillBridge(gid).catch(() => 0);
     }
     if (sub === 'refresh') {
       await i.deferReply({ flags: MessageFlags.Ephemeral });
@@ -228,7 +251,11 @@ export const redditAdminCommand: Command = {
     }
     if (sub === 'test') return test(ctx, i);
     if (sub === 'diagnostics') {
-      const rows = hub.reddit.receipts(gid, 15);
+      const filter = o.getString('filter');
+      const rows = hub.reddit
+        .receipts(gid, 40)
+        .filter((r) => !filter || r.status === filter)
+        .slice(0, 15);
       return reply(
         i,
         ok(
@@ -269,24 +296,46 @@ export const redditAdminCommand: Command = {
     }
     // status (also the reply for configure/notifications)
     const c = ctx.settings.get(gid).community.reddit;
-    const st = hub.reddit.bridgeState(gid, c.enabled);
-    const counts = hub.reddit.counts(gid, Date.now() - 7 * 86_400_000);
+    const feed = ctx.store.channelId(gid, c.feedChannel);
+    const h = hub.reddit.bridgeHealth(gid, c.enabled, { feedChannel: !!feed });
+    const t = (ms: number | null) => (ms ? relTime(ms) : 'never');
+    const subs = hub.reddit.latestMetric(gid, 'reddit', 'subscribers');
+    const secrets = secretsFromEnv().length;
+    const signing = hub.reddit.signingKey(gid);
     const e = ok(ctx, sub === 'status' ? 'EPOCH Bridge' : 'EPOCH Bridge settings updated');
+    field(e, 'Connection', `**${h.state}** — ${sanitizeInline(h.detail)}`);
     field(
       e,
-      'State',
+      'Contact',
       [
-        `**${st.state}** — ${sanitizeInline(st.detail)}`,
-        `Signing secret: ${secretsFromEnv().length ? `configured (${secretsFromEnv().length} active)` : 'not configured'}`,
+        `Last heartbeat: ${t(h.lastHeartbeat)} · expected every ${HEARTBEAT_INTERVAL_MS / 60_000} min`,
+        `Last authenticated event: ${t(h.lastEvent)}`,
+        `Last publishing acknowledgment: ${t(h.lastReceipt)}`,
+        `First contact: ${t(h.firstContact)}${h.appVersion ? ` · ${sanitizeInline(h.appVersion)}` : ''}`,
+        `Members: ${subs ? `**${subs.value.toLocaleString('en-US')}** (${relTime(subs.observed_at)})` : 'not reported yet'}`,
+      ].join('\n'),
+    );
+    field(
+      e,
+      'Configuration',
+      [
+        `Integration: ${c.enabled ? 'on' : 'off'} · r/${c.subreddit} only`,
+        `Signing: ${secrets ? `${secrets} secret(s) active${secrets > 1 ? ' (rotation in progress)' : ''}` : '**not configured**'}${signing ? ` · Bridge signs with the **${signing.key}** secret (${relTime(signing.at)})` : ''}${secrets > 1 && signing?.key === 'current' ? ' — safe to remove REDDIT_BRIDGE_SECRET_PREVIOUS' : secrets > 1 && signing?.key === 'previous' ? ' — set the new secret in Devvit before removing the previous one' : ''}`,
+        `Ingest: #${c.ingestChannel}${ctx.store.channelId(gid, c.ingestChannel) ? '' : ' (**missing**)'} · feed: #${c.feedChannel}${feed ? '' : ' (**missing** — `/setup update enable:reddit-feed`)'}`,
         `Publishing: ${c.publishing ? 'allowed' : 'off'} · ${hub.adapters.reddit.explain(gid)}`,
       ].join('\n'),
     );
     field(
       e,
       'Notifications',
-      `posts ${c.events.posts ? 'on' : 'off'} · comments ${c.events.comments ? 'on' : 'off'} · removals ${c.events.removals ? 'on' : 'off'}\n→ #${c.feedChannel}${ctx.store.channelId(gid, c.feedChannel) ? '' : ' (**channel does not exist** — `/setup update enable:reddit-feed`)'} · min interval ${c.minIntervalSeconds}s\nflairs: ${c.flairs.length ? c.flairs.join(', ') : 'all'} · ignored: ${c.ignoredAuthors.join(', ') || 'none'}`,
+      `posts ${c.events.posts ? 'on' : 'off'} · comments ${c.events.comments ? 'on' : 'off'} · removals ${c.events.removals ? 'on' : 'off'} · min interval ${c.minIntervalSeconds}s\nflairs: ${c.flairs.length ? c.flairs.map(sanitizeInline).join(', ') : 'all'} · ignored: ${c.ignoredAuthors.map(sanitizeInline).join(', ') || 'none'} · queued: ${hub.reddit.pendingNotifications(gid).length}`,
     );
-    field(e, 'Events (7 days)', counts.length ? counts.map((x) => `${x.status} ${x.n}`).join(' · ') : 'none');
+    const k = h.counts24h;
+    field(
+      e,
+      'Events (24 h)',
+      `processed ${k.processed} · ignored ${k.ignored} · duplicates ${k.duplicates} · rejected ${k.rejected} · failed ${k.failed}${h.lastRejection ? `\nLast rejection: ${sanitizeInline(h.lastRejection.reason)} ${relTime(h.lastRejection.at)}` : ''}`,
+    );
     return reply(i, e);
   },
 };

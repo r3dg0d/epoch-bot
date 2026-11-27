@@ -273,17 +273,20 @@ describe('Reddit event ingestion', () => {
       () => now,
     );
     expect(none.bridgeState(G, false).state).toBe('disabled');
-    expect(none.bridgeState(G, true).state).toBe('not-configured');
+    expect(none.bridgeState(G, true).state).toBe('config-error');
     const r = new RedditService(
       env.db,
       () => [SECRET],
       () => now,
     );
-    expect(r.bridgeState(G, true).state).toBe('not-installed');
-    r.setState(G, 'reddit', 'ok', 'heartbeat');
-    expect(r.bridgeState(G, true).state).toBe('ok');
+    expect(r.bridgeState(G, true).state).toBe('awaiting-first-contact');
+    env.db.run(
+      "INSERT INTO reddit_events (event_id, guild_id, type, status, received_at) VALUES ('bridge.heartbeat:1', ?, 'reddit.bridge.heartbeat', 'processed', ?)",
+      [G, now],
+    );
+    expect(r.bridgeState(G, true).state).toBe('healthy');
     now += HEARTBEAT_STALE_MS + 1;
-    expect(r.bridgeState(G, true).state).toBe('stale');
+    expect(r.bridgeState(G, true).state).toBe('offline');
   });
 
   it('only links into the configured subreddit and Reddit image hosts', () => {
@@ -468,7 +471,7 @@ describe('EPOCH Bridge → Discord (mocked client)', () => {
 
   it('records heartbeats and community snapshots', async () => {
     const { hub, deleted } = harness();
-    expect(hub.reddit.bridgeState(G, true).state).toBe('not-installed');
+    expect(hub.reddit.bridgeState(G, true).state).toBe('awaiting-first-contact');
     await hub.onBridgeMessage(
       await msg(
         event({
@@ -491,7 +494,7 @@ describe('EPOCH Bridge → Discord (mocked client)', () => {
         deleted,
       ),
     );
-    expect(hub.reddit.bridgeState(G, true).state).toBe('ok');
+    expect(hub.reddit.bridgeState(G, true).state).toBe('healthy');
     expect(hub.reddit.latestMetric(G, 'reddit', 'subscribers')).toMatchObject({
       value: 42,
       source: 'epoch-bridge',
@@ -503,6 +506,7 @@ describe('EPOCH Bridge → Discord (mocked client)', () => {
     env.settings.update(G, (s) => (s.community.reddit.enabled = false));
     expect(await hub.onBridgeMessage(await msg(event(), deleted))).toBe('disabled');
     expect(sent).toHaveLength(0);
+    expect(deleted).toHaveLength(1); // raw signed messages never linger in the staff channel
   });
 
   it('exposes integration health without secrets', () => {
@@ -514,7 +518,7 @@ describe('EPOCH Bridge → Discord (mocked client)', () => {
     expect(h).not.toContain('aaaa-bbbb');
     expect(JSON.parse(h)).toMatchObject({
       bluesky: { state: 'disabled' },
-      reddit: { state: 'not-installed' },
+      reddit: { state: 'awaiting-first-contact' },
     });
   });
 });

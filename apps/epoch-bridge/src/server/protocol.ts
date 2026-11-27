@@ -26,6 +26,7 @@ export const EVENT_TYPES = [
   'reddit.post.created',
   'reddit.post.removed',
   'reddit.comment.created',
+  'reddit.comment.removed',
   'reddit.community.snapshot',
   'reddit.bridge.heartbeat',
   'reddit.publication.receipt',
@@ -102,7 +103,9 @@ export async function seal(prefix: string, secret: string, obj: unknown, ts: num
   return `${head}.${await hmac(secret, head)}`;
 }
 
-export type OpenResult<T> = { ok: true; value: T; ts: number } | { ok: false; reason: string };
+/** `keyIndex`: which of the given secrets verified the envelope (0 = current, 1 = previous during rotation). */
+export type OpenResult<T> =
+  { ok: true; value: T; ts: number; keyIndex: number } | { ok: false; reason: string };
 
 /**
  * Verify and decode an envelope: prefix, size, timestamp window, signature (any of the given secrets,
@@ -122,14 +125,16 @@ export async function open(
   if (!/^\d{10,16}$/.test(tsRaw) || !/^[0-9a-f]{64}$/.test(sig)) return { ok: false, reason: 'malformed' };
   const ts = Number(tsRaw);
   if (Math.abs(opts.now - ts) > opts.windowMs) return { ok: false, reason: 'outside time window' };
-  const usable = secrets.filter((x) => x && x.length >= 32);
-  if (!usable.length) return { ok: false, reason: 'no signing secret configured' };
-  let valid = false;
-  for (const secret of usable)
-    if (safeEqual(await hmac(secret, `${prefix}.${tsRaw}.${payload}`), sig)) valid = true;
-  if (!valid) return { ok: false, reason: 'bad signature' };
+  if (!secrets.some((x) => x && x.length >= 32)) return { ok: false, reason: 'no signing secret configured' };
+  let keyIndex = -1;
+  // Every secret is checked (no early exit), so timing does not reveal which one matched.
+  for (const [i, secret] of secrets.entries()) {
+    if (!secret || secret.length < 32) continue;
+    if (safeEqual(await hmac(secret, `${prefix}.${tsRaw}.${payload}`), sig) && keyIndex < 0) keyIndex = i;
+  }
+  if (keyIndex < 0) return { ok: false, reason: 'bad signature' };
   try {
-    return { ok: true, value: JSON.parse(dec.decode(fromB64url(payload))) as unknown, ts };
+    return { ok: true, value: JSON.parse(dec.decode(fromB64url(payload))) as unknown, ts, keyIndex };
   } catch {
     return { ok: false, reason: 'bad payload' };
   }
@@ -159,6 +164,7 @@ const DATA_FIELDS: Record<
   },
   'reddit.post.removed': { reason: 'string?' },
   'reddit.comment.created': { postId: 'string', author: 'string?', preview: 'string?', permalink: 'string' },
+  'reddit.comment.removed': { postId: 'string?' },
   'reddit.community.snapshot': { subscribers: 'number?', posts24h: 'number?' },
   'reddit.bridge.heartbeat': { appVersion: 'string', publishing: 'string' },
   'reddit.publication.receipt': { key: 'string', permalink: 'string' },

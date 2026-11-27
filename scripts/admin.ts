@@ -135,6 +135,10 @@ try {
       );
       for (const [k, v] of Object.entries(hub.integrationHealth(guildId)))
         console.log(`${k.padEnd(12)} ${v.state} — ${v.detail}`);
+      const sk = hub.reddit.signingKey(guildId);
+      console.log(
+        `signing      ${sk ? `Bridge signs with the ${sk.key} secret (last seen ${new Date(sk.at).toISOString()})` : 'no valid event since this was tracked'}`,
+      );
       console.log(
         `drafts       ${hub.publishing.store.list(guildId, { statuses: ['pending', 'partial', 'failed'] }).length} waiting or incomplete`,
       );

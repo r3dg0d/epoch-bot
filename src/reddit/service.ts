@@ -44,10 +44,39 @@ export interface CachedPost {
   removed: number;
   notify_channel_id: string | null;
   notify_message_id: string | null;
+  notify_attempts: number;
+  next_notify_at: number | null;
 }
 
-/** Heartbeats are sent every 30 minutes; after 2 hours without one the Bridge counts as stale. */
+/** EPOCH Bridge sends a heartbeat every 30 minutes (plus one on install/upgrade and with late events). */
+export const HEARTBEAT_INTERVAL_MS = 30 * 60_000;
+/** One missed beat is tolerated: healthy while the last heartbeat is younger than interval + grace. */
+export const HEARTBEAT_GRACE_MS = 15 * 60_000;
+/** No signed contact at all for this long = offline (kept as HEARTBEAT_STALE_MS for compatibility). */
 export const HEARTBEAT_STALE_MS = 2 * 3_600_000;
+export const OFFLINE_MS = HEARTBEAT_STALE_MS;
+
+export type BridgeHealthState =
+  | 'disabled'
+  | 'config-error'
+  | 'awaiting-first-contact'
+  | 'awaiting-heartbeat'
+  | 'healthy'
+  | 'degraded'
+  | 'offline';
+
+export interface BridgeHealth {
+  state: BridgeHealthState;
+  detail: string;
+  lastHeartbeat: number | null;
+  lastEvent: number | null;
+  lastReceipt: number | null;
+  firstContact: number | null;
+  lastContact: number | null;
+  counts24h: { processed: number; ignored: number; duplicates: number; rejected: number; failed: number };
+  lastRejection: { reason: string; at: number } | null;
+  appVersion: string | null;
+}
 
 export function secretsFromEnv(env: NodeJS.ProcessEnv = process.env): string[] {
   return [env.REDDIT_BRIDGE_SECRET, env.REDDIT_BRIDGE_SECRET_PREVIOUS].filter(
@@ -55,11 +84,22 @@ export function secretsFromEnv(env: NodeJS.ProcessEnv = process.env): string[] {
   );
 }
 
-/** Only links into the configured subreddit's comment pages are accepted. */
+/**
+ * Only links into the configured subreddit's comment pages are accepted: a post
+ * (`/r/<sub>/comments/<id>/<slug>/`) or one comment in it (`…/<slug>/<commentId>/`).
+ */
 export function safePermalink(permalink: string, subreddit: string): string | null {
-  const re = new RegExp(`^/r/${subreddit}/comments/[a-z0-9]{1,16}/[A-Za-z0-9_%-]{0,120}/?$`, 'i');
+  if (!/^[A-Za-z0-9_]{2,21}$/.test(subreddit)) return null;
+  const re = new RegExp(
+    `^/r/${subreddit}/comments/[a-z0-9]{1,16}/[A-Za-z0-9_%-]{0,120}/(?:[a-z0-9]{1,16}/?)?$`,
+    'i',
+  );
   return re.test(permalink) ? `https://www.reddit.com${permalink}` : null;
 }
+
+/** Retry schedule for a notification Discord did not accept: 1, 2, 4 … 60 minutes, at most 8 tries. */
+export const MAX_NOTIFY_ATTEMPTS = 8;
+export const notifyBackoffMs = (attempts: number) => Math.min(60, 2 ** Math.max(0, attempts - 1)) * 60_000;
 
 export class RedditService {
   constructor(
@@ -91,6 +131,12 @@ export class RedditService {
       this.db.run('UPDATE reddit_events SET attempts = attempts + 1 WHERE event_id = ?', [ev.id]);
       return { status: 'ignored', reason: 'duplicate', event: ev };
     }
+    // Rotation evidence: remember which key the Bridge signed with (index only, never the secret).
+    this.db.run(
+      `INSERT INTO integration_state (guild_id, platform, state, detail, updated_at) VALUES (?, 'reddit-signing', 'ok', ?, ?)
+       ON CONFLICT (guild_id, platform) DO UPDATE SET detail = excluded.detail, updated_at = excluded.updated_at`,
+      [guildId, opened.keyIndex === 0 ? 'current' : 'previous', now],
+    );
     const why = this.filter(ev, cfg);
     if (why) {
       this.mark(ev.id, 'ignored', why);
@@ -181,11 +227,13 @@ export class RedditService {
   /** Mark removed; returns the notification to take down, if there was one. */
   markRemoved(guildId: string, postId: string): { channelId: string; messageId: string } | null {
     const p = this.post(guildId, postId);
-    this.db.run('UPDATE reddit_posts SET removed = 1, updated_at = ? WHERE guild_id = ? AND post_id = ?', [
-      this.clock(),
-      guildId,
-      postId,
-    ]);
+    // A removal can arrive before the creation (events are not ordered): keep a tombstone so the post is
+    // never announced later.
+    this.db.run(
+      `INSERT INTO reddit_posts (guild_id, post_id, title, permalink, created_at, removed, updated_at) VALUES (?, ?, '', '', ?, 1, ?)
+       ON CONFLICT (guild_id, post_id) DO UPDATE SET removed = 1, updated_at = excluded.updated_at`,
+      [guildId, postId, this.clock(), this.clock()],
+    );
     return p?.notify_channel_id && p.notify_message_id
       ? { channelId: p.notify_channel_id, messageId: p.notify_message_id }
       : null;
@@ -212,8 +260,70 @@ export class RedditService {
     return this.db.all<CachedPost>(
       `SELECT p.* FROM reddit_posts p JOIN reddit_events e ON e.event_id = 'post.created:' || p.post_id
        WHERE p.guild_id = ? AND p.removed = 0 AND p.notify_message_id IS NULL AND e.status IN ('processed', 'failed')
-         AND p.created_at > ? ORDER BY p.created_at ASC LIMIT 10`,
-      [guildId, this.clock() - 24 * 3_600_000],
+         AND p.created_at > ? AND p.notify_attempts < ? AND (p.next_notify_at IS NULL OR p.next_notify_at <= ?)
+       ORDER BY p.created_at ASC LIMIT 10`,
+      [guildId, this.clock() - 24 * 3_600_000, MAX_NOTIFY_ATTEMPTS, this.clock()],
+    );
+  }
+
+  /** Discord did not accept the notification: back off before the next attempt (bounded). */
+  notifyFailed(guildId: string, postId: string): number {
+    this.db.run(
+      'UPDATE reddit_posts SET notify_attempts = notify_attempts + 1, next_notify_at = ?, updated_at = ? WHERE guild_id = ? AND post_id = ?',
+      [
+        this.clock() + notifyBackoffMs((this.post(guildId, postId)?.notify_attempts ?? 0) + 1),
+        this.clock(),
+        guildId,
+        postId,
+      ],
+    );
+    return this.post(guildId, postId)?.notify_attempts ?? 0;
+  }
+
+  // ── comments (opt-in) ─────────────────────────────────────────────────────────
+
+  /** Record a comment; false if it was already seen or already removed (out-of-order removal). */
+  recordComment(guildId: string, commentId: string, postId: string): boolean {
+    return (
+      this.db.run(
+        'INSERT OR IGNORE INTO reddit_comments (guild_id, comment_id, post_id, created_at) VALUES (?, ?, ?, ?)',
+        [guildId, commentId, postId, this.clock()],
+      ).changes > 0
+    );
+  }
+
+  setCommentNotified(guildId: string, commentId: string, channelId: string, messageId: string): void {
+    this.db.run(
+      'UPDATE reddit_comments SET notify_channel_id = ?, notify_message_id = ? WHERE guild_id = ? AND comment_id = ?',
+      [channelId, messageId, guildId, commentId],
+    );
+  }
+
+  commentRemoved(
+    guildId: string,
+    commentId: string,
+    postId: string | null,
+  ): { channelId: string; messageId: string } | null {
+    const c = this.db.get<{ notify_channel_id: string | null; notify_message_id: string | null }>(
+      'SELECT notify_channel_id, notify_message_id FROM reddit_comments WHERE guild_id = ? AND comment_id = ?',
+      [guildId, commentId],
+    );
+    this.db.run(
+      `INSERT INTO reddit_comments (guild_id, comment_id, post_id, removed, created_at) VALUES (?, ?, ?, 1, ?)
+       ON CONFLICT (guild_id, comment_id) DO UPDATE SET removed = 1`,
+      [guildId, commentId, postId ?? '', this.clock()],
+    );
+    return c?.notify_channel_id && c.notify_message_id
+      ? { channelId: c.notify_channel_id, messageId: c.notify_message_id }
+      : null;
+  }
+
+  commentNotificationsSince(guildId: string, sinceMs: number): number {
+    return (
+      this.db.get<{ n: number }>(
+        'SELECT COUNT(*) AS n FROM reddit_comments WHERE guild_id = ? AND notify_message_id IS NOT NULL AND created_at >= ?',
+        [guildId, sinceMs],
+      )?.n ?? 0
     );
   }
 
@@ -270,23 +380,132 @@ export class RedditService {
   }
 
   /**
-   * The Reddit integration's real state: deliberately off, not configured, configured but never heard from
-   * (not installed / awaiting approval), healthy, or stale.
+   * The Bridge's real connection state, from signed traffic actually received (any authenticated event is
+   * evidence of connectivity — the first heartbeat is not required to call it connected):
+   *
+   *   disabled → config-error → awaiting-first-contact → awaiting-heartbeat → healthy / degraded / offline
    */
-  bridgeState(guildId: string, enabled: boolean): { state: IntegrationState; detail: string } {
-    if (!enabled) return { state: 'disabled', detail: 'Reddit integration is turned off.' };
+  bridgeHealth(guildId: string, enabled: boolean, opts: { feedChannel?: boolean } = {}): BridgeHealth {
+    const now = this.clock();
+    const max = (where: string) =>
+      this.db.get<{ t: number | null }>(
+        `SELECT MAX(received_at) AS t FROM reddit_events WHERE guild_id = ? AND status != 'rejected' AND ${where}`,
+        [guildId],
+      )?.t ?? null;
+    const lastHeartbeat = max("type = 'reddit.bridge.heartbeat'");
+    const lastEvent = max("type NOT IN ('reddit.bridge.heartbeat', 'reddit.community.snapshot')");
+    const lastReceipt = max("type IN ('reddit.publication.receipt', 'reddit.publication.failed')");
+    const lastSnapshot = max("type = 'reddit.community.snapshot'");
+    const firstContact =
+      this.db.get<{ t: number | null }>(
+        "SELECT MIN(received_at) AS t FROM reddit_events WHERE guild_id = ? AND status != 'rejected'",
+        [guildId],
+      )?.t ?? null;
+    const contacts = [lastHeartbeat, lastEvent, lastSnapshot].filter((x): x is number => x !== null);
+    const lastContact = contacts.length ? Math.max(...contacts) : null;
+    const rows = this.db.all<{ status: string; n: number; dup: number }>(
+      'SELECT status, COUNT(*) AS n, SUM(attempts - 1) AS dup FROM reddit_events WHERE guild_id = ? AND received_at >= ? GROUP BY status',
+      [guildId, now - 86_400_000],
+    );
+    const n = (st: string) => rows.find((r) => r.status === st)?.n ?? 0;
+    const counts24h = {
+      processed: n('processed'),
+      ignored: n('ignored'),
+      duplicates: rows.reduce((a, r) => a + (r.status === 'rejected' ? 0 : (r.dup ?? 0)), 0),
+      rejected: n('rejected'),
+      failed: n('failed'),
+    };
+    const rej = this.db.get<{ reason: string | null; received_at: number }>(
+      "SELECT reason, received_at FROM reddit_events WHERE guild_id = ? AND status = 'rejected' ORDER BY received_at DESC LIMIT 1",
+      [guildId],
+    );
+    const lastRejection = rej ? { reason: rej.reason ?? 'unknown', at: rej.received_at } : null;
+    const appVersion = this.getState(guildId, 'reddit')?.detail ?? null;
+    const base = {
+      lastHeartbeat,
+      lastEvent,
+      lastReceipt,
+      firstContact,
+      lastContact,
+      counts24h,
+      lastRejection,
+      appVersion,
+    };
+    const mins = (ms: number) => `${Math.round(ms / 60_000)} min`;
+
+    if (!enabled) return { ...base, state: 'disabled', detail: 'Reddit integration is turned off.' };
     if (!this.secrets().length)
-      return { state: 'not-configured', detail: 'REDDIT_BRIDGE_SECRET is not set on the server.' };
-    const s = this.getState(guildId, 'reddit');
-    if (!s?.last_ok_at)
+      return { ...base, state: 'config-error', detail: 'REDDIT_BRIDGE_SECRET is not set on the server.' };
+    const signatureFailures = this.db.get<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM reddit_events WHERE guild_id = ? AND status = 'rejected' AND reason = 'bad signature' AND received_at >= ?",
+      [guildId, now - 86_400_000],
+    )!.n;
+    if (signatureFailures && (lastContact === null || (lastRejection && lastRejection.at > lastContact)))
       return {
-        state: 'not-installed',
-        detail: 'No heartbeat from EPOCH Bridge yet (not installed or awaiting Reddit approval).',
+        ...base,
+        state: 'config-error',
+        detail: `${signatureFailures} event(s) with a bad signature in 24 h and nothing valid since — the Bridge's signingSecret does not match REDDIT_BRIDGE_SECRET.`,
       };
-    const age = this.clock() - s.last_ok_at;
-    if (age > HEARTBEAT_STALE_MS)
-      return { state: 'stale', detail: `Last heartbeat ${Math.round(age / 60_000)} min ago.` };
-    return { state: 'ok', detail: s.detail ?? 'heartbeat received' };
+    if (lastContact === null)
+      return {
+        ...base,
+        state: 'awaiting-first-contact',
+        detail:
+          'Nothing received from EPOCH Bridge yet (not installed, not configured, or awaiting Reddit approval).',
+      };
+    const sinceContact = now - lastContact;
+    if (sinceContact > OFFLINE_MS)
+      return {
+        ...base,
+        state: 'offline',
+        detail: `No signed contact for ${mins(sinceContact)} (heartbeats are expected every ${mins(HEARTBEAT_INTERVAL_MS)}).`,
+      };
+    if (lastHeartbeat === null) {
+      const since = now - (firstContact ?? now);
+      return since <= HEARTBEAT_INTERVAL_MS + HEARTBEAT_GRACE_MS
+        ? {
+            ...base,
+            state: 'awaiting-heartbeat',
+            detail: `Connected (signed events received); first heartbeat expected within ${mins(HEARTBEAT_INTERVAL_MS + HEARTBEAT_GRACE_MS - since)}.`,
+          }
+        : {
+            ...base,
+            state: 'degraded',
+            detail: `Events arrive but no heartbeat in ${mins(since)} — the Bridge's scheduler may not be running (upgrade the app to send one now).`,
+          };
+    }
+    const hbAge = now - lastHeartbeat;
+    if (hbAge > HEARTBEAT_INTERVAL_MS + HEARTBEAT_GRACE_MS)
+      return {
+        ...base,
+        state: 'degraded',
+        detail: `Last heartbeat ${mins(hbAge)} ago (expected every ${mins(HEARTBEAT_INTERVAL_MS)}).`,
+      };
+    if (opts.feedChannel === false)
+      return {
+        ...base,
+        state: 'degraded',
+        detail: 'Connected, but the notification channel does not exist.',
+      };
+    if (counts24h.failed)
+      return {
+        ...base,
+        state: 'degraded',
+        detail: `Connected; ${counts24h.failed} event(s) failed to process in 24 h (see diagnostics).`,
+      };
+    return { ...base, state: 'healthy', detail: `Heartbeat ${mins(hbAge)} ago.` };
+  }
+
+  /** Which configured secret the Bridge's most recent valid event was signed with. */
+  signingKey(guildId: string): { key: 'current' | 'previous'; at: number } | null {
+    const r = this.getState(guildId, 'reddit-signing');
+    return r?.detail === 'current' || r?.detail === 'previous' ? { key: r.detail, at: r.updated_at } : null;
+  }
+
+  /** Compatibility wrapper: just the state and a one-line detail. */
+  bridgeState(guildId: string, enabled: boolean): { state: BridgeHealthState; detail: string } {
+    const h = this.bridgeHealth(guildId, enabled);
+    return { state: h.state, detail: h.detail };
   }
 
   receipts(guildId: string, limit = 10) {
@@ -316,6 +535,7 @@ export class RedditService {
     return (
       this.db.run('DELETE FROM reddit_events WHERE received_at < ?', [cutoff]).changes +
       this.db.run('DELETE FROM reddit_posts WHERE created_at < ?', [cutoff]).changes +
+      this.db.run('DELETE FROM reddit_comments WHERE created_at < ?', [cutoff]).changes +
       this.db.run('DELETE FROM platform_metrics WHERE observed_at < ?', [this.clock() - 400 * 86_400_000])
         .changes
     );

@@ -9,7 +9,9 @@ import { context, createServer, getServerPort, reddit, redis, settings } from '@
 import type {
   MenuItemRequest,
   OnAppInstallRequest,
+  OnAppUpgradeRequest,
   OnCommentCreateRequest,
+  OnCommentDeleteRequest,
   OnPostCreateRequest,
   OnPostDeleteRequest,
   TriggerResponse,
@@ -18,8 +20,10 @@ import type {
 import type { BridgeEvent } from './protocol.ts';
 import {
   commentCreated,
+  commentRemoved,
   deliver,
   heartbeat,
+  heartbeatDue,
   postCreated,
   postRemoved,
   publishFailed,
@@ -29,6 +33,7 @@ import {
 import { publishEnvelope } from './publish.ts';
 
 const OUTBOX = 'epoch:outbox';
+const LAST_HEARTBEAT = 'epoch:last-heartbeat';
 const OUTBOX_MAX_AGE_MS = 24 * 3_600_000;
 
 async function config() {
@@ -51,18 +56,34 @@ function sub(): { id: string; name: string } {
 }
 
 /** Deliver now; if Discord is unavailable, keep the event for the scheduler to retry (idempotent in EPOCH). */
-async function emit(ev: BridgeEvent | null): Promise<void> {
-  if (!ev) return;
+async function emit(ev: BridgeEvent | null): Promise<boolean> {
+  if (!ev) return false;
   const cfg = await config();
   if (!cfg.webhookUrl || cfg.secret.length < 32) {
     console.log('EPOCH Bridge is not configured yet (webhook URL / signing secret); event skipped');
-    return;
+    return false;
   }
   const r = await deliver(ev, cfg, fetch);
   if (!r.ok) {
-    console.log(`event delivery failed (${r.error}); ${r.retryable ? 'queued for retry' : 'dropped'}`);
+    console.log(
+      `event ${ev.type} delivery failed (${r.error}); ${r.retryable ? 'queued for retry' : 'dropped'}`,
+    );
     if (r.retryable) await redis.hSet(OUTBOX, { [ev.id]: JSON.stringify(ev) });
+    return false;
   }
+  if (ev.type === 'reddit.bridge.heartbeat') await redis.set(LAST_HEARTBEAT, String(ev.ts));
+  return true;
+}
+
+/** Send a heartbeat (and member count) now if none was delivered in the last interval. */
+async function heartbeatIfDue(force = false): Promise<boolean> {
+  const now = Date.now();
+  const last = await redis.get(LAST_HEARTBEAT).then((v) => (v ? Number(v) : null));
+  if (!force && !heartbeatDue(last, now)) return false;
+  const ok = await emit(heartbeat(sub(), now, 'moderator-handoff'));
+  const s = await reddit.getCurrentSubreddit().catch(() => null);
+  await emit(snapshot(sub(), now, s ? s.numberOfSubscribers : null));
+  return ok;
 }
 
 /** Retry queued events (called by the scheduler). Events older than a day are dropped. */
@@ -91,7 +112,8 @@ const internal = new Hono();
 
 internal.post('/triggers/on-post-create', async (c) => {
   const input = await c.req.json<OnPostCreateRequest>();
-  if (input.post) await emit(postCreated(input.post, input.author?.name ?? null, sub(), Date.now()));
+  if (input.post && (await emit(postCreated(input.post, input.author?.name ?? null, sub(), Date.now()))))
+    await heartbeatIfDue();
   return c.json<TriggerResponse>({}, 200);
 });
 
@@ -111,6 +133,8 @@ internal.post('/triggers/on-comment-create', async (c) => {
           postId: input.comment.postId,
           body: input.comment.body,
           permalink: input.comment.permalink,
+          spam: input.comment.spam,
+          deleted: input.comment.deleted,
         },
         input.author?.name ?? null,
         sub(),
@@ -120,20 +144,33 @@ internal.post('/triggers/on-comment-create', async (c) => {
   return c.json<TriggerResponse>({}, 200);
 });
 
+internal.post('/triggers/on-comment-delete', async (c) => {
+  const input = await c.req.json<OnCommentDeleteRequest>();
+  if ((await config()).sendComments && input.commentId)
+    await emit(commentRemoved(input.commentId, input.postId || null, sub(), Date.now()));
+  return c.json<TriggerResponse>({}, 200);
+});
+
+// Immediate first contact on install and on every upgrade. The 30-minute cron is (re)scheduled by Devvit
+// from devvit.json at those same moments, so it cannot multiply.
 internal.post('/triggers/on-app-install', async (c) => {
   await c.req.json<OnAppInstallRequest>().catch(() => null);
-  await emit(heartbeat(sub(), Date.now(), 'moderator-handoff'));
+  await heartbeatIfDue(true);
+  return c.json<TriggerResponse>({}, 200);
+});
+
+internal.post('/triggers/on-app-upgrade', async (c) => {
+  await c.req.json<OnAppUpgradeRequest>().catch(() => null);
+  await heartbeatIfDue(true);
   return c.json<TriggerResponse>({}, 200);
 });
 
 // ── Scheduler: heartbeat, community snapshot, outbox retry ─────────────────────
 
 internal.post('/scheduler/heartbeat', async (c) => {
-  const now = Date.now();
-  await emit(heartbeat(sub(), now, 'moderator-handoff'));
-  const s = await reddit.getCurrentSubreddit().catch(() => null);
-  await emit(snapshot(sub(), now, s ? s.numberOfSubscribers : null));
-  await flushOutbox();
+  const ok = await heartbeatIfDue(true);
+  const retried = await flushOutbox();
+  console.log(`scheduled heartbeat: ${ok ? 'delivered' : 'not delivered'}; outbox retried ${retried}`);
   return c.json({}, 200);
 });
 
@@ -184,8 +221,25 @@ async function publish(envelope: string) {
   });
 }
 
+/** Defence in depth: the menu is moderator-only, but the form handler checks again before posting. */
+async function isModerator(): Promise<boolean> {
+  const username = await reddit.getCurrentUsername().catch(() => undefined);
+  const subredditName = context.subredditName;
+  if (!username || !subredditName) return false;
+  const mods = await reddit
+    .getModerators({ subredditName, username })
+    .all()
+    .catch(() => []);
+  return mods.some((m) => m.username.toLowerCase() === username.toLowerCase());
+}
+
 internal.post('/form/publish-draft-submit', async (c) => {
   const { code } = await c.req.json<{ code?: string }>();
+  if (!(await isModerator()))
+    return c.json<UiResponse>(
+      { showToast: 'Only moderators of this subreddit can publish EPOCH drafts.' },
+      200,
+    );
   const r = await publish(String(code ?? ''));
   let toast: string;
   if (r.status === 'published' || r.status === 'existing') {

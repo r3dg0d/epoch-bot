@@ -184,3 +184,21 @@ test('a failed submit releases the lock so a retry can succeed, and concurrent a
   l2.add(req().key);
   assert.equal((await publishEnvelope(code, d2)).status, 'busy');
 });
+
+test('comments: spam/deleted are skipped, removals are valid events, heartbeat timing is bounded', async () => {
+  const {
+    commentCreated: cc,
+    commentRemoved,
+    heartbeatDue,
+    HEARTBEAT_INTERVAL_MS,
+  } = await import('./events.ts');
+  const c = { id: 'c1', postId: 'abc123', body: 'hi', permalink: '/r/TheNextEpoch/comments/abc123/x/c1/' };
+  assert.equal(cc({ ...c, spam: true }, 'a', SUB, NOW), null);
+  assert.equal(cc({ ...c, deleted: true }, 'a', SUB, NOW), null);
+  const removed = commentRemoved('c1', 'abc123', SUB, NOW);
+  assert.equal(validateEvent(removed).ok, true);
+  assert.equal(removed.object, 't1_c1');
+  assert.equal(heartbeatDue(null, NOW), true);
+  assert.equal(heartbeatDue(NOW, NOW + HEARTBEAT_INTERVAL_MS - 1), false);
+  assert.equal(heartbeatDue(NOW, NOW + HEARTBEAT_INTERVAL_MS), true);
+});

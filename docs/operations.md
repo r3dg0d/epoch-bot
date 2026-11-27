@@ -180,22 +180,92 @@ the schedule and never creates scheduled posts.
 
 ## Integration health
 
-The heartbeat file carries each integration's state. The watchdog alerts only on `error` (e.g. Bluesky sign-in
-failing) and `stale` (no Bridge heartbeat for 2 hours); `disabled`, `not-configured` and `not-installed` are
-not outages. `sudo epoch-admin status` shows all states. Growth reports include Reddit members and Bluesky
-followers (with source and time; "unavailable" or "stale" rather than estimates), publication delivery rates and
-joins through the platform-specific tracked invites.
+### EPOCH Bridge connection states (`/reddit-admin status`)
+
+The state comes from signed traffic EPOCH actually received. **Any authenticated event proves connectivity**;
+the first heartbeat is not required to call the Bridge connected.
+
+| State | Meaning | Watchdog alert |
+|---|---|---|
+| `disabled` | `/reddit-admin configure enabled:false` | no |
+| `config-error` | `REDDIT_BRIDGE_SECRET` missing, or events arrive with a bad signature and nothing valid since (secret mismatch) | **yes** |
+| `awaiting-first-contact` | Nothing signed received yet (not installed, not configured in Devvit, or awaiting approval) | no |
+| `awaiting-heartbeat` | Signed events received, first heartbeat expected within interval + 15 min | no |
+| `healthy` | Heartbeat within the last 45 minutes | no |
+| `degraded` | Heartbeat late (45 min – 2 h), events but no heartbeat after 45 min (scheduler), feed channel missing, or failed events | no (shown in status) |
+| `offline` | No signed contact for 2 hours | **yes** |
+
+Status also shows: last heartbeat, last authenticated event, last publishing acknowledgment, first contact,
+app version, member count, the expected interval (30 min), 24-hour counts (processed / ignored / duplicates /
+rejected / failed) and the last rejection reason. It never shows secrets, webhook URLs, codes or payloads.
+
+### Heartbeat behaviour (EPOCH Bridge ≥ 0.0.2)
+
+- A heartbeat + member count is sent **immediately on install and on every upgrade** (`onAppInstall`,
+  `onAppUpgrade`), every **30 minutes** by the `epoch-heartbeat` cron task, and additionally together with
+  any event when the last delivered heartbeat is older than 30 minutes.
+- The cron task is declared in `devvit.json`; Devvit replaces configuration-managed jobs on install and
+  upgrade, so upgrades and restarts cannot multiply it. The heartbeat event id is per minute, so a heartbeat
+  sent twice in one minute is recorded once.
+- A heartbeat that cannot be delivered is queued in the Bridge's outbox and retried by the next scheduled run.
+
+Other integrations: Bluesky `error` (sign-in failing) alerts; publication `error` (failed drafts) alerts.
+Growth reports include Reddit members and Bluesky followers (with source and time; "unavailable" or "stale"
+rather than estimates), publication delivery rates and joins through the platform-specific tracked invites.
 
 ## Troubleshooting
 
 | Symptom | Check |
 |---|---|
-| `/reddit-admin status` says not-installed | Bridge not installed or secrets not set in Devvit; Devvit logs: `npx devvit logs r/TheNextEpoch` |
-| Events rejected: bad signature | Signing secrets differ — re-run `sudo epoch-reddit-bridge-setup` and set it in Devvit |
-| Events rejected: outside time window | System clock of this PC; Bridge retries with fresh timestamps |
-| No notifications | `#reddit-feed` exists? `/reddit-admin status`; flairs/ignored filters; `/reddit-admin refresh` |
+| `awaiting-first-contact` after installing | Devvit secrets set? (`npx devvit settings list`); Devvit logs: `npx devvit logs TheNextEpoch thenextepochai --since 1h --log-runtime` |
+| `awaiting-heartbeat` / `degraded … scheduler` | Upgrade the app (0.0.2 sends one on upgrade); check logs for `scheduled heartbeat:` lines |
+| `config-error … does not match` | Signing secrets differ — `sudo epoch-reddit-bridge-setup` and set `signingSecret` in Devvit |
+| Events rejected: outside time window | System clock of this PC; the Bridge retries queued events with fresh timestamps |
+| No notifications | `#reddit-feed` exists? flairs/ignored filters? `queued:` in status; `/reddit-admin refresh` |
+| Notification for a removed post | Should not happen (removal deletes it, a removal arriving first leaves a tombstone); `/reddit-admin diagnostics` |
 | Bluesky error state | `sudo epoch-admin bluesky verify`; app password revoked? run `sudo epoch-bluesky-login` |
 | Draft stuck "partial" | Reddit hand-off not yet pasted, or a failed platform: `/publish status id:N`, `/publish retry id:N` |
+
+## Testing
+
+```sh
+npm run check                                   # typecheck, lint, format, all tests, build (EPOCH)
+npx vitest run tests/unit/bridge-qa.test.ts     # Bridge QA: health, notifications, comments, publishing, security
+cd apps/epoch-bridge && npm run check && npm run build   # Bridge typecheck + node:test suite + bundle
+```
+
+`tests/unit/bridge-qa.test.ts` imports the Bridge's real event builders and publish handler, so Core and
+Bridge are tested against each other (contract tests); `tests/unit/integrations.test.ts` asserts the protocol
+file is byte-identical in both packages. All external services are mocked; the clock is deterministic.
+
+Safe live checks: `/reddit-admin test` (signature round-trip, preview only), `/reddit-admin status`,
+`/reddit-admin diagnostics filter:rejected`.
+
+## Upgrading EPOCH Bridge
+
+```sh
+cd ~/Projects/epoch-bot/apps/epoch-bridge
+npm install && npm run check && npm run build
+npx devvit upload --bump patch          # private upload of the next version
+npx devvit install TheNextEpoch          # upgrade the installation (triggers onAppUpgrade → heartbeat)
+```
+
+If the installed version on r/TheNextEpoch must go through review, use `npx devvit publish` (unlisted) instead
+of installing an unreviewed version. Settings and secrets persist across versions.
+
+## Recovery
+
+- **EPOCH restart / host reboot:** on start EPOCH reads Bridge messages left in #bot-status (`backfillBridge`),
+  recovers deliveries interrupted mid-send, and sends queued notifications. Nothing is posted twice (event
+  receipts, notification references, delivery records).
+- **Discord unavailable:** notifications wait with exponential back-off (1 → 60 min, at most 8 tries within a
+  day); the Bridge queues undelivered events for 24 hours.
+- **Webhook deleted/rotated:** `sudo epoch-reddit-bridge-setup` (prints the current webhook) → set
+  `discordWebhookUrl` in Devvit.
+- **Secret rotation:** `sudo epoch-reddit-bridge-setup --rotate`, set the new secret in Devvit, restart EPOCH,
+  then remove `REDDIT_BRIDGE_SECRET_PREVIOUS` from `/etc/epoch/epoch.env` once events verify with the new one.
+- **Database restore:** event and delivery receipts may be older than reality; duplicates are still prevented by
+  the Bridge's own publish keys and Bluesky's deterministic record keys.
 
 ## Known limitations
 
@@ -203,4 +273,7 @@ joins through the platform-specific tracked invites.
 - Direct Discord → Reddit publishing needs Reddit's limited-access External Endpoints; until then a moderator pastes a code.
 - Posts made through the Bridge appear as the app account (`u/thenextepochai`), not as a person.
 - Reddit statistics are limited to what Devvit exposes (member count); comment activity is only counted when enabled.
+- A post first held by Reddit's filters and approved later produces no `onPostCreate` event, so it is not announced.
+- A post re-approved after removal is not re-announced.
+- Devvit logs are only available for 7 days and the Bridge logs only failures and scheduled runs.
 - X publishing is disabled until authorized API access exists; Grivio has no publishing API.
