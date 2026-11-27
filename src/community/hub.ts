@@ -203,6 +203,11 @@ export class CommunityHub {
     return { channelId: id, messageId: m.id };
   }
 
+  /** Whether one of EPOCH's own messages still exists. */
+  async messageExists(guildId: string, channelId: string, messageId: string): Promise<boolean> {
+    return this.messageAlive(guildId, channelId, messageId).catch(() => false);
+  }
+
   /** Edit one of EPOCH's own messages; false when it no longer exists. */
   async edit(guildId: string, channelId: string, messageId: string, payload: Payload): Promise<boolean> {
     const ch = await this.textChannel(guildId, channelId);

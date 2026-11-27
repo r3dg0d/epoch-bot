@@ -22,6 +22,10 @@ import {
 } from './compose.js';
 import { UTILITY_TEMPLATES } from './utilityTemplates.js';
 
+/** `/command` in backticks only when it is implemented (the template validator rejects unknown commands). */
+const cmdIf = (ctx: RenderContext, path: string) => (ctx.commands.has(path) ? `\`/${path}\`` : null);
+const joinPresent = (...xs: Array<string | null>) => xs.filter(Boolean).join(' · ');
+
 export type ProvisionedKey = 'welcome' | 'rules' | 'verification' | 'server-guide' | 'roles-menu';
 
 export interface InitTemplate {
@@ -1769,23 +1773,30 @@ const extended: InitTemplate[] = [
   },
   {
     key: 'predictions',
-    version: 1,
+    version: 2,
     channelKey: 'predictions',
     names: ['predictions', 'forecasts', 'forecasting'],
-    render: (ctx) =>
-      intro(ctx, {
-        family: 'science',
-        title: 'PREDICTIONS',
-        concept: 'prediction',
-        lead: [
-          'Forecasts about technology and the future — clearly labelled as predictions.',
-          'Make claims specific enough to be checked: what will happen, by when, and how confident you are. Revisit old predictions honestly when their date arrives.',
-        ],
-        question: 'What is one specific prediction you would stake your reputation on for 2030?',
-        note: ctx.commands.has('forecast')
-          ? '`/forecast` asks EPOCH Intelligence for a reasoned, explicitly uncertain forecast.'
-          : undefined,
-      }),
+    pin: true,
+    render(ctx) {
+      const e = baseEmbed(ctx, 'identity', 'EPOCH FORECASTS');
+      const thumb = ctx.emoji.image('prediction');
+      if (thumb) e.setThumbnail(thumb);
+      e.setDescription(
+        [
+          `${ctx.emoji.p('prediction')}Each card below is a yes/no question about technological progress, tied to an EPOCH Observatory tracker. Predict how likely it is — and discuss your reasoning in the card’s thread.`,
+          `**How to predict**\n${bullets([
+            'Press **Make a prediction** on a card and enter a probability from 1 to 99 %.',
+            'Update it whenever new evidence arrives, until the question closes.',
+            `${joinPresent(cmdIf(ctx, 'predict list'), cmdIf(ctx, 'predict mine'), cmdIf(ctx, 'predict leaderboard')) || 'Use the buttons on each card.'}`,
+          ])}`,
+          `**How scoring works**\nForecasts are scored with the **Brier score** (0 is perfect; always saying 50% scores 0.25), averaged over the whole time a question is open. Before your first prediction you count as 50%, so early, well-calibrated forecasts score best and last-minute guesses gain little. Honest probabilities always score best on average. There is no money involved — only reputation.`,
+          `**Questions**\nStaff create questions with precise resolution criteria and resolve them against a cited source. A question that cannot be resolved fairly is annulled and not scored. Suggest a question in a thread or with ${cmdIf(ctx, 'suggest') ?? 'the suggestions channel'}.`,
+          `**Etiquette** — argue evidence, not people. Share sources. Changing your mind is a strength here.`,
+          `*${MOTTO}*`,
+        ].join('\n\n'),
+      );
+      return { embeds: [e.toJSON()], components: [] };
+    },
   },
   {
     key: 'open-source',

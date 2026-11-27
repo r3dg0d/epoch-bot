@@ -4,7 +4,14 @@ import { parseCloseDate } from '../../src/commands/observatory.js';
 import { embedChars } from '../../src/community/socialRender.js';
 import { readMigrations } from '../../src/database/db.js';
 import { EngagementService } from '../../src/engagement/service.js';
-import { card, overview, technology, timeline } from '../../src/forecast/observatory.js';
+import {
+  card,
+  notifyThread,
+  overview,
+  publishQuestion,
+  technology,
+  timeline,
+} from '../../src/forecast/observatory.js';
 import { leaderboardView } from '../../src/forecast/render.js';
 import {
   MIN_RESOLVED_FOR_RANK,
@@ -18,6 +25,8 @@ import { ForecastService } from '../../src/forecast/service.js';
 import { Trackers, keywordMatches } from '../../src/research/trackers.js';
 import { requiredLevel } from '../../src/security/authz.js';
 import { DISCUSSION_TOPICS, TOPIC_CATEGORIES } from '../../src/templates/content.js';
+import { communitySettingsSchema } from '../../src/configuration/guildSettings.js';
+import { ResourceStore } from '../../src/provisioning/store.js';
 import { testEnv } from '../helpers/env.js';
 
 // MOCKED: in-memory SQLite, deterministic clock. No Discord or network.
@@ -214,6 +223,102 @@ describe('observatory', () => {
     const { ctx } = setup();
     const text = JSON.stringify(overview(ctx, G).embeds);
     expect(text).not.toMatch(/\d+% (complete|done|achieved)/i);
+  });
+});
+
+describe('#predictions channel', () => {
+  function discord(env: ReturnType<typeof testEnv>, withChannel = true) {
+    const sent: Array<{ channel: string; payload: { content?: string; allowedMentions?: unknown } }> = [];
+    const threads: Array<{ name: string; messages: string[] }> = [];
+    const channel = (id: string) => ({
+      id,
+      isSendable: () => true,
+      messages: {},
+      threads: {},
+      send: (payload: { content?: string }) => {
+        sent.push({ channel: id, payload });
+        return Promise.resolve({
+          id: `m${sent.length}`,
+          startThread: (o: { name: string }) => {
+            const t = { name: o.name, messages: [] as string[] };
+            threads.push(t);
+            return Promise.resolve({
+              id: `t${threads.length}`,
+              send: (p: { content: string }) => (t.messages.push(p.content), Promise.resolve()),
+            });
+          },
+        });
+      },
+    });
+    const thread = {
+      isThread: () => true,
+      archived: true,
+      setArchived: () => Promise.resolve(),
+      send: (p: { content: string; allowedMentions: unknown }) => (
+        sent.push({ channel: 'THREAD', payload: p }),
+        Promise.resolve()
+      ),
+    };
+    const guild = {
+      channels: { fetch: (id: string) => Promise.resolve(id.startsWith('t') ? thread : channel(id)) },
+    };
+    const store = new ResourceStore(env.db);
+    if (withChannel) store.set(G, 'channel:predictions', 'text', 'PRED');
+    return { sent, threads, store, client: { guilds: { fetch: () => Promise.resolve(guild) } } };
+  }
+
+  it('posts the card in #predictions with a discussion thread and records it', async () => {
+    const { env, fc, trackers, q } = setup();
+    const d = discord(env);
+    const ctx = {
+      db: env.db,
+      cfg: env.cfg,
+      settings: env.settings,
+      store: d.store,
+      client: d.client,
+      forecasts: fc,
+      intelligence: { pipeline: { trackers } },
+    } as never;
+    const x = q();
+    expect(fc.unpublished(G).map((u) => u.id)).toEqual([x.id]);
+    const r = await publishQuestion(ctx, x, 'ELSEWHERE');
+    expect(r).toEqual({ channelId: 'PRED', messageId: 'm1', threadId: 't1' });
+    expect(d.threads[0]!.name).toMatch(new RegExp(`^#${x.id} · Will a humanoid robot`));
+    expect(d.threads[0]!.name.length).toBeLessThanOrEqual(100);
+    expect(d.threads[0]!.messages[0]).toMatch(/Discuss question/);
+    expect(fc.get(x.id)).toMatchObject({ channel_id: 'PRED', message_id: 'm1', thread_id: 't1' });
+    expect(fc.unpublished(G)).toEqual([]);
+    expect(d.sent[0]!.payload.allowedMentions).toEqual({ parse: [] });
+    await notifyThread(ctx, fc.get(x.id)!, '**Resolved: YES**');
+    expect(d.sent.at(-1)).toMatchObject({ channel: 'THREAD', payload: { allowedMentions: { parse: [] } } });
+  });
+
+  it('falls back to the given channel when #predictions does not exist, and threads can be turned off', async () => {
+    const { env, fc, trackers, q } = setup();
+    const d = discord(env, false);
+    env.settings.update(G, (s) => (s.community.forecasts.threads = false));
+    const ctx = {
+      db: env.db,
+      cfg: env.cfg,
+      settings: env.settings,
+      store: d.store,
+      client: d.client,
+      forecasts: fc,
+      intelligence: { pipeline: { trackers } },
+    } as never;
+    expect(await publishQuestion(ctx, q(), 'HERE')).toEqual({
+      channelId: 'HERE',
+      messageId: 'm1',
+      threadId: null,
+    });
+    expect(
+      await publishQuestion(ctx, q({ title: 'Will this second question have nowhere to go?' }), null),
+    ).toBeNull();
+  });
+
+  it('defaults to #predictions with threads; posting is staff-only', () => {
+    expect(communitySettingsSchema.parse({}).forecasts).toEqual({ channel: 'predictions', threads: true });
+    expect(requiredLevel('predict', 'post')).toBe('moderator');
   });
 });
 

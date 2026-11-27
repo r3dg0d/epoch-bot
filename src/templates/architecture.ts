@@ -167,7 +167,13 @@ export const CATEGORIES: CategorySpec[] = [
       }),
       text('space-exploration', 'Spaceflight, astronomy, and astrobiology.'),
       text('emerging-technologies', 'Quantum computing, fusion, nanotech, materials.'),
-      text('predictions', 'Forecasts — clearly labelled as predictions.'),
+      // Optional (not in the standard preset's list): `/setup update enable:predictions`. Read-only at the top
+      // level (EPOCH posts question cards); members predict with buttons and discuss in each card's thread.
+      text(
+        'predictions',
+        'EPOCH Forecasts: one card per question. Predict with the button and discuss in each card’s thread. Brier-scored, no money.',
+        { access: 'feed' },
+      ),
     ],
   },
   {

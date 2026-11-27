@@ -110,6 +110,13 @@ export const communitySettingsSchema = z.object({
       maxApplicationsPer30Days: z.number().int().min(1).max(20).default(2),
     })
     .default({ enabled: true, reviewChannel: 'staff-chat', maxApplicationsPer30Days: 2 }),
+  /** EPOCH Forecasts: where question cards are published, each with a discussion thread. */
+  forecasts: z
+    .object({
+      channel: z.string().max(40).default('predictions'),
+      threads: z.boolean().default(true),
+    })
+    .prefault({}),
   /** r/TheNextEpoch through EPOCH Bridge (Devvit). Off until the Bridge is installed and configured. */
   reddit: z
     .object({

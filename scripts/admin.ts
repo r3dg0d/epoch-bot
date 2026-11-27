@@ -11,11 +11,18 @@
  *   epoch-admin bluesky verify                check the stored Bluesky app password (no post is made)
  *   epoch-admin bluesky test-draft            create one UNPUBLISHED test draft in the review channel
  *   epoch-admin reddit-webhook [--print-secret] find or create the EPOCH Bridge webhook in the ingest channel
+ *   epoch-admin enable <channel-key> [--yes]    add an optional template channel (e.g. predictions) and its guide
+ *   epoch-admin forecasts publish [--yes]     post cards (with threads) for open questions not posted yet
  *   epoch-admin invite <source...> [--yes]    permanent tracked invite per recruitment source (→ #welcome)
  *
  * Guild: --guild <id>, or the only guild EPOCH is in. On NixOS run it through the `epoch-admin` wrapper,
  * which starts it as the service user with the service's environment.
  */
+import type { AppContext } from '../src/context.js';
+import { publishQuestion } from '../src/forecast/observatory.js';
+import { ForecastService } from '../src/forecast/service.js';
+import { enableableKeys } from '../src/provisioning/presets.js';
+import { Trackers } from '../src/research/trackers.js';
 import { readFileSync } from 'node:fs';
 import { Client, Events, GatewayIntentBits } from 'discord.js';
 import { CommunityHub } from '../src/community/hub.js';
@@ -49,7 +56,7 @@ const [cmd, ...rest] = positional;
 const YES = flag('--yes');
 const ACTOR = 'epoch-admin';
 
-const USAGE = `usage: epoch-admin <status | repair [--yes] | init <channel-key...> [--yes] | announcement refresh [--yes] | invite <source...> [--yes] | bluesky verify|test-draft | backup> [--guild <id>]`;
+const USAGE = `usage: epoch-admin <status | repair [--yes] | init <channel-key...> [--yes] | announcement refresh [--yes] | invite <source...> [--yes] | enable <key> [--yes] | forecasts publish [--yes] | bluesky verify|test-draft | backup> [--guild <id>]`;
 if (!cmd || flag('--help')) {
   console.log(USAGE);
   process.exit(cmd ? 0 : 2);
@@ -261,6 +268,74 @@ try {
       console.log(
         flag('--print-secret') ? hook.url : `webhook ${hook.id} (re-run with --print-secret to show its URL)`,
       );
+      break;
+    }
+    case 'enable': {
+      const key = rest[0];
+      if (!key || !enableableKeys().includes(key))
+        throw new Error('usage: epoch-admin enable <category-or-channel-key> [--yes]');
+      const before = settings.get(guildId).extras;
+      if (YES && !before.includes(key)) settings.update(guildId, (st) => void st.extras.push(key));
+      const { plan, desired } = await provisioning.prepare(gw, { mode: 'repair' });
+      if (!YES) {
+        // Show what enabling would do; the setting is always restored afterwards.
+        settings.update(guildId, (st) => void (st.extras.includes(key) || st.extras.push(key)));
+        try {
+          console.log(summarizePlan((await provisioning.prepare(gw, { mode: 'repair' })).plan));
+        } finally {
+          settings.update(guildId, (st) => void (st.extras = before));
+        }
+        console.log('\nPlan only. Re-run with --yes to apply.');
+        break;
+      }
+      console.log(summarizePlan(plan));
+      if (plan.blockers.length) throw new Error('Blockers present; not applying.');
+      const report = plan.steps.length ? await provisioning.apply(gw, plan, desired, ACTOR) : null;
+      audit(guildId, 'setup.update', {
+        enable: key,
+        steps: plan.steps.length,
+        status: report?.status ?? 'no-op',
+      });
+      const chId = provisioning.store.channelId(guildId, key);
+      if (chId) {
+        const igw = new DiscordInitGateway(guild);
+        const r = await init.execute(igw, await init.plan(igw, 'channel', { channelId: chId }), ACTOR);
+        console.log(`guide: created ${r.created} · updated ${r.updated} · pinned ${r.pinned}`);
+      }
+      const { plan: after } = await provisioning.prepare(gw, { mode: 'repair' });
+      console.log(`${report?.status ?? 'nothing to apply'} · remaining drift ${after.steps.length}`);
+      break;
+    }
+    case 'forecasts': {
+      if (rest[0] !== 'publish') throw new Error('usage: epoch-admin forecasts publish [--yes]');
+      const fc = new ForecastService(db);
+      const ctx = {
+        db,
+        cfg,
+        settings,
+        store: provisioning.store,
+        client: ready,
+        forecasts: fc,
+        community: hub,
+        intelligence: { pipeline: { trackers: new Trackers(db) } },
+      } as unknown as AppContext;
+      const todo = fc.unpublished(guildId);
+      if (!YES) {
+        for (const q of todo) console.log(`would post #${q.id} ${q.title}`);
+        console.log(
+          `\n${todo.length} question(s). Re-run with --yes to post them in #${settings.get(guildId).community.forecasts.channel}.`,
+        );
+        break;
+      }
+      for (const q of todo) {
+        const r = await publishQuestion(ctx, q);
+        if (!r)
+          throw new Error(
+            `No #${settings.get(guildId).community.forecasts.channel} channel — run \`epoch-admin enable predictions --yes\` first.`,
+          );
+        audit(guildId, 'forecast.post', { question: q.id });
+        console.log(`#${q.id} posted ${r.threadId ? 'with thread' : '(no thread)'}`);
+      }
       break;
     }
     case 'invite': {

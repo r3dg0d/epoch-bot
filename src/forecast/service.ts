@@ -22,6 +22,7 @@ export interface Question {
   resolved_by: string | null;
   channel_id: string | null;
   message_id: string | null;
+  thread_id: string | null;
   created_at: number;
   resolved_at: number | null;
 }
@@ -85,12 +86,21 @@ export class ForecastService {
     );
   }
 
-  setMessage(id: number, channelId: string, messageId: string): void {
-    this.db.run('UPDATE forecast_questions SET channel_id = ?, message_id = ? WHERE id = ?', [
+  setMessage(id: number, channelId: string, messageId: string, threadId: string | null = null): void {
+    this.db.run('UPDATE forecast_questions SET channel_id = ?, message_id = ?, thread_id = ? WHERE id = ?', [
       channelId,
       messageId,
+      threadId,
       id,
     ]);
+  }
+
+  /** Open questions that have no public card yet. */
+  unpublished(guildId: string): Question[] {
+    return this.db.all<Question>(
+      "SELECT * FROM forecast_questions WHERE guild_id = ? AND status = 'open' AND message_id IS NULL ORDER BY id",
+      [guildId],
+    );
   }
 
   /** Record (or update) a member's forecast. Only while the question is open and before its close date. */

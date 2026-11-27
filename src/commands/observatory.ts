@@ -12,7 +12,15 @@ import {
   type SlashCommandSubcommandBuilder,
 } from 'discord.js';
 import type { AppContext } from '../context.js';
-import { card, overview, refreshCard, technology, timeline } from '../forecast/observatory.js';
+import {
+  card,
+  notifyThread,
+  overview,
+  publishQuestion,
+  refreshCard,
+  technology,
+  timeline,
+} from '../forecast/observatory.js';
 import { leaderboardView } from '../forecast/render.js';
 import { UNINFORMED_BRIER } from '../forecast/scoring.js';
 import { validateUrl } from '../community/socials.js';
@@ -112,7 +120,7 @@ export const predictCommand: Command = {
     .addSubcommand((s) =>
       s
         .setName('create')
-        .setDescription('[Staff] Post a new forecast question in this channel')
+        .setDescription('[Staff] Create a forecast question (posted in #predictions with a thread)')
         .addStringOption((o) =>
           o
             .setName('question')
@@ -136,6 +144,9 @@ export const predictCommand: Command = {
             .setRequired(true),
         )
         .addStringOption(trackerOpt(false)),
+    )
+    .addSubcommand((s) =>
+      qid(s.setName('post').setDescription('[Staff] Post an existing question card (in #predictions)')),
     )
     .addSubcommand((s) =>
       qid(s.setName('resolve').setDescription('[Staff] Resolve a question against a cited source'))
@@ -269,13 +280,46 @@ export const predictCommand: Command = {
           createdBy: i.user.id,
         });
         audit(ctx, gid, i.user.id, 'forecast.create', { question: q.id, tracker });
-        const msg = await i.reply({ ...card(ctx, q), allowedMentions: { parse: [] }, withResponse: true });
-        const m = msg.resource?.message;
-        if (m) fc.setMessage(q.id, m.channelId, m.id);
-        return;
+        await i.deferReply({ flags: MessageFlags.Ephemeral });
+        const posted = await publishQuestion(ctx, q, i.channelId);
+        return reply(
+          i,
+          ok(
+            ctx,
+            `Question #${q.id} created`,
+            posted
+              ? `Posted: https://discord.com/channels/${gid}/${posted.channelId}/${posted.messageId}${posted.threadId ? ' (with a discussion thread)' : ''}`
+              : 'Created, but no channel was available to post it in.',
+          ),
+        );
       }
       const q = getQ();
       if (!q) return replyError(ctx, i, 'Unknown question.');
+      if (sub === 'post') {
+        if (q.status !== 'open') return replyError(ctx, i, 'Only open questions can be posted.');
+        if (
+          q.channel_id &&
+          q.message_id &&
+          (await ctx.community.messageExists(gid, q.channel_id, q.message_id))
+        )
+          return replyError(
+            ctx,
+            i,
+            `Already posted: https://discord.com/channels/${gid}/${q.channel_id}/${q.message_id}`,
+          );
+        await i.deferReply({ flags: MessageFlags.Ephemeral });
+        const posted = await publishQuestion(ctx, q, i.channelId);
+        if (!posted) return replyError(ctx, i, 'No channel was available to post it in.');
+        audit(ctx, gid, i.user.id, 'forecast.post', { question: q.id });
+        return reply(
+          i,
+          ok(
+            ctx,
+            `Question #${q.id} posted`,
+            `https://discord.com/channels/${gid}/${posted.channelId}/${posted.messageId}`,
+          ),
+        );
+      }
       if (sub === 'resolve') {
         const outcome = i.options.getString('outcome', true) === 'yes' ? 1 : 0;
         const source = validateUrl(i.options.getString('source', true));
@@ -289,6 +333,11 @@ export const predictCommand: Command = {
         if (!r.ok) return replyError(ctx, i, r.reason);
         audit(ctx, gid, i.user.id, 'forecast.resolve', { question: q.id, outcome, source });
         await refreshCard(ctx, q);
+        await notifyThread(
+          ctx,
+          q,
+          `**Resolved: ${outcome ? 'YES' : 'NO'}** — source: <${source}>. ${r.scored} forecaster(s) scored; see \`/predict leaderboard\`.`,
+        );
         return reply(
           i,
           ok(
@@ -303,6 +352,11 @@ export const predictCommand: Command = {
           return replyError(ctx, i, 'This question is already settled.');
         audit(ctx, gid, i.user.id, 'forecast.annul', { question: q.id });
         await refreshCard(ctx, q);
+        await notifyThread(
+          ctx,
+          q,
+          `**Annulled** — this question will not be scored. Reason: ${sanitizeInline(i.options.getString('reason', true))}`,
+        );
         return reply(i, ok(ctx, `Question #${q.id} annulled`, 'It will not be scored.'));
       }
       return replyError(ctx, i, 'Unknown subcommand.');

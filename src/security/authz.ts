@@ -183,6 +183,7 @@ export const COMMAND_LEVELS: Record<string, Level> = {
   'predict.create': 'moderator',
   'predict.resolve': 'moderator',
   'predict.annul': 'moderator',
+  'predict.post': 'moderator',
 };
 
 export function requiredLevel(command: string, sub?: string | null): Level {
