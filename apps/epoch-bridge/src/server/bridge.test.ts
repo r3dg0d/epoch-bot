@@ -1,0 +1,186 @@
+// MOCKED: no Reddit, Discord or network access. Run with `npm test`.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { commentCreated, deliver, heartbeat, postCreated, WEBHOOK_RE } from './events.ts';
+import { publishEnvelope, type PublishDeps } from './publish.ts';
+import { EVENT_PREFIX, PUBLISH_PREFIX, open, seal, validateEvent } from './protocol.ts';
+
+const SECRET = 'bridge-test-secret-0123456789abcdef-XYZ';
+const SUB = { id: 't5_abc12', name: 'TheNextEpoch' };
+const NOW = Date.UTC(2026, 10, 27, 12);
+const HOOK = 'https://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz0123456789ABCD';
+const post = {
+  id: 't3_abc123',
+  title: 'Partial reprogramming in mice',
+  selftext: 'x'.repeat(500),
+  permalink: '/r/TheNextEpoch/comments/abc123/partial/',
+  thumbnail: 'https://i.redd.it/a.png',
+  nsfw: false,
+  isSpoiler: false,
+  spam: false,
+  deleted: false,
+  createdAt: NOW / 1000,
+  linkFlair: { text: 'Research' },
+};
+
+test('new posts become minimal, valid events; spam and deleted posts produce nothing', () => {
+  const ev = postCreated(post, 'futurist42', SUB, NOW)!;
+  assert.equal(validateEvent(ev).ok, true);
+  assert.equal(ev.id, 'post.created:t3_abc123');
+  assert.equal(ev.data.createdAt, NOW);
+  assert.ok(String(ev.data.preview).length <= 300);
+  assert.equal(postCreated({ ...post, spam: true }, 'x', SUB, NOW), null);
+  assert.equal(postCreated({ ...post, deleted: true }, 'x', SUB, NOW), null);
+  const nsfw = postCreated({ ...post, nsfw: true }, 'x', SUB, NOW)!;
+  assert.equal(nsfw.data.preview, null);
+  assert.equal(nsfw.data.thumbnail, null);
+  assert.equal(
+    postCreated({ ...post, thumbnail: 'https://evil.example/x.png' }, 'x', SUB, NOW)!.data.thumbnail,
+    null,
+  );
+  assert.equal(
+    validateEvent(
+      commentCreated(
+        { id: 'c1', postId: 'abc123', body: 'hi', permalink: '/r/TheNextEpoch/comments/abc123/x/c1/' },
+        'a',
+        SUB,
+        NOW,
+      ),
+    ).ok,
+    true,
+  );
+});
+
+test('delivery only targets Discord webhooks, disables mentions and retries rate limits', async () => {
+  assert.equal(WEBHOOK_RE.test('https://evil.example/api/webhooks/1/2'), false);
+  assert.deepEqual(
+    await deliver(heartbeat(SUB, NOW, 'x'), { webhookUrl: 'https://evil.example/hook', secret: SECRET }, () =>
+      Promise.reject(new Error('no')),
+    ),
+    {
+      ok: false,
+      retryable: false,
+      error: 'webhook URL is not a Discord webhook',
+    },
+  );
+  const bodies: string[] = [];
+  let n = 0;
+  const http = (_url: string, init: RequestInit) => {
+    bodies.push(init.body as string);
+    n++;
+    return Promise.resolve(
+      n === 1
+        ? new Response(JSON.stringify({ retry_after: 0.01 }), { status: 429 })
+        : new Response('{}', { status: 200 }),
+    );
+  };
+  const r = await deliver(heartbeat(SUB, NOW, 'x'), { webhookUrl: HOOK, secret: SECRET }, http, () =>
+    Promise.resolve(),
+  );
+  assert.deepEqual(r, { ok: true });
+  assert.equal(n, 2);
+  const sent = JSON.parse(bodies[1]!) as { content: string; allowed_mentions: unknown };
+  assert.deepEqual(sent.allowed_mentions, { parse: [] });
+  const opened = await open(EVENT_PREFIX, sent.content, [SECRET], {
+    now: NOW,
+    windowMs: 60_000,
+    maxLength: 1900,
+  });
+  assert.equal(opened.ok, true);
+  const gone = await deliver(heartbeat(SUB, NOW, 'x'), { webhookUrl: HOOK, secret: SECRET }, () =>
+    Promise.resolve(new Response('', { status: 404 })),
+  );
+  assert.deepEqual(gone, { ok: false, retryable: false, error: 'HTTP 404' });
+});
+
+function deps(over: Partial<PublishDeps> = {}) {
+  const store = new Map<string, string>();
+  const locks = new Set<string>();
+  const posts: string[] = [];
+  const d: PublishDeps = {
+    secrets: [SECRET],
+    subredditName: 'TheNextEpoch',
+    now: NOW,
+    getKey: (k) => Promise.resolve(store.get(k) ?? null),
+    setKey: (k, v) => Promise.resolve(void store.set(k, v)),
+    claim: (k) => Promise.resolve(locks.has(k) ? false : (locks.add(k), true)),
+    release: (k) => Promise.resolve(void locks.delete(k)),
+    flairId: (t) => Promise.resolve(t === 'Research' ? 'flair-1' : null),
+    submit: (o) => {
+      posts.push(`${o.title}|${o.flairId ?? ''}`);
+      return Promise.resolve({ id: 't3_new1', permalink: '/r/TheNextEpoch/comments/new1/t/' });
+    },
+    ...over,
+  };
+  return { d, posts, locks };
+}
+const req = (over: Record<string, unknown> = {}) => ({
+  v: 1,
+  key: `600000000000000006:5:${NOW}`,
+  subreddit: 'TheNextEpoch',
+  title: 'Title',
+  body: 'Body',
+  flair: 'Research',
+  ts: NOW,
+  ...over,
+});
+
+test('publishes a signed request once, with flair, and returns the existing post on repeat', async () => {
+  const { d, posts } = deps();
+  const code = await seal(PUBLISH_PREFIX, SECRET, req(), NOW);
+  const first = await publishEnvelope(code, d);
+  assert.equal(first.status, 'published');
+  const again = await publishEnvelope(code, d);
+  assert.equal(again.status, 'existing');
+  assert.deepEqual(posts, ['Title|flair-1']);
+});
+
+test('rejects forged, expired, foreign-subreddit and malformed requests', async () => {
+  const { d, posts } = deps();
+  assert.equal(
+    (
+      await publishEnvelope(
+        await seal(PUBLISH_PREFIX, 'attacker-secret-attacker-secret-12345', req(), NOW),
+        d,
+      )
+    ).status,
+    'rejected',
+  );
+  assert.deepEqual(
+    await publishEnvelope(await seal(PUBLISH_PREFIX, SECRET, req(), NOW - 25 * 3_600_000), d),
+    {
+      status: 'rejected',
+      reason: 'outside time window',
+    },
+  );
+  const foreign = await publishEnvelope(
+    await seal(PUBLISH_PREFIX, SECRET, req({ subreddit: 'SomeoneElse' }), NOW),
+    d,
+  );
+  assert.equal(foreign.status, 'rejected');
+  assert.equal(
+    (await publishEnvelope(await seal(PUBLISH_PREFIX, SECRET, req({ extra: 1 }), NOW), d)).status,
+    'rejected',
+  );
+  assert.equal((await publishEnvelope('not a code', d)).status, 'rejected');
+  assert.deepEqual(posts, []);
+});
+
+test('a failed submit releases the lock so a retry can succeed, and concurrent attempts are refused', async () => {
+  let fail = true;
+  const { d, locks } = deps({
+    submit: () =>
+      fail
+        ? Promise.reject(new Error('RATELIMIT'))
+        : Promise.resolve({ id: 't3_x', permalink: '/r/TheNextEpoch/comments/x/t/' }),
+  });
+  const code = await seal(PUBLISH_PREFIX, SECRET, req(), NOW);
+  const r1 = await publishEnvelope(code, d);
+  assert.equal(r1.status, 'failed');
+  assert.equal(locks.size, 0);
+  fail = false;
+  assert.equal((await publishEnvelope(code, d)).status, 'published');
+  const { d: d2, locks: l2 } = deps();
+  l2.add(req().key);
+  assert.equal((await publishEnvelope(code, d2)).status, 'busy');
+});

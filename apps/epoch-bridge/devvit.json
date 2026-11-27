@@ -1,0 +1,75 @@
+{
+  "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
+  "name": "epoch-bridge",
+  "server": {
+    "dir": "dist/server",
+    "entry": "index.cjs"
+  },
+  "triggers": {
+    "onAppInstall": "/internal/triggers/on-app-install",
+    "onPostCreate": "/internal/triggers/on-post-create",
+    "onPostDelete": "/internal/triggers/on-post-delete",
+    "onCommentCreate": "/internal/triggers/on-comment-create"
+  },
+  "scheduler": {
+    "tasks": {
+      "epoch-heartbeat": {
+        "endpoint": "/internal/scheduler/heartbeat",
+        "cron": "*/30 * * * *"
+      }
+    }
+  },
+  "menu": {
+    "items": [
+      {
+        "label": "Publish EPOCH draft",
+        "description": "Publish a post that an administrator approved in EPOCH (paste the signed code).",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/publish-draft"
+      }
+    ]
+  },
+  "forms": {
+    "publishDraft": "/internal/form/publish-draft-submit"
+  },
+  "settings": {
+    "global": {
+      "discordWebhookUrl": {
+        "type": "string",
+        "label": "Discord webhook URL (EPOCH's private staff channel)",
+        "isSecret": true
+      },
+      "signingSecret": {
+        "type": "string",
+        "label": "EPOCH signing secret",
+        "isSecret": true
+      },
+      "signingSecretPrevious": {
+        "type": "string",
+        "label": "Previous EPOCH signing secret (only during rotation)",
+        "isSecret": true
+      }
+    },
+    "subreddit": {
+      "sendComments": {
+        "type": "boolean",
+        "label": "Also report new comments to EPOCH",
+        "helpText": "Off by default. EPOCH only posts comment notifications if its own setting is also on.",
+        "defaultValue": false
+      }
+    }
+  },
+  "permissions": {
+    "reddit": true,
+    "redis": true,
+    "http": {
+      "enable": true,
+      "domains": ["discord.com"]
+    }
+  },
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite build --watch"
+  }
+}
