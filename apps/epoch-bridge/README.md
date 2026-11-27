@@ -1,5 +1,7 @@
 # EPOCH Bridge
 
+*Reddit app name: `thenextepochai` (posts appear as u/thenextepochai).*
+
 **EPOCH Bridge connects r/TheNextEpoch with The Next Epoch's Discord community.** It is a small moderator
 tool built for one community: ours. It does two things:
 
@@ -90,4 +92,4 @@ npx devvit playtest  # in a private test subreddit (fewer than 200 members)
 
 Questions or problems: message the moderators of r/TheNextEpoch.
 
-Terms: [TERMS.md](TERMS.md) · Privacy: [PRIVACY.md](PRIVACY.md)
+Terms: [TERMS.md](TERMS.md) ([wiki](https://www.reddit.com/r/TheNextEpoch/wiki/epoch-bridge/terms)) · Privacy: [PRIVACY.md](PRIVACY.md) ([wiki](https://www.reddit.com/r/TheNextEpoch/wiki/epoch-bridge/privacy))

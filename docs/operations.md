@@ -139,7 +139,7 @@ Reddit content is untrusted: it is escaped, never executed, and **never sent to 
 cd ~/Projects/epoch-bot/apps/epoch-bridge
 npm install && npm run check && npm run build
 npx devvit login --copy-paste        # browser authentication as TheNextEpochBot (or your moderator account)
-npx devvit upload                    # first upload reserves the app name "epoch-bridge"
+npx devvit upload                    # first upload reserves the app name (ours: "thenextepochai")
 npx devvit playtest <test-subreddit> # optional: private test subreddit with fewer than 200 members
 sudo epoch-reddit-bridge-setup       # creates the webhook + signing secret, shows them once
 npx devvit settings set signingSecret
@@ -148,8 +148,9 @@ npx devvit publish                   # unlisted review — the documented route 
 npx devvit install r/TheNextEpoch
 ```
 
-Reddit reviews the app because it uses HTTP fetch; the README, Terms (`TERMS.md`) and Privacy Policy
-(`PRIVACY.md`) must be linked in the app's details form. Then in Discord:
+Reddit reviews the app because it uses HTTP fetch; the README, Terms and Privacy Policy must be linked in the
+app's details form. They are published as r/TheNextEpoch wiki pages `epoch-bridge/terms` and
+`epoch-bridge/privacy` (source: `apps/epoch-bridge/wiki/`). Then in Discord:
 
 ```text
 /setup update enable:reddit-feed              (creates the public #reddit-feed channel)
@@ -200,6 +201,6 @@ joins through the platform-specific tracked invites.
 
 - Reddit → Discord and Discord → Reddit need EPOCH Bridge to be uploaded, reviewed and installed (manual steps above).
 - Direct Discord → Reddit publishing needs Reddit's limited-access External Endpoints; until then a moderator pastes a code.
-- Posts made through the Bridge appear as the app account (`u/epoch-bridge`), not as a person.
+- Posts made through the Bridge appear as the app account (`u/thenextepochai`), not as a person.
 - Reddit statistics are limited to what Devvit exposes (member count); comment activity is only counted when enabled.
 - X publishing is disabled until authorized API access exists; Grivio has no publishing API.

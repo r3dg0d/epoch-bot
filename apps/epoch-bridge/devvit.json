@@ -1,6 +1,6 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
-  "name": "epoch-bridge",
+  "name": "thenextepochai",
   "server": {
     "dir": "dist/server",
     "entry": "index.cjs"
@@ -65,11 +65,16 @@
     "redis": true,
     "http": {
       "enable": true,
-      "domains": ["discord.com"]
+      "domains": [
+        "discord.com"
+      ]
     }
   },
   "scripts": {
     "build": "vite build",
     "dev": "vite build --watch"
+  },
+  "dev": {
+    "subreddit": "thenextepochai_dev"
   }
 }
