@@ -32,6 +32,8 @@ import { RateLimiter } from './security/rateLimit.js';
 import { ActionTokens } from './security/tokens.js';
 import { backupDatabase } from './services/backup.js';
 import { startHeartbeat } from './services/heartbeat.js';
+import { ForecastService } from './forecast/service.js';
+import { refreshCard } from './forecast/observatory.js';
 import { createLogger } from './services/logger.js';
 import { runRetention } from './services/retention.js';
 import { KeyedMutex } from './services/retry.js';
@@ -165,6 +167,7 @@ async function main() {
     mutex,
   );
   intelligence.pipeline.onBreakthrough = (guildId, item) => community.onBreakthrough(guildId, item);
+  const forecasts = new ForecastService(db);
   const ctx: AppContext = {
     cfg,
     db,
@@ -204,6 +207,7 @@ async function main() {
     )),
     mutex,
     community,
+    forecasts,
     startedAt: Date.now(),
   };
 
@@ -228,7 +232,7 @@ async function main() {
     const ch = await (await client.guilds.fetch(guildId)).channels.fetch(chId);
     if (ch?.isSendable())
       await ch.send({
-        embeds: [ok(ctx, '◈ DAILY DISCUSSION', engagement.pickTopic(guildId))],
+        embeds: [ok(ctx, '◈ DAILY DISCUSSION', engagement.pickTopic(guildId).q)],
         allowedMentions: { parse: [] },
       });
   });
@@ -249,6 +253,8 @@ async function main() {
           .catch((err: unknown) => log.warn({ err }, 'platform check failed'));
     }
     if (Date.now() - lastPlatformCheck > 3_600_000) lastPlatformCheck = Date.now();
+    // Forecast questions past their close date stop accepting predictions; refresh their public cards.
+    for (const q of forecasts.closeDue()) await refreshCard(ctx, q).catch(() => undefined);
   });
   scheduler.register('community:daily', async (guildId) => {
     community.reddit.prune(90);
@@ -290,6 +296,10 @@ async function main() {
         const seeded = community.seed(g.id);
         scheduler.ensure(g.id, 'community:daily', '5 0 * * *', community.tz);
         const invites = await community.syncInvites(g);
+        // Research trackers: apply improved built-in keywords, then drop milestones that never matched.
+        intelligence.pipeline.trackers.ensure(g.id);
+        const corrected = intelligence.pipeline.trackers.reconcile(g.id);
+        if (corrected.length) log.info({ guildId: g.id, corrected }, 'tracker milestones corrected');
         // Bumps made while EPOCH was offline: record them quietly at their real time (idempotent).
         const missedBumps = await community.rescanBumps(g.id).catch(() => 0);
         if (missedBumps) log.info({ guildId: g.id, missedBumps }, 'recovered bumps from #bump history');

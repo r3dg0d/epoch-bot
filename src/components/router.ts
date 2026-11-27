@@ -21,6 +21,8 @@ import { applyConfirmedExpressions } from '../expressions/commands.js';
 import { enableLockdown } from '../commands/moderation.js';
 import { analyzeItem, itemLine } from '../commands/intelligence.js';
 import { defer, freshActor, logTo, ok, reply, replyError, warn } from '../commands/util.js';
+import { refreshCard, technology } from '../forecast/observatory.js';
+import { parseProbability } from '../forecast/scoring.js';
 import { publicationAction } from '../commands/publish.js';
 import { revertCase } from '../moderation/actions.js';
 import { atLeast } from '../security/authz.js';
@@ -88,6 +90,7 @@ export async function handleButton(ctx: AppContext, i: ButtonInteraction<'cached
     }
   }
   if (p.ns === 'promo' || p.ns === 'partner' || p.ns === 'cdash') return handleCommunityButton(ctx, i, p);
+  if (p.ns === 'predict') return handlePredictButton(ctx, i, p.action, intArg(p, 0));
   if (p.ns === 'pub' && ['approve', 'discard', 'retry', 'handoff'].includes(p.action))
     return handlePublicationButton(
       ctx,
@@ -118,6 +121,50 @@ async function handlePublicationButton(
   if (!d || d.guildId !== i.guildId) return replyError(ctx, i, 'Unknown draft.');
   await defer(i);
   return publicationAction(ctx, i, action, d.id, version);
+}
+
+/** Forecast question buttons: open the prediction form, or show the member's current forecast. */
+async function handlePredictButton(
+  ctx: AppContext,
+  i: ButtonInteraction<'cached'>,
+  action: string,
+  id: number | null,
+) {
+  ctx.forecasts.closeDue();
+  const q = id !== null ? ctx.forecasts.get(id) : undefined;
+  if (!q || q.guild_id !== i.guildId) return replyError(ctx, i, 'Unknown question.');
+  const mine = ctx.forecasts.latest(q.id, i.user.id);
+  if (action === 'mine')
+    return reply(
+      i,
+      ok(
+        ctx,
+        `Your forecast · #${q.id}`,
+        mine === null ? 'You have not predicted this question yet.' : `**${Math.round(mine * 100)}%** YES`,
+      ),
+    );
+  if (action !== 'open') return replyError(ctx, i, 'Unknown control.');
+  if (q.status !== 'open' || Date.now() >= q.close_at)
+    return replyError(ctx, i, 'This question is closed for predictions.');
+  const verified = ctx.store.roleId(i.guildId, 'verified');
+  if (verified && !i.member.roles.cache.has(verified))
+    return replyError(ctx, i, 'Verify your account first.');
+  return i.showModal(
+    new ModalBuilder()
+      .setCustomId(CID.predictModal(q.id))
+      .setTitle(`Forecast #${q.id}`.slice(0, 45))
+      .addComponents(
+        new ActionRowBuilder<TextInputBuilder>().addComponents(
+          new TextInputBuilder()
+            .setCustomId('probability')
+            .setLabel('Probability of YES (1–99 %)')
+            .setPlaceholder(mine === null ? 'e.g. 65' : `currently ${Math.round(mine * 100)}`)
+            .setStyle(TextInputStyle.Short)
+            .setRequired(true)
+            .setMaxLength(6),
+        ),
+      ),
+  );
 }
 
 async function handleToken(
@@ -381,6 +428,11 @@ async function handleEin(ctx: AppContext, i: ButtonInteraction<'cached'>, action
 }
 
 export async function handleSelect(ctx: AppContext, i: StringSelectMenuInteraction<'cached'>) {
+  if (i.customId === CID.observatoryView) {
+    const v = technology(ctx, i.guildId, i.values[0] ?? '');
+    if (!v) return replyError(ctx, i, 'Unknown technology.');
+    return i.update({ ...v, allowedMentions: { parse: [] } });
+  }
   const allowed = SELECTABLE[i.customId];
   if (!allowed) return replyError(ctx, i, 'Unknown menu.');
   const rl = ctx.limiter.hit(`roles:${i.guildId}:${i.user.id}`, 8, 60_000);
@@ -412,6 +464,26 @@ export async function handleModal(ctx: AppContext, i: ModalSubmitInteraction<'ca
   if (!p) return replyError(ctx, i, 'Unknown form.');
   if (p.ns === 'verify' && p.action === 'modal' && p.args[0]) return submitTextChallenge(ctx, i, p.args[0]);
   if (p.ns === 'partner') return handleCommunityModal(ctx, i, p);
+  if (p.ns === 'predict' && p.action === 'modal') {
+    const q = ctx.forecasts.get(intArg(p, 0) ?? -1);
+    if (!q || q.guild_id !== i.guildId) return replyError(ctx, i, 'Unknown question.');
+    const rl = ctx.limiter.hit(`predict:${i.guildId}:${i.user.id}`, 20, 3_600_000);
+    if (!rl.ok) return replyError(ctx, i, 'You are updating predictions very quickly — try again later.');
+    const prob = parseProbability(i.fields.getTextInputValue('probability'));
+    if (prob === null)
+      return replyError(ctx, i, 'Enter a probability between 1 and 99 (for example 70 or 70%).');
+    const r = ctx.forecasts.predict(q.id, i.user.id, prob);
+    if (!r.ok) return replyError(ctx, i, r.reason);
+    await refreshCard(ctx, q);
+    return reply(
+      i,
+      ok(
+        ctx,
+        `Prediction recorded · #${q.id}`,
+        `**${Math.round(prob * 100)}%** YES${r.previous !== null ? ` (was ${Math.round(r.previous * 100)}%)` : ''}. You can update it until the question closes.`,
+      ),
+    );
+  }
   if (p.ns === 'ein' && p.action === 'reportmodal') {
     const id = intArg(p, 0);
     const item = id !== null ? ctx.research.item(i.guildId, id) : undefined;

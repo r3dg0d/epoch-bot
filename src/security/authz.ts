@@ -179,6 +179,10 @@ export const COMMAND_LEVELS: Record<string, Level> = {
   bluesky: 'admin',
   publish: 'admin',
   'reddit-admin': 'admin',
+  // Forecasts: members predict; staff create/resolve/annul (re-checked in the command)
+  'predict.create': 'moderator',
+  'predict.resolve': 'moderator',
+  'predict.annul': 'moderator',
 };
 
 export function requiredLevel(command: string, sub?: string | null): Level {

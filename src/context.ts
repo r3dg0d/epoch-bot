@@ -6,6 +6,7 @@ import type { Database } from './database/db.js';
 import type { CommunityHub } from './community/hub.js';
 import type { EmojiService } from './emojis/commands.js';
 import type { ExpressionService } from './expressions/commands.js';
+import type { ForecastService } from './forecast/service.js';
 import type { EngagementService } from './engagement/service.js';
 import type { InitializationService } from './initialization/service.js';
 import type { Assistant } from './intelligence/assistant.js';
@@ -48,6 +49,7 @@ export interface AppContext {
   expressions: ExpressionService;
   init: InitializationService;
   community: CommunityHub;
+  forecasts: ForecastService;
   mutex: KeyedMutex;
   startedAt: number;
 }

@@ -69,7 +69,7 @@ safe secret rotation.
 |---|---|
 | HMAC-SHA256, constant-time compare | PASS — every configured key checked, no early exit |
 | Timestamp window / replay | PASS — ±15 min for events, 24 h for publish codes; event-id dedupe inside the window |
-| Rotation / previous secret | PASS — previous accepted only while configured; EPOCH now records which key verified (index only). Production rotation completed: previous (exposed) secret removed at 02:0x after the Bridge was confirmed on the current one |
+| Rotation / previous secret | PASS — previous accepted only while configured; EPOCH now records which key verified (index only). Production rotation completed: previous (exposed) secret removed at 02:05 after the Bridge was confirmed on the current one |
 | Subreddit allowlist | PASS — events and codes for other subreddits rejected (live: playtest subreddit events rejected every 30 min) |
 | Channel/origin restriction | PASS — only webhook messages in the configured private ingest channel with the envelope prefix |
 | Forged acknowledgments / unauthorized posts | PASS — receipts must be signed, match draft id + creation time, and an awaiting delivery; codes signed, single-use, subreddit-bound; form re-checks moderator |
@@ -143,7 +143,7 @@ earlier. The signing secret is now retired; **the Bluesky app password should st
 | L2 | Live community snapshot | member count recorded | processed with each heartbeat | PASS | receipts |
 | L3 | Live status after deploy | `healthy` | `healthy — Heartbeat 1 min ago` | PASS | `epoch-admin status` |
 | L4 | Live signing key evidence | Bridge on current secret | `current` | PASS | `epoch-admin status` |
-| L5 | Live previous-secret retirement | events still verify with one key | removed 02:0x; next heartbeat check at 02:30 | see addendum | addendum |
+| L5 | Live previous-secret retirement | events still verify with one key | 02:30:51 heartbeat + snapshot processed with the single current secret | PASS | addendum |
 | L6 | Live playtest-subreddit events | rejected as wrong subreddit | rejected every 30 min | PASS | receipts |
 | L7 | Live Reddit → Discord post notice | notice in #reddit-feed | processed 00:42 (verified by owner) | PASS | receipt + owner report |
 | L8 | Live removal synchronization | notice deleted | processed 00:43 (verified by owner) | PASS | receipt + owner report |
@@ -203,9 +203,9 @@ mocked Reddit). **Bridge v0.0.2 recommended** before relying on fast first-conta
 
 | Item | Result |
 |---|---|
-| Automated tests executed | 407 (401 Core + 6 Bridge) |
-| Passed / failed | 407 / 0 |
-| Live checks | 13 PASS (L1–L4, L6–L11 + addendum L5), 2 BLOCKED (L12, L13), 2 NOT TESTED by design (L14, L15) |
+| Automated tests executed | 409 (403 Core + 6 Bridge) |
+| Passed / failed | 409 / 0 |
+| Live checks | 11 PASS (L1–L11), 2 BLOCKED (L12, L13), 2 NOT TESTED by design (L14, L15) |
 | Bugs fixed | 8 (+ dependency advisory fix, moderator re-check, rotation evidence) |
 | Heartbeat problem resolved | **Yes** |
 | Reddit → Discord verified | **Yes** (live) |
@@ -215,4 +215,15 @@ mocked Reddit). **Bridge v0.0.2 recommended** before relying on fast first-conta
 
 ## Addendum — L5 (previous secret retired)
 
-*Filled in after the 02:30 heartbeat.*
+The exposed previous signing secret was removed from `/etc/epoch/epoch.env` at 02:05 PST (EPOCH restarted;
+file kept 0400 root). The next scheduled heartbeat and snapshot (02:30:51) verified with the single remaining
+secret; `epoch-admin status` reports `reddit healthy` and `Bridge signs with the current secret`. **PASS.**
+
+## Addendum — bump reminders (found during this QA round)
+
+No DISBOARD bump had ever been recorded, so no reminder was ever scheduled. Cause: Discord delivers slash-command
+replies with `webhook_id` set to the replying application's ID, and EPOCH's "ignore webhook messages" guard
+discarded every genuine DISBOARD reply. Fixed (accept `webhook_id === author id`, still reject foreign
+webhooks), bumps are timestamped with the reply time, and missed bumps are recovered quietly from #bump history
+at start-up and by `/promotion repair`. Live: 3 missed bumps recovered (17:20, 22:04, 02:03 PST, all attributed);
+older cycles superseded without sending; next reminder scheduled for 04:03 PST. Commit `50f5999`.

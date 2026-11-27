@@ -289,6 +289,11 @@ export const epochHelpSub: [
     );
     field(
       e,
+      'Observatory & forecasts',
+      '`/observatory overview` · `/observatory technology` · `/observatory timeline`\n`/predict list` · `/predict make` · `/predict leaderboard` — calibrated forecasts, Brier-scored, no money',
+    );
+    field(
+      e,
       'Research',
       '`/research search` · `/research query` · `/research latest` · `/research sources` · `/intel` · `/briefing latest`',
     );

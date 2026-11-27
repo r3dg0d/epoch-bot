@@ -45,6 +45,11 @@ export const CID = {
     `ep:partner:${action}:${id}`,
   partnerRejectModal: (id: number) => `ep:partner:rejectmodal:${id}`,
   // Administrator community dashboard navigation
+  // EPOCH Forecasts and Observatory (members; predictions are re-validated server-side)
+  predictOpen: (id: number) => `ep:predict:open:${id}`,
+  predictMine: (id: number) => `ep:predict:mine:${id}`,
+  predictModal: (id: number) => `ep:predict:modal:${id}`,
+  observatoryView: 'ep:obs:view',
   // Unified publication drafts (administrators only; approval is bound to the draft version)
   publication: (action: 'approve' | 'discard' | 'retry' | 'handoff', id: number, version?: number) =>
     `ep:pub:${action}:${id}${version !== undefined ? `:${version}` : ''}`,

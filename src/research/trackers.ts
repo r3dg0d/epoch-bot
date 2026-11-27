@@ -107,7 +107,20 @@ export const DEFAULT_TRACKERS: TrackerDef[] = [
   {
     slug: 'fusion-power',
     name: 'Fusion power',
-    keywords: ['fusion', 'tokamak', 'stellarator', 'inertial confinement', 'iter', 'plasma'],
+    // Plain "fusion"/"plasma" also match sensor/data/gene fusion and blood plasma: use specific phrases.
+    keywords: [
+      'fusion energy',
+      'fusion power',
+      'fusion reactor',
+      'nuclear fusion',
+      'fusion ignition',
+      'fusion plant',
+      'tokamak',
+      'stellarator',
+      'inertial confinement',
+      'iter',
+      'plasma confinement',
+    ],
     limitations: [
       'Scientific gain records are not net electricity to the grid; plant-level gain has not been demonstrated.',
     ],
@@ -155,6 +168,23 @@ const assessmentSchema = z.object({
 
 const EMPTY_STATUS = 'No milestones recorded by EPOCH yet.';
 
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Whether a tracker keyword occurs in text as a word, not inside another word: it must start at a word
+ * boundary ("fusion" ≠ "diffusion", "aging" ≠ "imaging"), and short keywords (< 5 characters) must also end
+ * at one ("osk" ≠ "kiosk", "iter" ≠ "iteration"). Longer keywords may continue, so stems such as
+ * "self-improv" or "senolytic" still match "self-improving" and "senolytics".
+ */
+export function keywordMatches(text: string, keyword: string): boolean {
+  const k = keyword.trim().toLowerCase();
+  if (!k) return false;
+  return new RegExp(
+    `(?<![\\p{L}\\p{N}])${escapeRe(k)}${k.length < 5 ? '(?![\\p{L}\\p{N}])' : ''}`,
+    'iu',
+  ).test(text);
+}
+
 export class Trackers {
   constructor(
     private readonly db: Database,
@@ -163,12 +193,70 @@ export class Trackers {
 
   ensure(guildId: string): number {
     let n = 0;
-    for (const t of DEFAULT_TRACKERS)
+    for (const t of DEFAULT_TRACKERS) {
       n += this.db.run(
         `INSERT OR IGNORE INTO ein_trackers (guild_id, slug, name, keywords, status, limitations, version) VALUES (?, ?, ?, ?, ?, ?, 1)`,
         [guildId, t.slug, t.name, JSON.stringify(t.keywords), EMPTY_STATUS, JSON.stringify(t.limitations)],
       ).changes;
+      // Built-in definitions are authoritative: improved keywords and caveats reach existing trackers.
+      this.db.run('UPDATE ein_trackers SET keywords = ?, limitations = ? WHERE guild_id = ? AND slug = ?', [
+        JSON.stringify(t.keywords),
+        JSON.stringify(t.limitations),
+        guildId,
+        t.slug,
+      ]);
+    }
     return n;
+  }
+
+  /**
+   * Remove milestones whose item no longer matches the tracker's keywords (e.g. recorded before the
+   * word-boundary fix), recording a correction version and recomputing the status. Idempotent.
+   */
+  reconcile(guildId: string): Array<{ slug: string; removed: number }> {
+    const out: Array<{ slug: string; removed: number }> = [];
+    for (const t of this.list(guildId)) {
+      const kws = parseJson<string[]>(t.keywords, []);
+      const rows = this.db.all<{ item_id: number; title: string; abstract: string | null }>(
+        `SELECT m.item_id, i.title, i.abstract FROM ein_tracker_milestones m JOIN ein_items i ON i.id = m.item_id
+         WHERE m.tracker_id = ?`,
+        [t.id],
+      );
+      const bad = rows.filter((r) => !kws.some((k) => keywordMatches(` ${r.title} ${r.abstract ?? ''} `, k)));
+      if (!bad.length) continue;
+      const now = this.clock();
+      this.db.tx(() => {
+        for (const b of bad)
+          this.db.run('DELETE FROM ein_tracker_milestones WHERE tracker_id = ? AND item_id = ?', [
+            t.id,
+            b.item_id,
+          ]);
+        const latest = this.db.get<{ headline: string; occurred_at: number; evidence: string | null }>(
+          'SELECT headline, occurred_at, evidence FROM ein_tracker_milestones WHERE tracker_id = ? ORDER BY occurred_at DESC LIMIT 1',
+          [t.id],
+        );
+        const status = latest
+          ? `Most recent documented development (${new Date(latest.occurred_at).toISOString().slice(0, 10)}): ${latest.headline.slice(0, 200)} — ${label(latest.evidence)}.`
+          : EMPTY_STATUS;
+        const version = t.version + 1;
+        this.db.run(
+          'UPDATE ein_trackers SET status = ?, version = ?, last_update = ?, last_verified = ? WHERE id = ?',
+          [status, version, latest?.occurred_at ?? null, now, t.id],
+        );
+        this.db.run(
+          'INSERT INTO ein_tracker_versions (tracker_id, version, status, change, item_id, created_at) VALUES (?, ?, ?, ?, NULL, ?)',
+          [
+            t.id,
+            version,
+            status,
+            `correction: removed ${bad.length} milestone(s) that did not actually match this tracker`,
+            now,
+          ],
+        );
+      });
+      out.push({ slug: t.slug, removed: bad.length });
+    }
+    return out;
   }
 
   list(guildId: string): TrackerRow[] {
@@ -199,11 +287,11 @@ export class Trackers {
 
   /** A published development: link it to matching trackers and version their status. */
   onPublished(item: ItemRow, setback: boolean): string[] {
-    const hay = ` ${item.title} ${item.abstract ?? ''} `.toLowerCase();
+    const hay = ` ${item.title} ${item.abstract ?? ''} `;
     const touched: string[] = [];
     for (const t of this.list(item.guild_id)) {
       const kws = parseJson<string[]>(t.keywords, []);
-      if (!kws.some((k) => hay.includes(k))) continue;
+      if (!kws.some((k) => keywordMatches(hay, k))) continue;
       const kind: MilestoneRow['kind'] = setback
         ? 'setback'
         : item.verification === 'disputed'

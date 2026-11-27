@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, randomInt } from 'node:crypto';
 import type { Database } from '../database/db.js';
 import { parseJson } from '../database/db.js';
-import { DISCUSSION_TOPICS } from '../templates/content.js';
+import { DISCUSSION_TOPICS, type TopicCategory } from '../templates/content.js';
 
 /**
  * Community engagement without manipulative mechanics: no streaks, no DMs, no leaderboards by default.
@@ -152,26 +152,27 @@ export class EngagementService {
     };
   }
 
-  /** A discussion prompt not used in the last 20 picks. */
-  pickTopic(guildId: string): string {
+  /** A discussion prompt not used recently (optionally from one category). */
+  pickTopic(guildId: string, category?: TopicCategory): { q: string; c: TopicCategory } {
+    const pool = DISCUSSION_TOPICS.map((t, i) => ({ ...t, i })).filter((t) => !category || t.c === category);
+    // Avoid repeats for about a third of the pool (at least 20 picks when the whole list is used).
     const recent = new Set(
       this.db
         .all<{ topic_idx: number }>(
-          'SELECT topic_idx FROM topic_history WHERE guild_id = ? ORDER BY posted_at DESC LIMIT 20',
-          [guildId],
+          'SELECT topic_idx FROM topic_history WHERE guild_id = ? ORDER BY posted_at DESC LIMIT ?',
+          [guildId, Math.max(5, Math.floor(DISCUSSION_TOPICS.length / 3))],
         )
         .map((r) => r.topic_idx),
     );
-    const choices = DISCUSSION_TOPICS.map((_, i) => i).filter((i) => !recent.has(i));
-    const idx = (choices.length ? choices : DISCUSSION_TOPICS.map((_, i) => i))[
-      randomInt(choices.length || DISCUSSION_TOPICS.length)
-    ]!;
+    const fresh = pool.filter((t) => !recent.has(t.i));
+    const choices = fresh.length ? fresh : pool;
+    const pick = choices[randomInt(choices.length)]!;
     this.db.run('INSERT INTO topic_history (guild_id, topic_idx, posted_at) VALUES (?, ?, ?)', [
       guildId,
-      idx,
+      pick.i,
       Date.now(),
     ]);
-    return DISCUSSION_TOPICS[idx]!;
+    return { q: pick.q, c: pick.c };
   }
 
   /** Right-to-erasure helper: remove stored data about a member. Moderation cases are retained for safety. */

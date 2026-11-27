@@ -1,3 +1,4 @@
+import { DISCUSSION_TOPICS, TOPIC_CATEGORIES, type TopicCategory } from '../templates/content.js';
 import { emojiResolver } from '../emojis/registry.js';
 import {
   ChannelType,
@@ -848,7 +849,17 @@ const splitList = (s: string | null) =>
 
 export const topicCommand: Command = {
   data: g('topic', 'Discussion prompts and intelligence topics')
-    .addSubcommand((s) => s.setName('random').setDescription('Post a discussion question'))
+    .addSubcommand((s) =>
+      s
+        .setName('random')
+        .setDescription('Post a discussion question')
+        .addStringOption((o) =>
+          o
+            .setName('category')
+            .setDescription('Only questions from this area')
+            .addChoices(...Object.entries(TOPIC_CATEGORIES).map(([value, name]) => ({ name, value }))),
+        ),
+    )
     .addSubcommand((s) => s.setName('list').setDescription('Monitored intelligence topics'))
     .addSubcommand((s) =>
       s
@@ -921,9 +932,16 @@ export const topicCommand: Command = {
       const rl = ctx.limiter.hit(`topic:${i.channelId}`, 2, 10 * 60_000);
       if (!rl.ok)
         return replyError(ctx, i, 'A topic was posted here recently. Give the conversation some time.');
-      const q = ctx.engagement.pickTopic(gid);
+      const t = ctx.engagement.pickTopic(
+        gid,
+        (i.options.getString('category') as TopicCategory | null) ?? undefined,
+      );
       return i.reply({
-        embeds: [ok(ctx, '◈ DISCUSSION', q).setFooter({ text: 'Prompted by /topic random' })],
+        embeds: [
+          ok(ctx, '◈ DISCUSSION', t.q).setFooter({
+            text: `${TOPIC_CATEGORIES[t.c]} · ${DISCUSSION_TOPICS.length} questions · /topic random`,
+          }),
+        ],
         allowedMentions: { parse: [] },
       });
     }

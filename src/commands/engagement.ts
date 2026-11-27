@@ -427,7 +427,7 @@ export const configCommand: Command = {
       case 'forget-member': {
         const id = o.getString('user-id', true);
         if (!/^\d{17,20}$/.test(id)) return replyError(ctx, i, 'Invalid user ID.');
-        const n = ctx.engagement.forgetMember(gid, id);
+        const n = ctx.engagement.forgetMember(gid, id) + ctx.forecasts.forget(gid, id);
         audit(ctx, gid, i.user.id, 'config.forget-member', { target: id, rows: n });
         return reply(
           i,

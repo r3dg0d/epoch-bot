@@ -53,7 +53,7 @@ export const UTILITY_TEMPLATES: InitTemplate[] = [
   },
   {
     key: 'bot-commands',
-    version: 2,
+    version: 3,
     channelKey: 'bot-commands',
     names: ['bot-commands', 'commands', 'bots', 'bot-spam'],
     pin: true,
@@ -72,6 +72,12 @@ export const UTILITY_TEMPLATES: InitTemplate[] = [
                 `Community promotion: ${list(cmd(ctx, 'promotion leaderboard'), cmd(ctx, 'promotion status'))}`,
               list(cmd(ctx, 'research search'), cmd(ctx, 'research latest'), cmd(ctx, 'intel topic')) &&
                 `Research: ${list(cmd(ctx, 'research search'), cmd(ctx, 'research latest'), cmd(ctx, 'intel topic'))}`,
+              list(
+                cmd(ctx, 'observatory overview'),
+                cmd(ctx, 'predict list'),
+                cmd(ctx, 'predict leaderboard'),
+              ) &&
+                `Observatory & forecasts: ${list(cmd(ctx, 'observatory overview'), cmd(ctx, 'predict list'), cmd(ctx, 'predict leaderboard'))}`,
               list(cmd(ctx, 'socials'), cmd(ctx, 'listings'), cmd(ctx, 'support')) &&
                 `Beyond Discord — our subreddit, wiki, socials and listings: ${list(cmd(ctx, 'socials'), cmd(ctx, 'listings'), cmd(ctx, 'support'))}`,
               list(cmd(ctx, 'topic random'), cmd(ctx, 'poll')) &&
