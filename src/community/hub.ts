@@ -250,8 +250,24 @@ export class CommunityHub {
     };
   }
 
+  /**
+   * Recover bumps EPOCH missed (downtime, or before a fix): re-read recent directory replies in #bump, oldest
+   * first. Idempotent (event id = message id); recovered bumps are recorded quietly at their real time, so the
+   * cooldown and the next reminder are correct. Returns how many were newly recorded.
+   */
+  async rescanBumps(guildId: string, limit = 50): Promise<number> {
+    const id = this.store.channelId(guildId, 'bump');
+    if (!id) return 0;
+    const ch = await this.textChannel(guildId, id);
+    const msgs = await ch?.messages.fetch({ limit }).catch(() => null);
+    let n = 0;
+    for (const m of [...(msgs?.values() ?? [])].sort((a, b) => a.createdTimestamp - b.createdTimestamp))
+      if (m.author.bot && (await this.onBotMessage(m, { announce: false }))) n++;
+    return n;
+  }
+
   /** messageCreate / messageUpdate from bots. Returns true when a promotion was recorded. */
-  async onBotMessage(m: Message | PartialMessage): Promise<boolean> {
+  async onBotMessage(m: Message | PartialMessage, opts: { announce?: boolean } = {}): Promise<boolean> {
     if (!m.guildId || !m.author?.bot) return false;
     if (this.cfg.discord.guildId && m.guildId !== this.cfg.discord.guildId) return false;
     const providers = this.providers.detectableByBot(m.guildId, m.author.id);
@@ -270,6 +286,9 @@ export class CommunityHub {
         userId: d.userId,
         source: 'detected',
         channelId: m.channelId,
+        // The bump happened when the directory replied, not when EPOCH noticed (matters after downtime).
+        at: m.createdTimestamp,
+        announce: opts.announce ?? true,
       });
     }
     return false;
@@ -287,6 +306,8 @@ export class CommunityHub {
       recordedBy?: string;
       note?: string;
       at?: number;
+      /** Post the thank-you message (false for bumps recovered after downtime). */
+      announce?: boolean;
     },
   ): Promise<boolean> {
     const res = this.promotion.record({ guildId, providerKey, ...e });
@@ -299,7 +320,7 @@ export class CommunityHub {
     if (g.cleanupReminders)
       for (const s of res.staleReminders)
         await this.deleteOwn(guildId, s.channelId, s.messageId).catch(() => undefined);
-    if (e.source === 'detected' && e.channelId) {
+    if (e.source === 'detected' && e.channelId && e.announce !== false) {
       const ch = await this.textChannel(guildId, e.channelId).catch(() => null);
       await ch
         ?.send({

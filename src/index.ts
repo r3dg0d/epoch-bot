@@ -290,6 +290,9 @@ async function main() {
         const seeded = community.seed(g.id);
         scheduler.ensure(g.id, 'community:daily', '5 0 * * *', community.tz);
         const invites = await community.syncInvites(g);
+        // Bumps made while EPOCH was offline: record them quietly at their real time (idempotent).
+        const missedBumps = await community.rescanBumps(g.id).catch(() => 0);
+        if (missedBumps) log.info({ guildId: g.id, missedBumps }, 'recovered bumps from #bump history');
         await community.refreshDashboard(g.id, { verify: true });
         const recovered = community.publishing.recover();
         const backfilled = await community.backfillBridge(g.id).catch(() => 0);

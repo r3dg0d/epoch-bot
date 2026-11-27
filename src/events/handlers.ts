@@ -250,7 +250,13 @@ async function onMessage(ctx: AppContext, m: Message) {
     return;
   }
   // Directory bots' public replies to members' manual /bump (authenticity checked by the provider bot ID).
-  if (m.inGuild() && m.author.bot && !m.webhookId && m.author.id !== ctx.client.user?.id) {
+  // Interaction replies carry webhook_id === the bot's own ID; foreign webhooks are still excluded.
+  if (
+    m.inGuild() &&
+    m.author.bot &&
+    (!m.webhookId || m.webhookId === m.author.id) &&
+    m.author.id !== ctx.client.user?.id
+  ) {
     await ctx.community.onBotMessage(m);
     return;
   }

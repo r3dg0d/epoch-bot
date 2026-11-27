@@ -78,7 +78,8 @@ const reply = (over: Partial<ObservedMessage> = {}): ObservedMessage => ({
   channelId: '810000000000000001',
   authorId: DISBOARD_BOT_ID,
   authorIsBot: true,
-  webhookId: null,
+  // Real slash-command replies carry webhook_id = the replying application's own ID (verified live).
+  webhookId: DISBOARD_BOT_ID,
   fromSlashCommand: true,
   commandName: 'bump',
   invokerId: U1,
@@ -282,7 +283,8 @@ describe('manual bump detection', () => {
     expect(classifyReply(reply(), d)).toEqual({ kind: 'success', userId: U1 });
     expect(classifyReply(reply({ authorId: '123456789012345678' }), d).kind).toBe('ignored');
     expect(classifyReply(reply({ authorIsBot: false }), d).kind).toBe('ignored');
-    expect(classifyReply(reply({ webhookId: '1' }), d).kind).toBe('ignored');
+    expect(classifyReply(reply({ webhookId: '1' }), d).kind).toBe('ignored'); // a foreign webhook
+    expect(classifyReply(reply({ webhookId: null }), d).kind).toBe('success'); // older/other delivery path
     expect(classifyReply(reply({ fromSlashCommand: false }), d).kind).toBe('ignored');
     expect(classifyReply(reply({ guildId: null }), d).kind).toBe('ignored');
     expect(classifyReply(reply({ commandName: 'help' }), d).kind).toBe('ignored');
@@ -900,6 +902,8 @@ describe('community hub (mocked discord.js client)', () => {
   function harness() {
     const env = testEnv();
     const sent: Array<{ channelId: string; payload: unknown }> = [];
+    /** #bump history returned by messages.fetch({ limit }) (newest first, like Discord). */
+    const history: unknown[] = [];
     const channel = (id: string) => ({
       id,
       isSendable: () => true,
@@ -907,7 +911,12 @@ describe('community hub (mocked discord.js client)', () => {
         sent.push({ channelId: id, payload });
         return Promise.resolve({ id: `msg-${sent.length}`, pin: () => Promise.resolve() });
       },
-      messages: { fetch: () => Promise.reject(Object.assign(new Error('Unknown Message'), { code: 10008 })) },
+      messages: {
+        fetch: (q?: unknown) =>
+          typeof q === 'object' && q !== null
+            ? Promise.resolve(new Map((history as Array<{ id: string }>).map((m) => [m.id, m])))
+            : Promise.reject(Object.assign(new Error('Unknown Message'), { code: 10008 })),
+      },
     });
     const guild = {
       id: G,
@@ -930,7 +939,7 @@ describe('community hub (mocked discord.js client)', () => {
       new KeyedMutex(),
     );
     hub.seed(G);
-    return { ...env, hub, sent };
+    return { ...env, hub, sent, history };
   }
   const msg = (over: Record<string, unknown> = {}) =>
     ({
@@ -939,7 +948,9 @@ describe('community hub (mocked discord.js client)', () => {
       guildId: G,
       channelId: 'BUMP',
       author: { id: DISBOARD_BOT_ID, bot: true },
-      webhookId: null,
+      // Live DISBOARD replies arrive with webhook_id = DISBOARD's application ID.
+      webhookId: DISBOARD_BOT_ID,
+      createdTimestamp: Date.now(),
       interactionMetadata: { type: 2, user: { id: U1 } },
       interaction: { commandName: 'bump' },
       embeds: [{ title: null, description: 'Bump done! :thumbsup:', image: null }],
@@ -963,7 +974,40 @@ describe('community hub (mocked discord.js client)', () => {
     expect(await hub.onBotMessage(msg({ author: { id: '123456789012345678', bot: true } }))).toBe(false);
     expect(await hub.onBotMessage(msg({ author: { id: DISBOARD_BOT_ID, bot: false } }))).toBe(false);
     expect(await hub.onBotMessage(msg({ interactionMetadata: null }))).toBe(false);
+    // A channel webhook styled as DISBOARD has its own ID as author and webhook — never counted.
+    expect(await hub.onBotMessage(msg({ webhookId: '123456789012345678' }))).toBe(false);
     expect(hub.promotion.stats(G, TZ).total).toBe(0);
+  });
+
+  it('records genuine DISBOARD replies delivered through its interaction webhook (regression)', async () => {
+    const { hub } = harness();
+    expect(await hub.onBotMessage(msg({ webhookId: DISBOARD_BOT_ID }))).toBe(true);
+  });
+
+  it('recovers missed bumps from #bump history quietly, at their real time, exactly once', async () => {
+    const { hub, sent, history, db } = harness();
+    const now = Date.now();
+    const at1 = now - 4 * HOUR;
+    const at2 = now - 1 * HOUR;
+    // Newest first, mixed with other bots' replies, like the live channel.
+    history.push(
+      msg({ id: '880000000000000004', createdTimestamp: at2 }),
+      msg({
+        id: '880000000000000003',
+        author: { id: '1222548162741538938', bot: true },
+        webhookId: '1222548162741538938',
+      }),
+      msg({ id: '880000000000000002', createdTimestamp: at1 }),
+    );
+    expect(await hub.rescanBumps(G)).toBe(2);
+    expect(await hub.rescanBumps(G)).toBe(0); // idempotent
+    expect(sent.filter((s) => JSON.stringify(s.payload).includes('BUMP RECORDED'))).toHaveLength(0); // quiet
+    const times = db.all<{ created_at: number }>(
+      'SELECT created_at FROM promotion_events ORDER BY created_at',
+    );
+    expect(times.map((t) => t.created_at)).toEqual([at1, at2]);
+    // The next reminder follows the latest real bump (2 h cooldown), not the time of recovery.
+    expect(hub.promotion.nextEligible(G, 'disboard')).toBe(at2 + 2 * HOUR);
   });
 
   it('sends a due reminder exactly once across overlapping ticks', async () => {

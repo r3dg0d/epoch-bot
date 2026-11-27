@@ -374,12 +374,14 @@ export const promotionCommand: Command = {
       case 'repair': {
         await defer(i);
         const seeded = hub.seed(gid);
+        const recovered = await hub.rescanBumps(gid).catch(() => 0);
         const dash = await hub.refreshDashboard(gid, { create: true });
         const synced = sub === 'repair' ? await hub.syncInvites(i.guild).catch(() => false) : null;
-        audit(ctx, gid, i.user.id, `promotion.${sub}`, { ...seeded, dashboard: dash });
+        audit(ctx, gid, i.user.id, `promotion.${sub}`, { ...seeded, recovered, dashboard: dash });
         const e = ok(ctx, sub === 'repair' ? 'Promotion repaired' : 'Promotion ready');
         field(e, 'Providers added', String(seeded.providers), true);
         field(e, 'Reminders recovered', String(seeded.reminders), true);
+        field(e, 'Missed bumps recovered', String(recovered), true);
         field(
           e,
           'Dashboard',

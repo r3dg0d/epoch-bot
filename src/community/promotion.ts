@@ -57,7 +57,10 @@ export function classifyReply(
   if (!m.guildId) return { kind: 'ignored', reason: 'not in a guild' };
   if (!provider.botId || m.authorId !== provider.botId || !m.authorIsBot)
     return { kind: 'ignored', reason: 'not the directory bot' };
-  if (m.webhookId) return { kind: 'ignored', reason: 'webhook message' };
+  // Slash-command replies are delivered through the application's own interaction webhook, so a genuine
+  // DISBOARD reply has webhook_id === DISBOARD's ID. Any other webhook (e.g. a channel webhook named
+  // "DISBOARD") is rejected; channel webhooks cannot carry another user's ID.
+  if (m.webhookId && m.webhookId !== m.authorId) return { kind: 'ignored', reason: 'webhook message' };
   if (!m.fromSlashCommand) return { kind: 'ignored', reason: 'not a slash-command response' };
   if (m.commandName && provider.command && m.commandName !== provider.command)
     return { kind: 'ignored', reason: `response to /${m.commandName}` };
