@@ -16,6 +16,8 @@ export const BUILTIN_SOURCES: Array<[string, string]> = [
   ['discordservers', 'DiscordServers'],
   ['reddit', 'Reddit'],
   ['x-twitter', 'X'],
+  ['bluesky', 'Bluesky'],
+  ['grivio', 'Grivio'],
   ['youtube', 'YouTube'],
   ['forums', 'Forums'],
   ['partnerships', 'Community partnerships'],

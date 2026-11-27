@@ -431,32 +431,21 @@ export const recruitmentCommand: Command = {
       }
       case 'create': {
         const source = i.options.getString('source', true);
-        if (!hub.recruitment.sources(gid).some((s) => s.key === source))
-          return replyError(ctx, i, `Unknown source \`${source}\`.`);
         const chId =
           i.options.getChannel('channel')?.id ?? ctx.store.channelId(gid, 'welcome') ?? i.channelId;
-        const ch = await i.guild.channels.fetch(chId).catch(() => null);
-        if (!ch || !('createInvite' in ch)) return replyError(ctx, i, 'That channel cannot hold invites.');
         try {
-          const inv = await ch.createInvite({
-            maxAge: 0,
-            maxUses: 0,
-            unique: true,
-            reason: `EPOCH recruitment source: ${source} (by ${i.user.id})`,
-          });
-          hub.recruitment.register(gid, inv.code, source, { createdByEpoch: true, channelId: ch.id });
-          await hub.syncInvites(i.guild).catch(() => undefined);
+          const inv = await hub.createSourceInvite(i.guild, source, chId, i.user.id);
           audit(ctx, gid, i.user.id, 'recruitment.create', { source, code: inv.code });
           return reply(
             i,
             ok(
               ctx,
               'Invite created',
-              `**${source}** → https://discord.gg/${inv.code}\nPermanent, unlimited uses, lands in <#${ch.id}>.`,
+              `**${source}** → https://discord.gg/${inv.code}\nPermanent, unlimited uses, lands in <#${inv.channelId}>.`,
             ),
           );
         } catch (err) {
-          return replyError(ctx, i, `Discord refused to create the invite: ${(err as Error).message}`);
+          return replyError(ctx, i, (err as Error).message);
         }
       }
       case 'register': {

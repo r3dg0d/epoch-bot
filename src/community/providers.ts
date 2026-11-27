@@ -8,6 +8,7 @@
  * the directory bot's own public reply to a member's manual command, and keeps statistics.
  */
 import type { Database } from '../database/db.js';
+import { botIdOf } from '../templates/directoryBots.js';
 
 export const PROVIDER_METHODS = ['slash-command', 'website-bump', 'website-vote', 'listing-only'] as const;
 export type ProviderMethod = (typeof PROVIDER_METHODS)[number];
@@ -39,8 +40,8 @@ export interface ProviderRow extends ProviderDef {
 /** Date the built-in policy notes were last checked against the providers' own documentation. */
 export const POLICY_CHECKED = Date.UTC(2026, 10, 26);
 
-export const DISBOARD_BOT_ID = '302050872383242240';
-export const TOPGG_BOT_ID = '422087909634736160';
+export const DISBOARD_BOT_ID = botIdOf('disboard');
+export const TOPGG_BOT_ID = botIdOf('topgg');
 
 const UNVERIFIED =
   'Current official rules and cooldown could not be verified from the provider’s own documentation. ' +
@@ -87,7 +88,7 @@ export const BUILTIN_PROVIDERS: ProviderDef[] = [
     website: 'https://discord.me',
     method: 'website-bump',
     // DS.ME — Discord.me's companion bot (bumps themselves still happen on the website).
-    botId: '493224032167002123',
+    botId: botIdOf('discordme'),
     command: null,
     cooldownSeconds: 6 * 3600,
     verification: 'manual',
@@ -100,13 +101,13 @@ export const BUILTIN_PROVIDERS: ProviderDef[] = [
   },
   ...(
     [
-      ['discadia', 'Discadia', 'https://discadia.com', '1222548162741538938'],
-      ['discordservers', 'DiscordServers', 'https://discordservers.com', '115385224119975941'],
+      ['discadia', 'Discadia', 'https://discadia.com', botIdOf('discadia')],
+      ['discordservers', 'DiscordServers', 'https://discordservers.com', botIdOf('discordservers')],
       ['discords', 'Discords.com', 'https://discords.com', null],
-      ['discolisting', 'DiscoListing', null, '1558376581318049792'],
-      ['discordhome', 'DiscordHome', 'https://discordhome.com', '826100334534328340'],
-      ['tdl', 'TDL', null, '1522501063456985179'],
-      ['disradar', 'Disradar', null, '1565852726120812574'],
+      ['discolisting', 'DiscoListing', null, botIdOf('discolisting')],
+      ['discordhome', 'DiscordHome', 'https://discordhome.com', botIdOf('discordhome')],
+      ['tdl', 'TDL', null, botIdOf('tdl')],
+      ['disradar', 'Disradar', null, botIdOf('disradar')],
     ] as const
   ).map(([key, name, website, botId]): ProviderDef => ({
     key,

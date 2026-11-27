@@ -45,7 +45,7 @@ buildNpmPackage {
 
   postInstall = ''
     # Companion tools: slash-command registration, invite URL, live source health check.
-    for tool in deploy-commands invite-url check-sources generate-emojis emoji-install expression-install setup-repair initialize; do
+    for tool in deploy-commands invite-url check-sources generate-emojis emoji-install expression-install setup-repair initialize admin; do
       makeWrapper ${lib.getExe nodejs_26} $out/bin/epoch-$tool \
         --add-flags $out/lib/node_modules/epoch-bot/dist/scripts/$tool.js
     done

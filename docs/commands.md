@@ -26,6 +26,16 @@ Ban a user
 |---|---|---|
 | `/ban` | moderator | `user` (user) — User (member or not)<br>`reason` (text) — Reason (recorded in the case)<br>`delete-messages?` (integer: 0 \| 3600 \| 86400 \| 604800) — Delete their recent messages<br>`notify?` (true/false) — Send the member a DM about this action (default: yes) |
 
+## /bluesky
+
+[Admin] Staff-approved posts to the official Bluesky account
+
+| Command | Level | Options |
+|---|---|---|
+| `/bluesky status` — Configuration, credentials and the draft queue | admin | — |
+| `/bluesky configure` — Turn drafting on or off and choose what EPOCH proposes | admin | `enabled?` (true/false) — Create drafts and allow posting<br>`review-channel?` (text: staff-chat \| moderation-logs \| verification-logs \| security-alerts \| member-reports \| intelligence-review \| bot-status) — Private staff channel for draft review<br>`announcements?` (true/false) — Draft a post when a community announcement is published<br>`milestones?` (true/false) — Draft a post for member milestones<br>`breakthroughs?` (true/false) — Draft a post for Intelligence Network breakthroughs |
+| `/bluesky draft` — Write a post for review (nothing is posted until an administrator approves it) | admin | `text` (text) — Post text (up to 300 characters) |
+
 ## /briefing
 
 Generate and publish intelligence briefings

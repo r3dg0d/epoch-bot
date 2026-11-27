@@ -12,6 +12,7 @@ import { growthCommand, recruitmentCommand } from './growth.js';
 import { partnershipCommand } from './partnership.js';
 import { promotionCommand } from './promotion.js';
 import { SOCIAL_COMMANDS } from './socials.js';
+import { blueskyCommand } from './bluesky.js';
 import type { Command } from './types.js';
 import { verificationCommand, verifyCommand } from './verification.js';
 
@@ -43,6 +44,7 @@ export const COMMANDS: Command[] = [
   partnershipCommand,
   communityCommand,
   ...SOCIAL_COMMANDS,
+  blueskyCommand,
 ];
 
 export const COMMAND_MAP = new Map(COMMANDS.map((c) => [c.data.name, c]));

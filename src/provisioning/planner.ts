@@ -6,6 +6,7 @@ import {
   type RoleIds,
 } from './permissions.js';
 import type { DesiredState } from './desired.js';
+import { liveRoleOrder } from './roleOrder.js';
 import { automodKey, categoryKey, channelKey, messageKey, roleKey } from './store.js';
 import type { GuildSnapshot, ManagedRecord, Plan, PlanStep, SnapChannel, SnapChannelKind } from './types.js';
 
@@ -162,8 +163,11 @@ export function plan(input: PlanInput): Plan {
   }
   const roleChanges = steps.some((s) => s.kind === 'role' && s.action !== 'update');
   const order = desired.roles.map((r) => planned.get(r.key)).filter((x): x is string => !!x);
-  const positions = order.map((id) => rolesById.get(id)?.position ?? -1);
-  const sorted = positions.every((p, i) => i === 0 || p < positions[i - 1]!);
+  // Compare by live hierarchy rank (ties broken the way Discord breaks them), not raw position numbers:
+  // other bots' roles often share position 1, which would otherwise look permanently unsorted.
+  const rank = new Map(liveRoleOrder(snapshot.roles).map((r, i) => [r.id, i]));
+  const ranks = order.map((id) => rank.get(id) ?? Infinity);
+  const sorted = ranks.every((p, i) => i === 0 || p > ranks[i - 1]!);
   if (roleChanges || !sorted) {
     steps.push({
       id: 'roles:reorder',

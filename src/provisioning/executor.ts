@@ -1,3 +1,4 @@
+import { rolePositionPlan } from './roleOrder.js';
 import type { Logger } from 'pino';
 import type { Database } from '../database/db.js';
 import { parseJson } from '../database/db.js';
@@ -164,19 +165,17 @@ export async function execute(plan: Plan, runId: number, deps: ExecutorDeps): Pr
       }
       case 'role-positions': {
         snapshot = await gateway.snapshot();
-        const order = desired.roles
+        const ours = desired.roles
           .map((r) => store.roleId(guildId, r.key))
-          .filter(
-            (id): id is string =>
-              !!id &&
-              (snapshot.roles.find((x) => x.id === id)?.position ?? Infinity) < snapshot.botHighestPosition,
-          );
-        if (!order.length) return 'skipped';
-        let pos = snapshot.botHighestPosition - 1;
-        await gateway.setRolePositions(
-          order.map((id) => ({ id, position: Math.max(1, pos--) })),
-          reason,
+          .filter((id): id is string => !!id);
+        const plan = rolePositionPlan(
+          snapshot.roles,
+          snapshot.everyoneRoleId,
+          snapshot.botHighestPosition,
+          ours,
         );
+        if (!plan) return 'skipped';
+        await gateway.setRolePositions(plan, reason);
         return 'ok';
       }
       case 'category': {

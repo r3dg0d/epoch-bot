@@ -68,6 +68,8 @@ interface Route {
   provider: LlmProvider;
   model: string;
   local: boolean;
+  /** Purposes a local route may serve (default: si.localPurposes). */
+  purposes?: readonly Purpose[];
 }
 
 /**
@@ -77,7 +79,7 @@ interface Route {
  */
 export class SiGateway {
   private primary: LlmProvider | null = null;
-  private local: Route | null = null;
+  private locals: Route[] = [];
   /** Zero-cost enforcement (production): remote routes must be verified free in the live catalog. */
   catalog: ModelCatalog | null = null;
   readonly breakers: CircuitBreakers;
@@ -88,33 +90,42 @@ export class SiGateway {
     private readonly db: Database,
     private readonly cfg: AppConfig,
     private readonly log: Logger,
-    providers?: { primary?: LlmProvider | null; local?: Route | null; catalog?: ModelCatalog | null },
+    providers?: {
+      primary?: LlmProvider | null;
+      local?: Route | null;
+      locals?: Route[];
+      catalog?: ModelCatalog | null;
+    },
     private readonly clock: () => number = Date.now,
   ) {
     this.breakers = new CircuitBreakers(clock);
     if (providers) {
       this.primary = providers.primary ?? null;
-      this.local = providers.local ?? null;
+      this.locals = [...(providers.locals ?? []), ...(providers.local ? [providers.local] : [])];
       this.catalog = providers.catalog ?? null;
       return;
     }
     if (cfg.si.enabled) this.primary = buildProvider(cfg.si.provider, cfg);
-    const lf = cfg.si.localFallback;
-    if (lf) {
-      this.local = {
-        provider: buildProvider(
-          lf.provider,
-          { ...cfg, si: { ...cfg.si, allowPrivateEndpoint: true } },
-          { baseUrl: lf.baseUrl },
-        ),
-        model: lf.model,
+    const local = (lf: { provider: (typeof cfg.si)['provider']; baseUrl: string; model: string }) =>
+      buildProvider(
+        lf.provider,
+        { ...cfg, si: { ...cfg.si, allowPrivateEndpoint: true } },
+        { baseUrl: lf.baseUrl },
+      );
+    // Larger local models first, the tiny last-resort fallback last.
+    for (const m of cfg.si.localModels)
+      this.locals.push({
+        provider: local(m),
+        model: m.model,
         local: true,
-      };
-    }
+        ...(m.purposes ? { purposes: m.purposes } : {}),
+      });
+    const lf = cfg.si.localFallback;
+    if (lf) this.locals.push({ provider: local(lf), model: lf.model, local: true });
   }
 
   get available(): boolean {
-    return this.primary !== null || this.local !== null;
+    return this.primary !== null || this.locals.length > 0;
   }
 
   modelFor(purpose: Purpose): string | undefined {
@@ -232,8 +243,8 @@ export class SiGateway {
       for (const fb of this.cfg.si.fallbackModels)
         if (fb !== model) out.push({ provider: this.primary, model: fb, local });
     }
-    // The local model is small: only tasks it can reliably do (configurable), never deep analysis.
-    if (this.local && this.cfg.si.localPurposes.includes(purpose)) out.push(this.local);
+    // Local models only serve the tasks they are trusted with (the tiny fallback: classification only).
+    for (const l of this.locals) if ((l.purposes ?? this.cfg.si.localPurposes).includes(purpose)) out.push(l);
     return out;
   }
 

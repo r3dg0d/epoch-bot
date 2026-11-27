@@ -176,6 +176,7 @@ export const COMMAND_LEVELS: Record<string, Level> = {
   // Official platforms & listings (management only; /socials, /listings, /support are public)
   'socials-admin': 'admin',
   'listings-admin': 'admin',
+  bluesky: 'admin',
 };
 
 export function requiredLevel(command: string, sub?: string | null): Level {

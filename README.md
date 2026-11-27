@@ -328,7 +328,7 @@ Check your sources against the live APIs at any time: `epoch-check-sources` (Nix
 - **Editions** (America/Los_Angeles, DST-correct): *EPOCH FLASH*, *The Daily Signal* (09:00), *State of Civilization* (Sunday 10:00), *The Frontier Report* (1st, 10:00), *The Human Epoch* (1 January). Long editions post a header plus a thread and attach a Markdown copy. Model synthesis is grounded in the stored records; cross-links citing unknown items are discarded.
 - **Trackers:** 12 longitudinal trackers (AGI, ASI, recursive self-improvement, cellular reprogramming, human longevity trials, senolytics, BCIs, humanoid robotics, lunar infrastructure, Mars, fusion power, quantum error correction). They start empty, are versioned from published milestones, list standing limitations, and never carry completion percentages.
 - **Commands:** `/briefing daily|weekly|monthly|annual|preview|latest|schedule`, `/research query|paper|verify|related`, `/intel topic|search|timeline|compare|watchlist|trending`, `/source status|enable|disable` (plus the existing ones), `/epoch statistics|queue|health|budget|models|corrections`. See [docs/commands.md](docs/commands.md).
-- **Discovery layer:** Mastodon hashtag RSS and Hacker News (Algolia API) — free official endpoints, no X/Reddit scraping, no paid APIs.
+- **Discovery layer:** arXiv, bioRxiv/medRxiv, PubMed, Europe PMC, ClinicalTrials.gov, OpenAlex, Semantic Scholar, Crossref, Hugging Face papers, lab/agency/journal RSS, Mastodon hashtags and Hacker News — free official endpoints, no X/Reddit scraping, no paid APIs.
 
 ## Custom emoji collection
 
@@ -416,6 +416,8 @@ the required manual administrator actions: [docs/community.md](docs/community.md
 - **Disaster recovery:** if the database is lost entirely, `/setup run` re-adopts every existing channel and role by name — nothing is duplicated.
 
 ## Security and privacy
+
+Deployment, monitoring, backups and the operator CLI: **[docs/operations.md](docs/operations.md)**.
 
 See **[docs/security.md](docs/security.md)** for the full threat model. Highlights: least-privilege invite (no Administrator), server-side authorisation on every interaction, single-use user-bound confirmation tokens against component replay, parameterised SQL everywhere, SSRF-hardened HTTP client (scheme/credential checks, private-address blocking at *connect time* to defeat DNS rebinding, redirect re-validation, size and time limits), secret redaction in logs, data-retention jobs, `/config forget-member`, no self-bot or user-token automation.
 

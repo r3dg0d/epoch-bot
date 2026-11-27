@@ -1,5 +1,6 @@
 import { PermissionFlagsBits as P } from 'discord.js';
 import type { AccessProfile, ChannelKind } from '../templates/architecture.js';
+import { DIRECTORY_BOTS } from '../templates/directoryBots.js';
 
 export interface Overwrite {
   id: string;
@@ -26,17 +27,9 @@ export interface RoleIds {
  * every non-staff channel so `/bump` and its replies work, the listing can create invites to the server, and
  * `/setup repair` keeps those overwrites instead of treating them as drift. They never see staff channels.
  */
-export const LISTING_BOTS: Readonly<Record<string, string>> = {
-  '302050872383242240': 'DISBOARD',
-  '422087909634736160': 'Top.gg',
-  '115385224119975941': 'DiscordServers',
-  '493224032167002123': 'DS.ME (Discord.me)',
-  '826100334534328340': 'DH Bump (DiscordHome)',
-  '1222548162741538938': 'Discadia',
-  '1522501063456985179': 'TDL',
-  '1558376581318049792': 'DiscoListing',
-  '1565852726120812574': 'Disradar',
-};
+export const LISTING_BOTS: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.values(DIRECTORY_BOTS).map((b) => [b.id, b.name]),
+);
 
 const or = (...flags: bigint[]): bigint => flags.reduce((a, b) => a | b, 0n);
 

@@ -95,6 +95,9 @@ export interface RegistryCheck {
  */
 export class IntelligencePipeline {
   readonly reviews: ReviewQueue;
+  /** Called once per item after its breakthrough post is published (e.g. to draft a Bluesky post). */
+  onBreakthrough:
+    ((guildId: string, item: { id: number; title: string; url: string }) => Promise<void>) | null = null;
   readonly events: EventClusterer;
   private readonly clock: () => number;
 
@@ -901,7 +904,7 @@ export class IntelligencePipeline {
     }
     if (routes.breakthrough && !followUpOf) {
       const roles = mentionRoles ? this.notificationRolesFor(item.guild_id, topics) : [];
-      await send(routes.breakthrough, 'breakthrough', () =>
+      const posted = await send(routes.breakthrough, 'breakthrough', () =>
         this.d.publisher.announce(item.guild_id, routes.breakthrough!, {
           ...ctx,
           breakthrough: true,
@@ -909,6 +912,10 @@ export class IntelligencePipeline {
           mentionRoleIds: roles,
         }),
       );
+      if (posted && this.onBreakthrough)
+        await this.onBreakthrough(item.guild_id, { id: item.id, title: item.title, url: item.url }).catch(
+          (err) => this.d.log.warn({ err, item: item.id }, 'breakthrough hook failed'),
+        );
     }
     if (item.event_id) this.events.markPublished(item.event_id, item.id, item.score);
     if (canonical) {

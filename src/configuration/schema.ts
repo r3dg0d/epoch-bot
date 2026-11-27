@@ -154,6 +154,25 @@ const siSchema = z.object({
       model: z.string(),
     })
     .optional(),
+  /**
+   * Additional local models, tried in order after the remote chain (before `localFallback`). Each may
+   * declare the purposes it is trusted with; without `purposes` it uses `localPurposes`.
+   */
+  localModels: z
+    .array(
+      z.object({
+        provider: z.enum(SI_PROVIDERS),
+        baseUrl: z.url(),
+        model: z.string(),
+        purposes: z
+          .array(
+            z.enum(['assistant', 'classification', 'summarization', 'verification', 'analysis', 'briefing']),
+          )
+          .optional(),
+      }),
+    )
+    .max(4)
+    .default([]),
   perUserPerHour: intish(1, 1000).default(12),
   maxInputChars: intish(200, 32_000).default(4000),
   maxOutputTokens: intish(64, 8192).default(900),

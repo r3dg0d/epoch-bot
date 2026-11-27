@@ -31,6 +31,7 @@ import { IntelligenceService } from './research/service.js';
 import { RateLimiter } from './security/rateLimit.js';
 import { ActionTokens } from './security/tokens.js';
 import { backupDatabase } from './services/backup.js';
+import { startHeartbeat } from './services/heartbeat.js';
 import { createLogger } from './services/logger.js';
 import { runRetention } from './services/retention.js';
 import { KeyedMutex } from './services/retry.js';
@@ -163,6 +164,7 @@ async function main() {
     log.child({ module: 'community' }),
     mutex,
   );
+  intelligence.pipeline.onBreakthrough = (guildId, item) => community.onBreakthrough(guildId, item);
   const ctx: AppContext = {
     cfg,
     db,
@@ -298,8 +300,13 @@ async function main() {
     }
     scheduler.start();
     if (cfg.intelligence.enabled) intelligence.start();
+    if (process.env.HEARTBEAT_FILE)
+      stopHeartbeat = startHeartbeat(client, process.env.HEARTBEAT_FILE, (err) =>
+        log.warn({ err }, 'heartbeat write failed'),
+      );
   });
 
+  let stopHeartbeat = () => {};
   let stopping = false;
   const shutdown = async (signal: string) => {
     if (stopping) return;
@@ -307,6 +314,7 @@ async function main() {
     log.info({ signal }, 'shutting down');
     scheduler.stop();
     intelligence.stop();
+    stopHeartbeat();
     await client.destroy().catch(() => undefined);
     db.close();
     process.exit(0);

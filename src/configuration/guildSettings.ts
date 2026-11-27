@@ -110,6 +110,25 @@ export const communitySettingsSchema = z.object({
       maxApplicationsPer30Days: z.number().int().min(1).max(20).default(2),
     })
     .default({ enabled: true, reviewChannel: 'staff-chat', maxApplicationsPer30Days: 2 }),
+  /** Official Bluesky account: drafts are reviewed by an administrator before anything is posted. */
+  bluesky: z
+    .object({
+      enabled: z.boolean().default(false),
+      /** Provisioning key of the private staff channel drafts are reviewed in. */
+      reviewChannel: z.string().max(40).default('bot-status'),
+      drafts: z
+        .object({
+          announcements: z.boolean().default(true),
+          milestones: z.boolean().default(true),
+          breakthroughs: z.boolean().default(true),
+        })
+        .default({ announcements: true, milestones: true, breakthroughs: true }),
+    })
+    .default({
+      enabled: false,
+      reviewChannel: 'bot-status',
+      drafts: { announcements: true, milestones: true, breakthroughs: true },
+    }),
 });
 export type CommunitySettings = z.infer<typeof communitySettingsSchema>;
 

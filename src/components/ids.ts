@@ -45,6 +45,8 @@ export const CID = {
     `ep:partner:${action}:${id}`,
   partnerRejectModal: (id: number) => `ep:partner:rejectmodal:${id}`,
   // Administrator community dashboard navigation
+  // Bluesky draft review (administrators only; re-checked on every press)
+  bluesky: (action: 'approve' | 'discard', id: number) => `ep:bsky:${action}:${id}`,
   communityView: (section: 'overview' | 'promotion' | 'growth' | 'partners' | 'assistant') =>
     `ep:cdash:view:${section}`,
 } as const;

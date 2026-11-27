@@ -7,6 +7,9 @@ import { ButtonBuilder, ButtonStyle, EmbedBuilder, type APIEmbed } from 'discord
 import { BUILD_MOTTO, MOTTO } from '../initialization/compose.js';
 import { LIMITS, sanitizeInline, truncate } from '../services/embeds.js';
 import type { ListingRow, ProviderRow } from './providers.js';
+import type { DraftRow } from './blueskyDrafts.js';
+import { CID } from '../components/ids.js';
+import { graphemes, BSKY_LIMIT } from '../integrations/bluesky.js';
 import type { Look, Payload } from './render.js';
 import { buttonEmoji, type SocialPlatform } from './socials.js';
 
@@ -332,3 +335,58 @@ export function supportPayload(look: Look, m: SocialModel): Payload {
 
 /** The first paragraph of a description (the summary line /socials shows). */
 const firstSentence = (s: string) => s.split('\n')[0] ?? s;
+
+// ── Bluesky draft review (private staff channel) ─────────────────────────────
+
+const DRAFT_LABEL: Record<DraftRow['kind'], string> = {
+  announcement: 'Community announcement',
+  milestone: 'Member milestone',
+  breakthrough: 'Intelligence Network breakthrough',
+  manual: 'Staff draft',
+};
+
+export function blueskyReview(look: Look, d: DraftRow): Payload {
+  const state =
+    d.status === 'posted'
+      ? `Posted${d.decided_by ? ` by <@${d.decided_by}>` : ''}${d.post_url ? ` — ${d.post_url}` : ''}`
+      : d.status === 'discarded'
+        ? `Discarded${d.decided_by ? ` by <@${d.decided_by}>` : ''}`
+        : d.status === 'posting'
+          ? 'Posting…'
+          : d.status === 'failed'
+            ? `Posting failed: ${sanitizeInline(d.error ?? 'unknown error')} — you can retry.`
+            : 'Waiting for an administrator. Nothing is posted until someone approves it.';
+  const e = embed(
+    `BLUESKY DRAFT #${d.id} · ${DRAFT_LABEL[d.kind].toUpperCase()}`,
+    BRAND.highlight,
+  ).setDescription([`>>> ${sanitizeInline(d.text)}`].join('\n'));
+  e.addFields(
+    { name: 'Length', value: `${graphemes(d.text)}/${BSKY_LIMIT}`, inline: true },
+    { name: 'Status', value: state.slice(0, 1024), inline: false },
+  );
+  footer(look, e);
+  const open = d.status === 'pending' || d.status === 'failed';
+  return {
+    embeds: [e.toJSON()],
+    components: open
+      ? [
+          {
+            type: 1,
+            components: [
+              new ButtonBuilder()
+                .setCustomId(CID.bluesky('approve', d.id))
+                .setLabel(d.status === 'failed' ? 'Retry post' : 'Approve & post')
+                .setStyle(ButtonStyle.Success)
+                .toJSON(),
+              new ButtonBuilder()
+                .setCustomId(CID.bluesky('discard', d.id))
+                .setLabel('Discard')
+                .setStyle(ButtonStyle.Secondary)
+                .toJSON(),
+            ],
+          },
+        ]
+      : [],
+    allowedMentions: { parse: [] },
+  };
+}

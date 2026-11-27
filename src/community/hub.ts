@@ -28,6 +28,9 @@ import { PromotionService, classifyReply, decideReminder, type ObservedMessage }
 import { DISBOARD_BOT_ID, ProviderRegistry, listings } from './providers.js';
 import { RecruitmentService, type LiveInvite } from './recruitment.js';
 import { SocialRegistry } from './socials.js';
+import { BlueskyClient, credentialsFromEnv } from '../integrations/bluesky.js';
+import { BlueskyDrafts, draftText, type DraftKind, type DraftRow } from './blueskyDrafts.js';
+import { blueskyReview } from './socialRender.js';
 import {
   EXPANSION_KIND,
   EXPANSION_VERSION,
@@ -87,6 +90,12 @@ export class CommunityHub {
   readonly partnerships: PartnershipService;
   readonly guard: AssistantGuard;
   readonly socials: SocialRegistry;
+  readonly bluesky: BlueskyDrafts;
+  /** Creates the Bluesky client from BLUESKY_HANDLE / BLUESKY_APP_PASSWORD (null when not configured). */
+  blueskyClient: () => BlueskyClient | null = () => {
+    const c = credentialsFromEnv();
+    return c ? new BlueskyClient(c) : null;
+  };
   private ticking = false;
 
   constructor(
@@ -106,6 +115,7 @@ export class CommunityHub {
     this.partnerships = new PartnershipService(db, clock);
     this.guard = new AssistantGuard(db, clock);
     this.socials = new SocialRegistry(db, clock);
+    this.bluesky = new BlueskyDrafts(db, clock);
   }
 
   /** Community time zone (shared with the intelligence network's editions). */
@@ -473,6 +483,28 @@ export class CommunityHub {
     }
   }
 
+  /** Create a permanent, unlimited invite attributed to a recruitment source (shared by /recruitment and epoch-admin). */
+  async createSourceInvite(
+    guild: Guild,
+    source: string,
+    channelId: string,
+    actorId: string,
+  ): Promise<{ code: string; channelId: string }> {
+    if (!this.recruitment.sources(guild.id).some((s) => s.key === source))
+      throw new Error(`Unknown source \`${source}\`.`);
+    const ch = await guild.channels.fetch(channelId).catch(() => null);
+    if (!ch || !('createInvite' in ch)) throw new Error('That channel cannot hold invites.');
+    const inv = await ch.createInvite({
+      maxAge: 0,
+      maxUses: 0,
+      unique: true,
+      reason: `EPOCH recruitment source: ${source} (by ${actorId})`,
+    });
+    this.recruitment.register(guild.id, inv.code, source, { createdByEpoch: true, channelId: ch.id });
+    await this.syncInvites(guild).catch(() => undefined);
+    return { code: inv.code, channelId: ch.id };
+  }
+
   async syncInvites(guild: Guild): Promise<boolean> {
     return this.mutex.run(`invites:${guild.id}`, async () => {
       const { invites, vanity } = await this.liveInvites(guild);
@@ -531,6 +563,15 @@ export class CommunityHub {
           allowedMentions: { parse: [] },
         }).catch(() => undefined);
       this.growth.markAnnounced(guild.id, th);
+      if (this.settings.get(guild.id).community.bluesky.drafts.milestones)
+        await this.proposeBluesky(
+          guild.id,
+          'milestone',
+          draftText.milestone(th, this.socials.invite(guild.id)),
+          {
+            sourceRef: `milestone:${th}`,
+          },
+        ).catch((err) => this.log.warn({ err }, 'bluesky milestone draft failed'));
     }
     return reached;
   }
@@ -733,6 +774,16 @@ export class CommunityHub {
           t,
         ],
       );
+      if (this.settings.get(guildId).community.bluesky.drafts.announcements)
+        await this.proposeBluesky(
+          guildId,
+          'announcement',
+          draftText.announcement({
+            invite: this.socials.invite(guildId),
+            reddit: this.socials.get(guildId, 'reddit')?.url ?? null,
+          }),
+          { sourceRef: `expansion:${sent.messageId}` },
+        ).catch((err) => this.log.warn({ err }, 'bluesky announcement draft failed'));
       return {
         status: 'published' as const,
         row: this.db.get<AnnouncementRow>('SELECT * FROM community_announcements WHERE id = ?', [
@@ -766,6 +817,86 @@ export class CommunityHub {
         status: 'edited' as const,
         row: this.db.get<AnnouncementRow>('SELECT * FROM community_announcements WHERE id = ?', [cur.id])!,
       };
+    });
+  }
+
+  // ── Bluesky (staff-approved posting) ─────────────────────────────────────────
+
+  blueskyState(guildId: string): { enabled: boolean; configured: boolean } {
+    return {
+      enabled: this.settings.get(guildId).community.bluesky.enabled,
+      configured: credentialsFromEnv() !== null,
+    };
+  }
+
+  /**
+   * Draft a Bluesky post and put it in front of staff. Returns 'disabled' while the integration is off,
+   * 'duplicate' when this source already has a draft, or the new draft.
+   */
+  async proposeBluesky(
+    guildId: string,
+    kind: DraftKind,
+    text: string,
+    opts: { sourceRef?: string; createdBy?: string } = {},
+  ): Promise<DraftRow | 'disabled' | 'duplicate'> {
+    const cfg = this.settings.get(guildId).community.bluesky;
+    if (!cfg.enabled) return 'disabled';
+    const d = this.bluesky.create(guildId, kind, text, opts);
+    if (!d) return 'duplicate';
+    const sent = await this.send(guildId, cfg.reviewChannel, blueskyReview(this.look(guildId), d));
+    if (sent) this.bluesky.setReview(d.id, sent.channelId, sent.messageId);
+    return this.bluesky.get(d.id)!;
+  }
+
+  /** Post an approved draft (at most once). Caller has verified administrator access. */
+  async approveBluesky(
+    id: number,
+    actorId: string,
+  ): Promise<
+    | { status: 'posted'; url: string }
+    | { status: 'gone' | 'not-configured' }
+    | { status: 'failed'; error: string }
+  > {
+    const d = this.bluesky.get(id);
+    if (!d || !['pending', 'failed'].includes(d.status)) return { status: 'gone' };
+    const client = this.blueskyClient();
+    if (!client) return { status: 'not-configured' };
+    if (!this.bluesky.claim(id, actorId)) return { status: 'gone' };
+    try {
+      const r = await client.post(d.text);
+      this.bluesky.posted(id, r.uri, r.url);
+      await this.refreshBlueskyReview(id);
+      return { status: 'posted', url: r.url };
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err);
+      this.bluesky.failed(id, error);
+      await this.refreshBlueskyReview(id);
+      return { status: 'failed', error };
+    }
+  }
+
+  async discardBluesky(id: number, actorId: string): Promise<boolean> {
+    const ok = this.bluesky.discard(id, actorId);
+    if (ok) await this.refreshBlueskyReview(id);
+    return ok;
+  }
+
+  private async refreshBlueskyReview(id: number): Promise<void> {
+    const d = this.bluesky.get(id);
+    if (!d?.review_channel_id || !d.review_message_id) return;
+    await this.edit(
+      d.guild_id,
+      d.review_channel_id,
+      d.review_message_id,
+      blueskyReview(this.look(d.guild_id), d),
+    ).catch(() => undefined);
+  }
+
+  /** Hook for the Intelligence Network: a published breakthrough becomes a Bluesky draft. */
+  async onBreakthrough(guildId: string, item: { id: number; title: string; url: string }): Promise<void> {
+    if (!this.settings.get(guildId).community.bluesky.drafts.breakthroughs) return;
+    await this.proposeBluesky(guildId, 'breakthrough', draftText.breakthrough(item.title, item.url), {
+      sourceRef: `item:${item.id}`,
     });
   }
 
