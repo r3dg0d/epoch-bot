@@ -239,6 +239,24 @@ async function main() {
 
   // Community growth & utilities: reminders/dashboards every minute; growth snapshot + reports daily.
   let lastPlatformCheck = 0;
+  let lastCatchUp = Date.now();
+  /**
+   * Catch up on what arrived while EPOCH could not see it (host asleep, network loss, gateway reconnect):
+   * Bridge messages waiting in the ingest channel and directory bump replies in #bump. Idempotent.
+   */
+  const catchUp = async (why: string) => {
+    lastCatchUp = Date.now();
+    for (const g of client.guilds.cache.values()) {
+      const bridge = await community.backfillBridge(g.id).catch(() => 0);
+      const bumps = await community.rescanBumps(g.id).catch(() => 0);
+      if (bridge || bumps) log.info({ guildId: g.id, why, bridge, bumps }, 'caught up on missed events');
+    }
+  };
+  // A resumed session replays missed events; a new session (after a long sleep) does not — catch up either way.
+  client.on(Events.ShardResume, () => void catchUp('gateway resumed'));
+  client.on(Events.ShardReady, () => {
+    if (client.isReady()) void catchUp('gateway reconnected');
+  });
   scheduler.register('community:tick', async () => {
     const r = await community.tick();
     if (r.sent || r.deferred || r.dropped) log.info(r, 'promotion reminders processed');
@@ -253,6 +271,8 @@ async function main() {
           .catch((err: unknown) => log.warn({ err }, 'platform check failed'));
     }
     if (Date.now() - lastPlatformCheck > 3_600_000) lastPlatformCheck = Date.now();
+    // Safety net: also catch up every 10 minutes (and after the clock jumps, e.g. waking from suspend).
+    if (Date.now() - lastCatchUp > 10 * 60_000) await catchUp('periodic');
     // Forecast questions past their close date stop accepting predictions; refresh their public cards.
     for (const q of forecasts.closeDue()) await refreshCard(ctx, q).catch(() => undefined);
   });

@@ -245,6 +245,7 @@ async function onMessage(ctx: AppContext, m: Message) {
       channelId: m.channelId,
       id: m.id,
       content: m.content,
+      postedAt: m.createdTimestamp,
       delete: () => m.delete(),
     });
     return;

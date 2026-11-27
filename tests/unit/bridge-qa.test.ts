@@ -805,6 +805,37 @@ describe('bridge security', () => {
     ).toBe('rejected');
   });
 
+  it('catches up after downtime using Discord’s delivery time, without reopening replay attacks', async () => {
+    // Regression: the host slept 10 hours; Bridge messages waited in #bot-status and were rejected as stale.
+    const h = harness();
+    const deliveredAt = h.now();
+    const env = await seal(EVENT_PREFIX, SECRET, { ...created(), ts: deliveredAt }, deliveredAt);
+    h.tick(10 * 3_600_000); // EPOCH wakes up and reads the backlog
+    const read = (postedAt: number, id: string) =>
+      h.hub.onBridgeMessage({ guildId: G, channelId: 'BOT-STATUS', id, content: env, postedAt });
+    expect(await read(deliveredAt, 'late')).toBe('post'); // genuine late delivery: processed
+    expect(h.feed()).toHaveLength(1);
+    // The same captured envelope re-posted now: Discord stamps it now, the signed time is 10 h old → rejected.
+    const replay = await seal(
+      EVENT_PREFIX,
+      SECRET,
+      { ...created(post({ id: 'zz1', permalink: '/r/TheNextEpoch/comments/zz1/x/' })), ts: deliveredAt },
+      deliveredAt,
+    );
+    expect(
+      await h.hub.onBridgeMessage({
+        guildId: G,
+        channelId: 'BOT-STATUS',
+        id: 'r',
+        content: replay,
+        postedAt: h.now(),
+      }),
+    ).toBe('rejected');
+    // Backlog older than seven days is discarded.
+    h.tick(8 * 86_400_000);
+    expect(await read(deliveredAt, 'ancient')).toBe('rejected');
+  });
+
   it('accepts the previous secret only while it is configured (rotation)', async () => {
     const h = harness();
     process.env.REDDIT_BRIDGE_SECRET_PREVIOUS = PREV;

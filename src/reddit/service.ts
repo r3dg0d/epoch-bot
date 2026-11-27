@@ -55,6 +55,8 @@ export const HEARTBEAT_GRACE_MS = 15 * 60_000;
 /** No signed contact at all for this long = offline (kept as HEARTBEAT_STALE_MS for compatibility). */
 export const HEARTBEAT_STALE_MS = 2 * 3_600_000;
 export const OFFLINE_MS = HEARTBEAT_STALE_MS;
+/** Bridge messages waiting in the ingest channel longer than this are discarded, not processed. */
+export const MAX_BACKLOG_MS = 7 * 86_400_000;
 
 export type BridgeHealthState =
   | 'disabled'
@@ -108,11 +110,25 @@ export class RedditService {
     private readonly clock: () => number = Date.now,
   ) {}
 
-  /** Verify, validate and de-duplicate one envelope. Side effects beyond the receipt are the caller's. */
-  async ingest(guildId: string, envelope: string, cfg: RedditConfig): Promise<IngestOutcome> {
+  /**
+   * Verify, validate and de-duplicate one envelope. Side effects beyond the receipt are the caller's.
+   *
+   * `postedAt` is when Discord received the webhook message (its snowflake timestamp, set by Discord and not
+   * forgeable by the sender). The replay window is checked against it, so messages delivered while EPOCH was
+   * offline (host asleep, restart, network loss) are still valid when read later, while an old envelope
+   * re-posted now still fails. Messages older than MAX_BACKLOG_MS are not processed.
+   */
+  async ingest(
+    guildId: string,
+    envelope: string,
+    cfg: RedditConfig,
+    opts: { postedAt?: number } = {},
+  ): Promise<IngestOutcome> {
     const now = this.clock();
+    if (opts.postedAt !== undefined && now - opts.postedAt > MAX_BACKLOG_MS)
+      return this.reject(guildId, envelope, 'backlog too old');
     const opened = await open(EVENT_PREFIX, envelope, this.secrets(), {
-      now,
+      now: opts.postedAt !== undefined ? Math.min(now, opts.postedAt) : now,
       windowMs: EVENT_WINDOW_MS,
       maxLength: MAX_ENVELOPE,
     });

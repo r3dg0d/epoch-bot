@@ -1029,10 +1029,17 @@ export class CommunityHub {
     channelId: string;
     id: string;
     content: string;
+    /** When Discord received the message (snowflake time); enables catch-up after downtime. */
+    postedAt?: number;
     delete?: () => Promise<unknown>;
   }): Promise<string> {
     const cfg = this.redditConfig(m.guildId);
-    const r = await this.reddit.ingest(m.guildId, m.content, cfg);
+    const r = await this.reddit.ingest(
+      m.guildId,
+      m.content,
+      cfg,
+      m.postedAt !== undefined ? { postedAt: m.postedAt } : {},
+    );
     if (!cfg.enabled) {
       // Verify and record (as contact evidence) but never act while the integration is off, and do not leave
       // raw signed messages lying in the staff channel: they would only expire there.
@@ -1202,22 +1209,32 @@ export class CommunityHub {
     return sent;
   }
 
-  /** Read Bridge messages that arrived while EPOCH was offline (idempotent). */
-  async backfillBridge(guildId: string): Promise<number> {
-    const cfg = this.redditConfig(guildId);
-    if (!cfg.enabled) return 0;
-    const id = this.store.channelId(guildId, cfg.ingestChannel);
+  /**
+   * Read Bridge messages that arrived while EPOCH could not see them (restart, host asleep, gateway loss).
+   * Oldest first, up to `max` messages back; idempotent (event ids) and each processed message is deleted.
+   */
+  async backfillBridge(guildId: string, max = 500): Promise<number> {
+    const id = this.store.channelId(guildId, this.redditConfig(guildId).ingestChannel);
     if (!id) return 0;
     const ch = await this.textChannel(guildId, id);
-    const msgs = await ch?.messages.fetch({ limit: 100 }).catch(() => null);
+    if (!ch) return 0;
+    const found: Message[] = [];
+    let before: string | undefined;
+    for (let scanned = 0; scanned < max; scanned += 100) {
+      const page = await ch.messages.fetch({ limit: 100, ...(before ? { before } : {}) }).catch(() => null);
+      if (!page?.size) break;
+      for (const m of page.values()) if (this.isBridgeMessage(m)) found.push(m);
+      before = page.last()?.id;
+      if (page.size < 100) break;
+    }
     let n = 0;
-    for (const m of [...(msgs?.values() ?? [])].reverse()) {
-      if (!this.isBridgeMessage(m)) continue;
+    for (const m of found.sort((a, b) => a.createdTimestamp - b.createdTimestamp)) {
       await this.onBridgeMessage({
         guildId,
         channelId: m.channelId,
         id: m.id,
         content: m.content,
+        postedAt: m.createdTimestamp,
         delete: () => m.delete(),
       });
       n++;
