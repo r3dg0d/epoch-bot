@@ -397,7 +397,7 @@ export function plan(input: PlanInput): Plan {
     ...desired.automod.map((a) => automodKey(a.key)),
   ]);
   const orphaned = [...managed.values()]
-    .filter((m) => !desiredKeys.has(m.key) && m.key !== 'role:epoch')
+    .filter((m) => !desiredKeys.has(m.key) && m.key !== 'role:epoch' && !m.key.startsWith('moderation:'))
     .map((m) => ({ key: m.key, kind: m.kind, discordId: m.discordId }));
 
   if (snapshot.botRoleId === null) {

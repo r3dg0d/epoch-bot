@@ -8,6 +8,7 @@ import { kindOf, overwritesOf } from '../discord/guildGateway.js';
 import { findChannel } from '../templates/architecture.js';
 import { LockdownService, type LockableChannel } from './lockdown.js';
 import { escalationFor, formatDuration, type CaseAction, type ModCase } from './cases.js';
+import { detentionForCase, releaseMember } from './detention.js';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { field } from '../services/embeds.js';
 import { logTo, ok, warn } from '../commands/util.js';
@@ -37,7 +38,7 @@ export async function hierarchyCheck(
 export function caseEmbed(ctx: AppContext, c: ModCase, guildId?: string) {
   const color = ['ban', 'kick'].includes(c.action)
     ? ctx.cfg.branding.colors.danger
-    : ['warn', 'timeout', 'automod'].includes(c.action)
+    : ['warn', 'timeout', 'automod', 'detain'].includes(c.action)
       ? ctx.cfg.branding.colors.warning
       : ctx.cfg.branding.colors.cyan;
   const e = ok(
@@ -66,7 +67,7 @@ export async function recordCase(
 ): Promise<ModCase> {
   const created = ctx.cases.create(guild.id, c);
   await logTo(ctx, guild.id, 'moderation-logs', caseEmbed(ctx, created, guild.id));
-  if (notify && ['warn', 'timeout', 'kick', 'ban'].includes(c.action)) {
+  if (notify && ['warn', 'timeout', 'kick', 'ban', 'detain'].includes(c.action)) {
     const user = await ctx.client.users.fetch(c.targetId).catch(() => null);
     await user
       ?.send({
@@ -134,9 +135,14 @@ export async function revertCase(
   guild: Guild,
   c: ModCase,
   actorId: string,
+  opts: { note?: string | null; notify?: boolean } = {},
 ): Promise<string> {
   const reason = `Case #${c.caseNumber} reverted by ${actorId}`;
-  if (c.action === 'timeout' || c.action === 'automod' || c.action === 'restrict') {
+  let detail: string | null = null;
+  if (c.action === 'detain') {
+    const d = detentionForCase(ctx.db, guild.id, c.caseNumber);
+    if (d && !d.releasedAt) detail = await releaseMember(ctx, guild, d, actorId, opts.note ?? null);
+  } else if (c.action === 'timeout' || c.action === 'automod' || c.action === 'restrict') {
     const m = await guild.members.fetch(c.targetId).catch(() => null);
     if (m?.isCommunicationDisabled()) await m.timeout(null, reason);
     const restricted = ctx.store.roleId(guild.id, 'restricted');
@@ -149,11 +155,53 @@ export async function revertCase(
     ctx,
     guild.id,
     'moderation-logs',
-    ok(ctx, `Case #${c.caseNumber} reverted`, `By <@${actorId}>`),
+    ok(
+      ctx,
+      `Case #${c.caseNumber} reverted`,
+      `${c.action} on <@${c.targetId}> undone by <@${actorId}>${opts.note ? `\nNote: ${opts.note}` : ''}`,
+    ),
   );
-  return c.action === 'kick'
-    ? 'Kick recorded as reverted (the member must rejoin with a new invite).'
-    : 'Reverted.';
+  const notified = opts.notify ? await notifyReverted(ctx, guild, c, opts.note ?? null) : false;
+  const base =
+    c.action === 'kick'
+      ? 'Kick recorded as reverted (the member must rejoin with a new invite).'
+      : (detail ?? 'Reverted.');
+  return `${base}${opts.notify ? (notified ? ' The member was notified.' : ' The member could not be messaged.') : ''}`;
+}
+
+const REVERT_WORDING: Partial<Record<CaseAction, string>> = {
+  warn: 'A warning on your record has been removed.',
+  timeout: 'Your timeout has been lifted and removed from your record.',
+  automod: 'An automatic moderation action has been reversed.',
+  restrict: 'A restriction on your account has been lifted.',
+  ban: 'Your ban has been lifted. You can rejoin with a new invite.',
+  kick: 'A kick on your record has been reversed.',
+  detain: 'Your detention has ended and your access has been restored.',
+};
+
+/** Tell the member that a decision about them was undone. Returns whether the DM was delivered. */
+export async function notifyReverted(
+  ctx: AppContext,
+  guild: Guild,
+  c: ModCase,
+  note: string | null,
+): Promise<boolean> {
+  const wording = REVERT_WORDING[c.action];
+  if (!wording) return false;
+  const user = await ctx.client.users.fetch(c.targetId).catch(() => null);
+  if (!user) return false;
+  return user
+    .send({
+      embeds: [
+        ok(
+          ctx,
+          `${guild.name}: decision reversed`,
+          `${wording}\nCase #${c.caseNumber}${note ? `\n\n${note}` : ''}`,
+        ),
+      ],
+    })
+    .then(() => true)
+    .catch(() => false);
 }
 
 export function lockdownFor(ctx: AppContext, guildId: string) {
