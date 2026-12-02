@@ -16,7 +16,9 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v7
         with:
-          node-version-file: apps/epoch-bridge/.nvmrc
+          # Match production (nodejs_26 in nix/package.nix): committed emoji PNGs are byte-exact
+          # outputs of node:zlib, and zlib versions differ between Node releases.
+          node-version: 26
           cache: npm
       - run: npm ci
       - run: npm run check
