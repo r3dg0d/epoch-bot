@@ -238,6 +238,7 @@ export async function applyConfirmedSetup(
   i: ButtonInteraction<'cached'>,
   payload: { mode: Plan['mode']; applyIdentity: boolean; emojis?: PresetName | null; expressions?: boolean },
 ) {
+  if (!isSetupAllowed(i.guild, i.user.id)) return void (await replyError(ctx, i, SETUP_OWNER_ONLY));
   await i.update({
     embeds: [
       ok(
@@ -283,6 +284,13 @@ export async function applyConfirmedSetup(
   });
 }
 
+/** /setup can rebuild the server layout, so only the server owner may run it (not Founders or other admins). */
+export const SETUP_OWNER_ONLY =
+  'Only the server owner can use `/setup`. Ask them to run it if the server layout needs changing.';
+export function isSetupAllowed(guild: { ownerId: string }, userId: string): boolean {
+  return guild.ownerId === userId;
+}
+
 export const setupCommand: Command = {
   data,
   async autocomplete(_ctx, i) {
@@ -295,6 +303,7 @@ export const setupCommand: Command = {
     );
   },
   async execute(ctx, i) {
+    if (!isSetupAllowed(i.guild, i.user.id)) return replyError(ctx, i, SETUP_OWNER_ONLY);
     const sub = i.options.getSubcommand();
     await defer(i);
     switch (sub) {
@@ -431,6 +440,7 @@ export async function applyConfirmedRestore(
   i: ButtonInteraction<'cached'>,
   payload: unknown,
 ) {
+  if (!isSetupAllowed(i.guild, i.user.id)) return void (await replyError(ctx, i, SETUP_OWNER_ONLY));
   try {
     const result = await importLayout(payload, i.guildId, ctx.store, ctx.settings, async (kind, id) => {
       if (kind === 'role') return !!(await i.guild.roles.fetch(id).catch(() => null));
