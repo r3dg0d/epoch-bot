@@ -173,6 +173,14 @@ Publish or find a completed Discord event recap
 | `/event-recap find` — Find a recap by Discord event ID | member | `event` (text) — Discord event ID or event link |
 | `/event-recap post` — Post a recap from the event discussion thread | member | `event` (text) — Discord event ID or event link<br>`notes` (text) — What happened and what was decided<br>`resources` (text) — Resources or links for participants<br>`next` (text) — Next steps, owners and dates |
 
+## /evidence-detective
+
+Investigate a headline and decide what its evidence actually shows
+
+| Command | Level | Options |
+|---|---|---|
+| `/evidence-detective` | member | `case?` (text) — Open a case, browse a reasoning skill, or Surprise me |
+
 ## /exchange
 
 Share selected EPOCH records through a moderated partner feed
@@ -240,6 +248,22 @@ Practice on resolved questions with the result hidden
 | `/forecast-practice next` — Get a private practice question | member | `question?` (integer) — Optional question number |
 | `/forecast-practice answer` — Submit your probability and reveal the result | member | `question` (integer) — Practice question number<br>`percent` (integer) — Your probability of YES, as a percentage |
 | `/forecast-practice scores` — See your private practice scores | member | — |
+
+## /future-fork
+
+Play a branching scenario and test the consequences of your choices
+
+| Command | Level | Options |
+|---|---|---|
+| `/future-fork` | member | `scenario?` (text) — Open a particular scenario, a collection, or Surprise me |
+
+## /futures-museum
+
+Explore historical visions of the future and reveal what actually happened
+
+| Command | Level | Options |
+|---|---|---|
+| `/futures-museum` | member | `exhibit?` (text) — Open an exhibit, a gallery, or Surprise me |
 
 ## /glossary
 
@@ -342,6 +366,14 @@ Kick a member
 | Command | Level | Options |
 |---|---|---|
 | `/kick` | moderator | `member` (user) — Member<br>`reason` (text) — Reason (recorded in the case)<br>`notify?` (true/false) — Send the member a DM about this action (default: yes) |
+
+## /lineage
+
+Trace the discoveries and engineering behind a technology
+
+| Command | Level | Options |
+|---|---|---|
+| `/lineage` | member | `technology?` (text) — Open a technology family tree, a collection, or Surprise me |
 
 ## /listings
 

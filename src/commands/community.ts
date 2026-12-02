@@ -295,6 +295,11 @@ export const epochHelpSub: [
     );
     field(
       e,
+      'Explore at your own pace',
+      '`/future-fork` · `/evidence-detective` · `/lineage` · `/futures-museum`',
+    );
+    field(
+      e,
       'Research',
       '`/research search` · `/research query` · `/research latest` · `/research sources` · `/intel` · `/briefing latest`',
     );
