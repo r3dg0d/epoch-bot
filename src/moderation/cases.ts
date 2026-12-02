@@ -15,7 +15,8 @@ export type CaseAction =
   | 'lock'
   | 'unlock'
   | 'lockdown'
-  | 'restrict';
+  | 'restrict'
+  | 'detain';
 
 export interface ModCase {
   caseNumber: number;

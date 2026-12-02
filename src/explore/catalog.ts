@@ -24,6 +24,8 @@ export interface Catalog {
   home: string;
   /** Page alias resolved to a random entry at click time. */
   surprise: string;
+  /** Page alias resolved to the member's next unfinished entry at click time. */
+  resume: string;
   startHere: string;
   groups: readonly CatalogGroup[];
   entries: readonly CatalogEntry[];

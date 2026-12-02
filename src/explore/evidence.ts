@@ -18,6 +18,7 @@ export const evidenceCatalog: Catalog = {
   name: 'Evidence Detective',
   home: EVIDENCE_HOME,
   surprise: `${EVIDENCE_HOME}-rnd`,
+  resume: `${EVIDENCE_HOME}-cont`,
   startHere: casePage(START_HERE),
   groups: skillKeys.map((k) => ({
     key: k,
@@ -129,6 +130,7 @@ export function evidencePage(id: string): Page | undefined {
       actions: [
         { label: 'Start here', target: casePage(START_HERE), tone: 'primary' },
         { label: 'Surprise me', target: evidenceCatalog.surprise, tone: 'primary' },
+        { label: 'Continue where you left off', target: evidenceCatalog.resume },
       ],
       menu: {
         placeholder: 'Browse by reasoning skill',

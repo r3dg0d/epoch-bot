@@ -52,6 +52,8 @@ import { DEFAULT_RULES } from './templates/content.js';
 import { buildProvisionedMessage } from './templates/messages.js';
 import { VerificationService } from './verification/service.js';
 import { ok } from './commands/util.js';
+import { postWeekly, revealDueWeekly } from './explore/weekly.js';
+import { syncScheduledEvents } from './features/scheduledEvents.js';
 
 async function main() {
   let cfg;
@@ -324,6 +326,21 @@ async function main() {
   scheduler.register('forecasts:sync', () => syncForecastCards(ctx), true);
   scheduler.register('forecasts:evidence', () => deliverForecastEvidence(ctx));
   scheduler.register('observatory:digests', () => deliverObservatoryDigests(ctx));
+  scheduler.register('explore:weekly', async (_guildId, at) => {
+    for (const g of client.guilds.cache.values())
+      await postWeekly(ctx, g.id, at).catch((err: unknown) =>
+        log.warn({ err, guildId: g.id }, 'case of the week failed'),
+      );
+  });
+  scheduler.register('explore:reveal', async (_guildId, at) => {
+    await revealDueWeekly(ctx, at);
+  });
+  scheduler.register('events:sync', async (_guildId, at) => {
+    for (const g of client.guilds.cache.values())
+      await syncScheduledEvents(ctx, g.id, at).catch((err: unknown) =>
+        log.warn({ err, guildId: g.id }, 'scheduled event sync failed'),
+      );
+  });
   scheduler.register('community:daily', async (guildId) => {
     community.reddit.prune(90);
     const posted = await community.daily(guildId);
@@ -359,6 +376,9 @@ async function main() {
     scheduler.ensure('global', 'forecasts:sync', '* * * * *', 'UTC');
     scheduler.ensure('global', 'forecasts:evidence', '* * * * *', 'UTC');
     scheduler.ensure('global', 'observatory:digests', '*/10 * * * *', 'UTC');
+    scheduler.ensure('global', 'explore:weekly', '0 16 * * 1', 'UTC');
+    scheduler.ensure('global', 'explore:reveal', '5 * * * *', 'UTC');
+    scheduler.ensure('global', 'events:sync', '*/15 * * * *', 'UTC');
     scheduler.ensure('global', 'reddit:inbox', '* * * * *', 'UTC');
     for (const g of c.guilds.cache.values()) {
       if (settings.intelligenceEnabled(g.id)) intelligence.enableGuild(g.id, scheduler);

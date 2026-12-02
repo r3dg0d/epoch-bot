@@ -1,5 +1,5 @@
 import type { Catalog } from './catalog.js';
-import { FORK_HOME, scenarioPage, type Scenario } from './fork/engine.js';
+import { FORK_HOME, parseForkId, scenarioPage, type Scenario } from './fork/engine.js';
 import { harbor } from './fork/harbor.js';
 import { SCENARIOS } from './fork/scenarios.js';
 import { palette, type Page } from './page.js';
@@ -25,6 +25,7 @@ export const forkCatalog: Catalog = {
   name: 'Future Fork',
   home: FORK_HOME,
   surprise: `${FORK_HOME}-rnd`,
+  resume: `${FORK_HOME}-cont`,
   startHere: harbor.id,
   groups: GROUPS.map((g) => ({ ...g, page: groupPage(g.key) })),
   entries: scenarios.map((s) => ({
@@ -57,6 +58,7 @@ export function forkPage(id: string): Page | undefined {
       actions: [
         { label: 'Start here: Harbor City', target: harbor.id, tone: 'primary' },
         { label: 'Surprise me', target: forkCatalog.surprise },
+        { label: 'Continue where you left off', target: forkCatalog.resume },
         ...GROUPS.map((g) => ({ label: g.title, target: groupPage(g.key) })),
       ],
       menu: {
@@ -79,4 +81,13 @@ export function forkPage(id: string): Page | undefined {
   }
   const scenario = byId.get(/^f\d+/.exec(id)?.[0] ?? '');
   return scenario ? scenarioPage(scenario, id) : undefined;
+}
+
+/** The scenario and ending a completed plan reached, for progress tracking. */
+export function forkEnding(id: string): { scenario: Scenario; ending: string } | undefined {
+  const scenario = byId.get(/^f\d+/.exec(id)?.[0] ?? '');
+  if (!scenario) return;
+  const parsed = parseForkId(scenario, id);
+  if (!parsed || parsed.view || parsed.plan.length !== scenario.steps.length) return;
+  return { scenario, ending: scenario.report(parsed.plan, scenario.run(parsed.plan)).ending };
 }

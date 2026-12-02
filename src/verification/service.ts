@@ -3,6 +3,7 @@ import type { GuildSettingsStore } from '../configuration/guildSettings.js';
 import type { Database } from '../database/db.js';
 import type { ResourceStore } from '../provisioning/store.js';
 import { ReviewQueue } from '../moderation/reviewQueue.js';
+import { activeDetention, DETAINED_ROLE_KEY } from '../moderation/detention.js';
 import {
   answerMatches,
   generateChallenge,
@@ -110,6 +111,14 @@ export class VerificationService {
       )?.n ?? 0;
     const young = t - accountCreatedAt < cfg.minAccountAgeDays * DAY;
     if (!cfg.enabled || isBot) return { raid: false, recent, young, gated: false };
+    const detained = activeDetention(this.db, guildId, userId);
+    const detainedRole = detained ? this.store.id(guildId, DETAINED_ROLE_KEY) : undefined;
+    if (detainedRole) {
+      // Leaving and rejoining does not end a detention.
+      await this.roles.add(guildId, userId, [detainedRole], 'EPOCH: returning detained member');
+      this.event(guildId, userId, 'joined', 'detained');
+      return { raid: recent >= cfg.raid.joinThreshold, recent, young, gated: false };
+    }
     const prior = this.state(guildId, userId);
     if (prior?.status === 'verified') {
       // Returning verified member: restore access rather than forcing re-verification.
@@ -248,6 +257,8 @@ export class VerificationService {
   }
 
   private async grantRoles(guildId: string, userId: string, reason: string) {
+    // A detained member keeps only the detention role until staff release them.
+    if (activeDetention(this.db, guildId, userId)) return;
     const add = ['verified', 'member']
       .map((k) => this.store.roleId(guildId, k))
       .filter((x): x is string => !!x);

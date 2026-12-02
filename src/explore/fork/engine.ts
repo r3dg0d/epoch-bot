@@ -63,6 +63,8 @@ export interface Scenario {
   endings: Readonly<Record<string, string>>;
   model: { mechanics: string; inputs: string; leftOut: string; sources: readonly string[] };
   art?: ArtKey;
+  /** A real-world forecast the scenario points to: keywords match open questions, idea suggests one. */
+  forecast?: { keywords: readonly string[]; idea: string };
 }
 
 const VIEWS = ['compare', 'model'] as const;

@@ -29,6 +29,7 @@ import {
 import { formatDuration, MAX_TIMEOUT_MS, parseDuration } from '../moderation/cases.js';
 import { field, relTime } from '../services/embeds.js';
 import { overwritesOf, kindOf } from '../discord/guildGateway.js';
+import { activeDetention, detainMember, releaseMember } from '../moderation/detention.js';
 import type { Command } from './types.js';
 import { audit, confirmRow, defer, logTo, ok, reply, replyError, warn } from './util.js';
 
@@ -73,6 +74,80 @@ export const warnCommand: Command = {
     );
     const esc = await escalate(ctx, i.guild, user.id);
     return reply(i, caseEmbed(ctx, c, i.guildId).setDescription(esc ?? null));
+  },
+};
+
+export const detainCommand: Command = {
+  data: base(
+    'detain',
+    'Pause a member’s access and talk to them in a private staff thread',
+    P.ModerateMembers,
+  )
+    .addUserOption((o) => o.setName('member').setDescription('Member').setRequired(true))
+    .addStringOption(reasonOpt(true))
+    .addBooleanOption(notifyOpt)
+    .toJSON(),
+  async execute(ctx, i, who) {
+    await defer(i);
+    const user = i.options.getUser('member', true);
+    const { check, member } = await hierarchyCheck(i.guild, who.actor, user.id);
+    if (!check.ok) return replyError(ctx, i, check.reason);
+    if (!member) return replyError(ctx, i, 'That user is not in the server. Use /ban for non-members.');
+    if (activeDetention(ctx.db, i.guildId, user.id))
+      return replyError(ctx, i, 'That member is already detained. Use /undetain to release them.');
+    const reason = i.options.getString('reason', true);
+    const c = await recordCase(
+      ctx,
+      i.guild,
+      { action: 'detain', targetId: user.id, moderatorId: i.user.id, reason },
+      i.options.getBoolean('notify') ?? true,
+    );
+    try {
+      const d = await detainMember(ctx, i.guild, member, {
+        caseNumber: c.caseNumber,
+        moderatorId: i.user.id,
+        reason,
+      });
+      return reply(
+        i,
+        caseEmbed(ctx, c, i.guildId).setDescription(
+          `Detained. ${d.savedRoles.length} role${d.savedRoles.length === 1 ? '' : 's'} saved for release.${d.threadId ? ` Talk to them in <#${d.threadId}>.` : ''}`,
+        ),
+      );
+    } catch (err) {
+      ctx.cases.markReverted(i.guildId, c.caseNumber, ctx.client.user!.id);
+      ctx.log.warn({ err: (err as Error).message, guildId: i.guildId }, 'detention failed');
+      return replyError(
+        ctx,
+        i,
+        'Detention failed. Check that EPOCH can manage roles and channels and that its role sits above the member’s roles. The case was voided.',
+      );
+    }
+  },
+};
+
+export const undetainCommand: Command = {
+  data: base('undetain', 'End a detention and restore the member’s roles', P.ModerateMembers)
+    .addUserOption((o) => o.setName('member').setDescription('Member').setRequired(true))
+    .addStringOption((o) =>
+      o.setName('note').setDescription('Note for the log and the member').setMaxLength(500),
+    )
+    .addBooleanOption((o) =>
+      o.setName('notify').setDescription('Tell the member they were released (default: yes)'),
+    )
+    .toJSON(),
+  async execute(ctx, i) {
+    await defer(i);
+    const user = i.options.getUser('member', true);
+    const d = activeDetention(ctx.db, i.guildId, user.id);
+    if (!d) return replyError(ctx, i, 'That member is not detained.');
+    const c = ctx.cases.get(i.guildId, d.caseNumber);
+    const note = i.options.getString('note');
+    const notify = i.options.getBoolean('notify') ?? true;
+    const msg = c
+      ? await revertCase(ctx, i.guild, c, i.user.id, { note, notify })
+      : await releaseMember(ctx, i.guild, d, i.user.id, note);
+    return reply(i, ok(ctx, `Detention · case #${d.caseNumber}`, msg));
   },
 };
 
@@ -424,9 +499,18 @@ export const caseCommand: Command = {
     .addSubcommand((s) =>
       s
         .setName('revert')
-        .setDescription('Revert a case (false-positive recovery)')
+        .setDescription('Undo a decision: remove a warning, lift a timeout or ban, end a detention')
         .addIntegerOption((o) =>
           o.setName('number').setDescription('Case number').setRequired(true).setMinValue(1),
+        )
+        .addStringOption((o) =>
+          o
+            .setName('note')
+            .setDescription('Why it was undone (logged, and shown to the member if notified)')
+            .setMaxLength(500),
+        )
+        .addBooleanOption((o) =>
+          o.setName('notify').setDescription('Tell the member it was undone (default: yes)'),
         ),
     )
     .addSubcommand((s) => s.setName('recent').setDescription('Recent cases'))
@@ -454,7 +538,10 @@ export const caseCommand: Command = {
     if (!c) return replyError(ctx, i, 'No such case.');
     if (sub === 'view') return reply(i, caseEmbed(ctx, c, i.guildId));
     if (c.revertedAt) return replyError(ctx, i, 'That case has already been reverted.');
-    const msg = await revertCase(ctx, i.guild, c, i.user.id);
+    const msg = await revertCase(ctx, i.guild, c, i.user.id, {
+      note: i.options.getString('note'),
+      notify: i.options.getBoolean('notify') ?? true,
+    });
     return reply(i, ok(ctx, `Case #${c.caseNumber}`, msg));
   },
 };
@@ -686,6 +773,8 @@ export const reviewCommand: Command = {
 
 export const moderationCommands: Command[] = [
   warnCommand,
+  detainCommand,
+  undetainCommand,
   timeoutCommand,
   untimeoutCommand,
   kickCommand,

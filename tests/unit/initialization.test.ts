@@ -326,6 +326,7 @@ describe('templates', () => {
       'Begin Verification',
       'Community Rules',
       'Server Guide',
+      'Try one thing',
       'Choose Your Interests',
     ]);
   });

@@ -93,6 +93,8 @@ export const COMMAND_LEVELS: Record<string, Level> = {
   warn: 'moderator',
   timeout: 'moderator',
   untimeout: 'moderator',
+  detain: 'moderator',
+  undetain: 'moderator',
   kick: 'moderator',
   ban: 'moderator',
   unban: 'moderator',

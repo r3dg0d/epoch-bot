@@ -52,6 +52,10 @@ const rainKeys = Object.keys(inflows) as (keyof typeof inflows)[];
 
 export const thirstingCity: Scenario = {
   id: 'f2',
+  forecast: {
+    keywords: ['drought', 'reservoir', 'water'],
+    idea: 'Will the U.S. Drought Monitor show more than 30% of the contiguous U.S. in drought on the first Tuesday of next July?',
+  },
   art: 'reservoir',
   slug: 'thirsting',
   group: 'energy',
@@ -227,6 +231,10 @@ export function heatExposure(plan: readonly string[], year: 1 | 10) {
 
 export const heatIsland: Scenario = {
   id: 'f4',
+  forecast: {
+    keywords: ['heat', 'warmest', 'temperature'],
+    idea: 'Will next summer rank among the three warmest on record for the contiguous U.S., according to NOAA?',
+  },
   art: 'heatisland',
   slug: 'heat-island',
   group: 'energy',
@@ -411,6 +419,10 @@ const marketKeys = Object.keys(markets) as Market[];
 
 export const batteryAfterlife: Scenario = {
   id: 'f8',
+  forecast: {
+    keywords: ['lithium', 'battery', 'recycling'],
+    idea: 'Will the price of battery-grade lithium carbonate end this year higher than it started?',
+  },
   slug: 'battery-afterlife',
   group: 'energy',
   title: 'The Battery Afterlife',

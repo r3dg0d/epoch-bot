@@ -1,4 +1,5 @@
 import { handleExploreButton, handleExploreSelect } from '../explore/discord.js';
+import { handleSharedButton } from '../features/contextMenus.js';
 import { saveReminder } from '../commands/personalTools.js';
 import { featureEnabled } from '../features/permissions.js';
 import { DiscordInitGateway } from '../discord/initGateway.js';
@@ -61,6 +62,7 @@ export async function handleButton(ctx: AppContext, i: ButtonInteraction<'cached
   const p = parseCustomId(i.customId);
   if (!p) return replyError(ctx, i, 'Unknown control.');
   if (p.ns === 'explore') return handleExploreButton(ctx, i, p);
+  if (p.ns === 'shared') return handleSharedButton(ctx, i, p);
   if (['forecastx', 'proposal', 'predict'].includes(p.ns) && !featureEnabled(ctx.db, i.guildId, 'forecasts'))
     return replyError(ctx, i, 'Forecasts are paused in this server.');
   if (p.ns === 'ein' && !featureEnabled(ctx.db, i.guildId, 'research'))

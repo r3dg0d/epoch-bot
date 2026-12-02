@@ -18,6 +18,7 @@ export const museumCatalog: Catalog = {
   name: 'The Futures Museum',
   home: MUSEUM_HOME,
   surprise: `${MUSEUM_HOME}-rnd`,
+  resume: `${MUSEUM_HOME}-cont`,
   startHere: exhibitPage(START_HERE),
   groups: galleryKeys.map((k) => ({ key: k, ...GALLERIES[k], page: galleryPage(k) })),
   entries: EXHIBITS.map((e) => ({
@@ -105,6 +106,7 @@ export function museumPage(id: string): Page | undefined {
       actions: [
         { label: 'Start here: Futurama', target: exhibitPage(START_HERE), tone: 'primary' },
         { label: 'Surprise me', target: museumCatalog.surprise },
+        { label: 'Continue where you left off', target: museumCatalog.resume },
       ],
       menu: {
         placeholder: 'Enter a gallery',

@@ -37,6 +37,10 @@ const shiftKeys = Object.keys(shifts) as Shift[];
 
 export const nightTrain: Scenario = {
   id: 'f3',
+  forecast: {
+    keywords: ['transit', 'ridership', 'rail', 'bus'],
+    idea: 'Will U.S. public transit ridership this year exceed 85% of its 2019 level, according to APTA?',
+  },
   slug: 'night-train',
   group: 'networks',
   title: 'The Night Train Decision',
@@ -207,6 +211,10 @@ export function broadbandGap(plan: readonly string[], benchmark: 25 | 100, adopt
 
 export const broadband: Scenario = {
   id: 'f6',
+  forecast: {
+    keywords: ['broadband', 'internet', 'fiber'],
+    idea: 'Will the FCC’s next Broadband Data Collection report fewer unserved locations than the previous one?',
+  },
   slug: 'broadband',
   group: 'networks',
   title: 'The Last Mile of Broadband',
@@ -370,6 +378,10 @@ const closureKeys = Object.keys(closures) as Closure[];
 
 export const supplyLine: Scenario = {
   id: 'f10',
+  forecast: {
+    keywords: ['food', 'supply chain', 'grocery', 'prices'],
+    idea: 'Will U.S. food-at-home prices rise more than 3% over the next 12 months, according to the BLS CPI?',
+  },
   slug: 'supply-line',
   group: 'networks',
   title: 'The Broken Supply Line',
@@ -529,6 +541,10 @@ const yearKeys = Object.keys(years) as Year[];
 
 export const repairableCity: Scenario = {
   id: 'f12',
+  forecast: {
+    keywords: ['repair', 'right to repair'],
+    idea: 'Will another U.S. state enact a right-to-repair law this year?',
+  },
   slug: 'repairable',
   group: 'networks',
   title: 'The Repairable City',

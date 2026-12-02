@@ -23,6 +23,7 @@ import { COMMAND_MAP } from '../commands/index.js';
 import { enableLockdown } from '../commands/moderation.js';
 import { actorFrom, freshActor, logTo, ok, replyError, warn } from '../commands/util.js';
 import { handleButton, handleModal, handleSelect } from '../components/router.js';
+import { handleContextMenu } from '../features/contextMenus.js';
 import type { AppContext } from '../context.js';
 import { describeFinding } from '../moderation/antispam.js';
 import { recordCase, reviewButtons } from '../moderation/actions.js';
@@ -187,6 +188,8 @@ async function onInteraction(ctx: AppContext, i: Interaction) {
       if (!rl.ok) return void (await replyError(ctx, i, 'You are opening reminders too quickly.'));
       return void (await openReminder(ctx, i));
     }
+    if (i.isMessageContextMenuCommand() || i.isUserContextMenuCommand())
+      return void (await handleContextMenu(ctx, i));
     if (i.isButton()) return void (await handleButton(ctx, i));
     if (i.isStringSelectMenu()) return void (await handleSelect(ctx, i));
     if (i.isModalSubmit()) return void (await handleModal(ctx, i));
