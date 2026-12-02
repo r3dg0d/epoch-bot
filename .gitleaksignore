@@ -1,0 +1,8 @@
+# Reviewed false positives (gitleaks fingerprints).
+# Test-only signing secrets in tests/unit/integrations.test.ts, and public Discord user IDs of
+# server-listing bots (DiscordServers, DiscordHome) used to recognise their bump messages.
+adb6d9882fee89b45c1fd260ddabfdcab8e033da:tests/unit/integrations.test.ts:generic-api-key:56
+adb6d9882fee89b45c1fd260ddabfdcab8e033da:tests/unit/integrations.test.ts:generic-api-key:57
+2fff7038400d8d2434356abf24f2615b1e4b53ba:src/provisioning/permissions.ts:discord-client-id:32
+2fff7038400d8d2434356abf24f2615b1e4b53ba:src/community/providers.ts:discord-client-id:104
+2fff7038400d8d2434356abf24f2615b1e4b53ba:src/community/providers.ts:discord-client-id:107
