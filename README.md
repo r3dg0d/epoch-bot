@@ -280,7 +280,9 @@ All privileged commands are authorised **server-side** (Discord's default permis
 - **Detention** (`/detain member reason`): an alternative to banning. EPOCH saves and removes the member's roles,
   gives them a **Detained** role and opens a private thread for them in a staff-run `#detention` channel (created on
   first use). Each detainee sees only their own thread and cannot post in the channel itself, so detainees cannot
-  talk to each other. Verifying again or leaving and rejoining does not end a detention. `/undetain member` (or
+  talk to each other. That lock is a member-specific permission, so roles EPOCH cannot remove (boosts, integrations)
+  cannot override it; EPOCH re-applies the channel's permissions on every detention, refuses members who keep an
+  Administrator role, and warns the moderator if Discord would still let the member post. Verifying again or leaving and rejoining does not end a detention. `/undetain member` (or
   `/case revert` on the detain case) restores the saved roles and locks the thread.
 - **Undoing decisions:** `/case revert number [note] [notify]` removes a warning from the member's record, lifts a
   timeout, restriction or ban, or ends a detention. By default the member gets a DM saying what was undone, with the

@@ -1,4 +1,10 @@
-import { OverwriteType, PermissionFlagsBits as P, type Guild, type GuildMember } from 'discord.js';
+import {
+  ChannelType,
+  OverwriteType,
+  PermissionFlagsBits as P,
+  type Guild,
+  type GuildMember,
+} from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
 import { COMMAND_MAP } from '../../src/commands/index.js';
 import type { AppContext } from '../../src/context.js';
@@ -7,7 +13,15 @@ import { CaseStore } from '../../src/moderation/cases.js';
 import {
   activeDetention,
   DETAINED_ROLE_KEY,
+  DETAINEE_ALLOW,
+  DETAINEE_DENY,
+  detainMember,
+  DETENTION_CHANNEL_KEY,
+  DetentionError,
+  detentionBlocker,
   detentionOverwrites,
+  overwriteOptions,
+  releaseMember,
   removableRoles,
 } from '../../src/moderation/detention.js';
 import { ResourceStore } from '../../src/provisioning/store.js';
@@ -152,5 +166,124 @@ describe('detention', () => {
     const msg = await revertCase(ctx, guild, c, 'ADMIN', { notify: false });
     expect(msg).toContain('The member has left');
     expect(activeDetention(env.db, G, U)).toBeUndefined();
+  });
+});
+
+describe('detention keeps detainees out of the channel itself', () => {
+  function fakes(opts: { keptAdmin?: boolean; canPost?: boolean } = {}) {
+    const env = testEnv();
+    const store = new ResourceStore(env.db);
+    store.set(G, DETAINED_ROLE_KEY, 'role', 'R_DETAINED');
+    store.set(G, DETENTION_CHANNEL_KEY, 'text', 'C_DET');
+    store.set(G, 'role:moderator', 'role', 'R_MOD');
+    const edits: { id: string; options: Record<string, boolean>; type: number }[] = [];
+    const deletes: string[] = [];
+    const thread = {
+      id: 'T1',
+      members: { add: vi.fn() },
+      send: vi.fn().mockResolvedValue(undefined),
+      setLocked: vi.fn().mockResolvedValue(undefined),
+      setArchived: vi.fn().mockResolvedValue(undefined),
+      isThread: () => true,
+    };
+    const channel = {
+      id: 'C_DET',
+      type: ChannelType.GuildText,
+      permissionOverwrites: {
+        edit: vi.fn((id: string, options: Record<string, boolean>, o: { type: number }) => {
+          edits.push({ id, options, type: o.type });
+          return Promise.resolve();
+        }),
+        delete: vi.fn((id: string) => {
+          deletes.push(id);
+          return Promise.resolve();
+        }),
+      },
+      threads: { create: vi.fn().mockResolvedValue(thread) },
+      permissionsFor: () => ({ has: (p: bigint) => !!opts.canPost && p === P.SendMessages }),
+    };
+    const role = (id: string, perms: bigint[] = [], managed = false) => ({
+      id,
+      managed,
+      editable: !managed,
+      name: id,
+      permissions: { has: (p: bigint) => perms.includes(p) },
+    });
+    const roles = new Map([
+      [G, role(G)],
+      ['R_VER', role('R_VER')],
+      ['R_INTEGRATION', role('R_INTEGRATION', opts.keptAdmin ? [P.Administrator] : [], true)],
+    ]);
+    const member = {
+      id: U,
+      user: { username: 'tester' },
+      guild: { id: G },
+      roles: { cache: roles, add: vi.fn(), remove: vi.fn() },
+    } as unknown as GuildMember;
+    const guild = {
+      id: G,
+      roles: { everyone: { id: G }, fetch: () => Promise.resolve(role('R_DETAINED')), cache: new Map() },
+      channels: {
+        fetch: (id: string) => Promise.resolve(id === 'C_DET' ? channel : id === 'T1' ? thread : null),
+      },
+      members: { fetchMe: () => Promise.resolve({ id: 'BOT' }), fetch: () => Promise.resolve(member) },
+    } as unknown as Guild;
+    const ctx = { cfg: env.cfg, db: env.db, store, cases: new CaseStore(env.db) } as unknown as AppContext;
+    return { env, ctx, guild, member, edits, deletes };
+  }
+
+  it('gives each detainee a member overwrite that blocks posting, and repairs the channel', async () => {
+    const f = fakes();
+    const d = await detainMember(f.ctx, f.guild, f.member, {
+      caseNumber: 1,
+      moderatorId: 'MOD',
+      reason: 'spam',
+    });
+    const mine = f.edits.find((e) => e.id === U)!;
+    expect(mine.type).toBe(OverwriteType.Member);
+    expect(mine.options).toMatchObject({
+      SendMessages: false,
+      CreatePublicThreads: false,
+      CreatePrivateThreads: false,
+      ViewChannel: true,
+      SendMessagesInThreads: true,
+    });
+    // The existing channel's role overwrites are re-applied, so edits or category syncs cannot loosen it.
+    expect(f.edits.find((e) => e.id === 'R_DETAINED')?.options.SendMessages).toBe(false);
+    expect(f.edits.find((e) => e.id === G)?.options.ViewChannel).toBe(false);
+    expect(d.canStillPost).toBe(false);
+    expect(d.savedRoles).toEqual(['R_VER']);
+    await releaseMember(f.ctx, f.guild, d, 'MOD', null);
+    expect(f.deletes).toEqual([U]);
+  });
+
+  it('warns when Discord would still let the member post', async () => {
+    const f = fakes({ canPost: true });
+    const d = await detainMember(f.ctx, f.guild, f.member, {
+      caseNumber: 1,
+      moderatorId: 'MOD',
+      reason: null,
+    });
+    expect(d.canStillPost).toBe(true);
+  });
+
+  it('refuses members who keep an Administrator role EPOCH cannot remove', async () => {
+    const f = fakes({ keptAdmin: true });
+    expect(detentionBlocker(f.member)).toContain('Administrator');
+    expect(detentionBlocker(fakes().member)).toBeNull();
+    await expect(
+      detainMember(f.ctx, f.guild, f.member, { caseNumber: 1, moderatorId: 'MOD', reason: null }),
+    ).rejects.toBeInstanceOf(DetentionError);
+    expect(f.edits.some((e) => e.id === U)).toBe(false);
+  });
+
+  it('maps bit arrays to the flag object discord.js expects', () => {
+    expect(overwriteOptions(DETAINEE_ALLOW, DETAINEE_DENY)).toMatchObject({
+      ViewChannel: true,
+      ReadMessageHistory: true,
+      SendMessagesInThreads: true,
+      SendMessages: false,
+      AddReactions: false,
+    });
   });
 });

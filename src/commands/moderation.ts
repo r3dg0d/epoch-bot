@@ -29,7 +29,13 @@ import {
 import { formatDuration, MAX_TIMEOUT_MS, parseDuration } from '../moderation/cases.js';
 import { field, relTime } from '../services/embeds.js';
 import { overwritesOf, kindOf } from '../discord/guildGateway.js';
-import { activeDetention, detainMember, releaseMember } from '../moderation/detention.js';
+import {
+  activeDetention,
+  detainMember,
+  DetentionError,
+  detentionBlocker,
+  releaseMember,
+} from '../moderation/detention.js';
 import type { Command } from './types.js';
 import { audit, confirmRow, defer, logTo, ok, reply, replyError, warn } from './util.js';
 
@@ -95,6 +101,8 @@ export const detainCommand: Command = {
     if (!member) return replyError(ctx, i, 'That user is not in the server. Use /ban for non-members.');
     if (activeDetention(ctx.db, i.guildId, user.id))
       return replyError(ctx, i, 'That member is already detained. Use /undetain to release them.');
+    const blocker = detentionBlocker(member);
+    if (blocker) return replyError(ctx, i, blocker);
     const reason = i.options.getString('reason', true);
     const c = await recordCase(
       ctx,
@@ -111,12 +119,17 @@ export const detainCommand: Command = {
       return reply(
         i,
         caseEmbed(ctx, c, i.guildId).setDescription(
-          `Detained. ${d.savedRoles.length} role${d.savedRoles.length === 1 ? '' : 's'} saved for release.${d.threadId ? ` Talk to them in <#${d.threadId}>.` : ''}`,
+          `Detained. ${d.savedRoles.length} role${d.savedRoles.length === 1 ? '' : 's'} saved for release.${d.threadId ? ` Talk to them in <#${d.threadId}>.` : ''}${
+            d.canStillPost
+              ? '\n\n**Warning:** Discord still lets this member post in #detention. Check the channel’s permissions and the member’s remaining roles.'
+              : ''
+          }`,
         ),
       );
     } catch (err) {
       ctx.cases.markReverted(i.guildId, c.caseNumber, ctx.client.user!.id);
       ctx.log.warn({ err: (err as Error).message, guildId: i.guildId }, 'detention failed');
+      if (err instanceof DetentionError) return replyError(ctx, i, `${err.message} The case was voided.`);
       return replyError(
         ctx,
         i,

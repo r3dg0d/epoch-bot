@@ -2,10 +2,12 @@ import {
   ChannelType,
   OverwriteType,
   PermissionFlagsBits as P,
+  PermissionsBitField,
   ThreadAutoArchiveDuration,
   type Guild,
   type GuildMember,
   type OverwriteResolvable,
+  type PermissionsString,
   type TextChannel,
 } from 'discord.js';
 import type { AppContext } from '../context.js';
@@ -82,6 +84,28 @@ export function activeDetentions(db: Database, guildId: string): Detention[] {
     .map(toDetention);
 }
 
+/** What a detained member may do in #detention: read, and reply only inside their own private thread. */
+export const DETAINEE_ALLOW = [P.ViewChannel, P.ReadMessageHistory, P.SendMessagesInThreads, P.AttachFiles];
+export const DETAINEE_DENY = [
+  P.SendMessages,
+  P.CreatePublicThreads,
+  P.CreatePrivateThreads,
+  P.AddReactions,
+  P.MentionEveryone,
+  P.SendPolls,
+];
+
+/** A detention step that cannot go ahead, with a message for the moderator. */
+export class DetentionError extends Error {}
+
+/** discord.js `edit()` takes { Flag: true | false } rather than bit arrays. */
+export function overwriteOptions(allow: readonly bigint[] = [], deny: readonly bigint[] = []) {
+  const out: Partial<Record<PermissionsString, boolean>> = {};
+  for (const name of new PermissionsBitField([...allow]).toArray()) out[name] = true;
+  for (const name of new PermissionsBitField([...deny]).toArray()) out[name] = false;
+  return out;
+}
+
 /** Overwrites for #detention: staff read and write, detainees read only their own private thread. */
 export function detentionOverwrites(
   everyoneId: string,
@@ -94,15 +118,9 @@ export function detentionOverwrites(
     {
       id: detainedRoleId,
       type: OverwriteType.Role,
-      allow: [P.ViewChannel, P.ReadMessageHistory, P.SendMessagesInThreads, P.AttachFiles],
+      allow: DETAINEE_ALLOW,
       // Private threads hide every other detainee's conversation; the channel itself stays silent.
-      deny: [
-        P.SendMessages,
-        P.CreatePublicThreads,
-        P.CreatePrivateThreads,
-        P.AddReactions,
-        P.MentionEveryone,
-      ],
+      deny: DETAINEE_DENY,
     },
     ...staffRoleIds.map((id) => ({
       id,
@@ -138,7 +156,18 @@ export async function ensureDetentionSpace(
   const overwrites = detentionOverwrites(guild.roles.everyone.id, roleId, staff, me.id);
   const existingId = ctx.store.id(guild.id, DETENTION_CHANNEL_KEY);
   const existing = existingId ? await guild.channels.fetch(existingId).catch(() => null) : null;
-  if (existing?.type === ChannelType.GuildText) return { role: roleId, channel: existing };
+  if (existing?.type === ChannelType.GuildText) {
+    // Re-apply EPOCH's overwrites every time, in case staff edited the channel or synced it to its category.
+    // edit() leaves other overwrites (including each detainee's own) in place.
+    for (const o of overwrites) {
+      const ow = o as { id: string; type: OverwriteType; allow?: bigint[]; deny?: bigint[] };
+      await existing.permissionOverwrites.edit(ow.id, overwriteOptions(ow.allow, ow.deny), {
+        type: ow.type,
+        reason: 'EPOCH: keep #detention locked',
+      });
+    }
+    return { role: roleId, channel: existing };
+  }
   const logs = ctx.store.channelId(guild.id, 'moderation-logs');
   const parent = logs ? ((await guild.channels.fetch(logs).catch(() => null))?.parentId ?? null) : null;
   const channel = await guild.channels.create({
@@ -161,18 +190,46 @@ export function removableRoles(member: GuildMember, keep: readonly string[]): st
     .map((r) => r.id);
 }
 
+/** Why a member cannot be detained, or null. Checked before a case is recorded or anyone is messaged. */
+export function detentionBlocker(member: GuildMember): string | null {
+  const removable = new Set(removableRoles(member, []));
+  const kept = [...member.roles.cache.values()].filter(
+    (r) => r.id !== member.guild.id && !removable.has(r.id),
+  );
+  return kept.some((r) => r.permissions.has(P.Administrator))
+    ? `That member keeps a role EPOCH cannot remove (${kept
+        .filter((r) => r.permissions.has(P.Administrator))
+        .map((r) => r.name)
+        .join(
+          ', ',
+        )}) with Administrator, which ignores every channel permission. Remove it first or use another action.`
+    : null;
+}
+
 export async function detainMember(
   ctx: AppContext,
   guild: Guild,
   member: GuildMember,
   opts: { caseNumber: number; moderatorId: string; reason: string | null },
-): Promise<Detention> {
+): Promise<Detention & { canStillPost: boolean }> {
   const space = await ensureDetentionSpace(ctx, guild);
   const saved = removableRoles(member, [space.role]);
+  const kept = [...member.roles.cache.values()].filter((r) => r.id !== guild.id && !saved.includes(r.id));
+  // Administrator ignores every channel permission, so a detention could never hold them.
+  if (kept.some((r) => r.permissions.has(P.Administrator)))
+    throw new DetentionError(
+      'That member keeps a role with Administrator that EPOCH cannot remove, so a detention could not hold them.',
+    );
   const why = `EPOCH: detained (case #${opts.caseNumber})`;
   // Add the detention role first so the member is never left with full access if a later step fails.
   await member.roles.add(space.role, why);
   if (saved.length) await member.roles.remove(saved, why);
+  // A member overwrite beats every role overwrite. Roles EPOCH cannot remove (boosts, integrations,
+  // roles above its own) could otherwise allow posting, because role allows outrank role denies.
+  await space.channel.permissionOverwrites.edit(member.id, overwriteOptions(DETAINEE_ALLOW, DETAINEE_DENY), {
+    type: OverwriteType.Member,
+    reason: why,
+  });
   const thread = await space.channel.threads.create({
     name: `detention-${member.user.username}`.slice(0, 90),
     type: ChannelType.PrivateThread,
@@ -213,7 +270,11 @@ export async function detainMember(
       Date.now(),
     ],
   );
-  return activeDetention(ctx.db, guild.id, member.id)!;
+  // Check the result Discord will actually enforce, from fresh member data.
+  const fresh = await guild.members.fetch({ user: member.id, force: true }).catch(() => null);
+  const perms = fresh ? space.channel.permissionsFor(fresh) : null;
+  const canStillPost = !!perms?.has(P.SendMessages) || !!perms?.has(P.CreatePublicThreads);
+  return { ...activeDetention(ctx.db, guild.id, member.id)!, canStillPost };
 }
 
 /** Give back the saved roles, close the thread and mark the detention released. */
@@ -237,6 +298,10 @@ export async function releaseMember(
     restored = restorable.length;
     if (roleId && member.roles.cache.has(roleId)) await member.roles.remove(roleId, why);
   }
+  const channelId = ctx.store.id(guild.id, DETENTION_CHANNEL_KEY);
+  const channel = channelId ? await guild.channels.fetch(channelId).catch(() => null) : null;
+  if (channel?.type === ChannelType.GuildText)
+    await channel.permissionOverwrites.delete(d.userId, why).catch(() => undefined);
   ctx.db.run(
     'UPDATE moderation_detentions SET released_at = ?, released_by = ?, release_reason = ? WHERE id = ? AND released_at IS NULL',
     [Date.now(), actorId, reason, d.id],
