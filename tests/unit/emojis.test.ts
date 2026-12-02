@@ -121,9 +121,20 @@ describe('collection', () => {
   it('the committed assets are exactly what the generator produces (reproducible pipeline)', () => {
     const committed = EmojiAssets.load(findAssetsDir());
     expect(committed.manifest.counts).toEqual(gen.manifest.counts);
-    for (const e of gen.manifest.emojis) {
-      expect(committed.entry(e.name)?.hash, e.name).toBe(e.hash);
-      expect(committed.data(e.name).length).toBe(e.bytes);
+    for (const g of gen.emojis) {
+      const e = g.entry;
+      if (committed.entry(e.name)?.hash === e.hash) {
+        expect(committed.data(e.name).length).toBe(e.bytes);
+        continue;
+      }
+      // node:zlib can compress identical pixels to different bytes depending on how Node was built
+      // (system zlib on NixOS, Chromium's zlib in official binaries). Static PNGs must then still
+      // decode to exactly the same image; animated GIFs use a pure-JS encoder and must match exactly.
+      expect(e.animated, `${e.name}: animated asset differs`).toBe(false);
+      const mine = decodePng(committed.data(e.name));
+      const fresh = decodePng(g.data);
+      expect([mine.width, mine.height], e.name).toEqual([fresh.width, fresh.height]);
+      expect(Buffer.from(mine.rgba).equals(Buffer.from(fresh.rgba)), `${e.name}: pixels differ`).toBe(true);
     }
   });
 

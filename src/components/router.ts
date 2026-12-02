@@ -1,3 +1,4 @@
+import { handleExploreButton, handleExploreSelect } from '../explore/discord.js';
 import { saveReminder } from '../commands/personalTools.js';
 import { featureEnabled } from '../features/permissions.js';
 import { DiscordInitGateway } from '../discord/initGateway.js';
@@ -59,6 +60,7 @@ const SELECTABLE = {
 export async function handleButton(ctx: AppContext, i: ButtonInteraction<'cached'>): Promise<unknown> {
   const p = parseCustomId(i.customId);
   if (!p) return replyError(ctx, i, 'Unknown control.');
+  if (p.ns === 'explore') return handleExploreButton(ctx, i, p);
   if (['forecastx', 'proposal', 'predict'].includes(p.ns) && !featureEnabled(ctx.db, i.guildId, 'forecasts'))
     return replyError(ctx, i, 'Forecasts are paused in this server.');
   if (p.ns === 'ein' && !featureEnabled(ctx.db, i.guildId, 'research'))
@@ -433,6 +435,8 @@ async function handleEin(ctx: AppContext, i: ButtonInteraction<'cached'>, action
 }
 
 export async function handleSelect(ctx: AppContext, i: StringSelectMenuInteraction<'cached'>) {
+  const explore = i.customId.startsWith('ep:explore:') ? parseCustomId(i.customId) : null;
+  if (explore) return handleExploreSelect(ctx, i, explore);
   if (
     [CID.forecastInbox, CID.observatoryView].some((id) => id === i.customId) &&
     !featureEnabled(ctx.db, i.guildId, 'forecasts')

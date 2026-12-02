@@ -8,3 +8,4 @@ data
 assets/emojis/
 assets/expressions-gallery.html
 apps/*/dist
+.claude

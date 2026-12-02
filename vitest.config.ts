@@ -6,5 +6,7 @@ export default defineConfig({
     environment: 'node',
     pool: 'forks',
     testTimeout: 15_000,
+    // Rendering the full emoji and sticker sets in beforeAll can exceed 10 s on shared CI runners.
+    hookTimeout: 60_000,
   },
 });

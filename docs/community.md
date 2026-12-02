@@ -407,3 +407,25 @@ exports; official Discord APIs only.
 - Use `/features status` for channel and permission prerequisites and `/features set` to pause or resume
   research, forecasts, and the community tools listed above. Existing servers start with all three switches
   enabled. Watchers, catch-up channels, roundups, exchange partners, and member DMs still require setup or opt-in.
+
+## Explore at your own pace
+
+Four private, self-paced catalogs (138 entries) for members who want something to do on their own.
+
+| Command | Experience |
+| --- | --- |
+| `/future-fork` | 12 short strategy scenarios in three collections (energy & climate, cities & networks, long horizons). Make two or three budgeted decisions, react to news that arrives mid-game, reach one of four endings, compare counterfactual plans under the same test conditions and open the model's assumptions. |
+| `/evidence-detective` | 48 cases across eight reasoning skills (relative vs absolute, correlation vs cause, benchmarks, proxies, samples, baselines, uncertainty, what an instrument measured). Each pairs a real linked headline with a labelled practice claim, three clues, an optional hint, and a reveal with the deciding measurement, distractor explanations and a corrected headline. |
+| `/lineage` | 30 technology family trees in six collections. Each tree answers one question, shows its main line at a glance, and labels every connection as a documented dependency, an influence or a parallel development, including cross-links between trees. |
+| `/futures-museum` | 48 exhibits in six galleries. Each opens with a real artifact and its archival record, asks one question, then reveals what arrived, what arrived differently and the assumption that aged poorly. |
+
+Every command takes an optional autocompleted option: an entry, a collection, or **Surprise me**. Without one,
+the command opens the catalog home with a **Start here** entry, collection menus and a jump menu. Cards are
+ephemeral and owner-bound; buttons and menus edit the same message. Navigation never calls a model or fetches a
+live source.
+
+Scenario models are deterministic and fictional, and each scenario's "How the model works" page lists its
+invented inputs and real-world background. Illustrations are original EPOCH artwork, labelled as such in the card
+footer, with alt text; regenerate the vector scenes with `npm run explore:art` (needs ImageMagick's `magick`).
+When the upload limit is too small, cards fall back to text. `tests/unit/explore.test.ts` walks every reachable
+page and checks Discord limits, answer keys, endings, sources and packaged images.

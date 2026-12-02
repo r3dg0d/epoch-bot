@@ -24,6 +24,7 @@ buildNpmPackage {
       ../migrations
       ../presets
       ../assets/emojis
+      ../assets/explore
       ../assets/stickers
       ../assets/fonts
       ../assets/soundboard/optimized

@@ -1,3 +1,4 @@
+import { exploreCommands } from './explore.js';
 import { forecastPracticeCommand, researchToolsCommand } from './researchTools.js';
 import { catchUpCommand, projectCommand, questionQueueCommand, startHereCommand } from './communityBoard.js';
 import { defineCommand, eventRecapCommand, glossaryCommand, introductionsCommand } from './memberTools.js';
@@ -77,6 +78,7 @@ export const COMMANDS: Command[] = [
   remindersCommand,
   personalDataCommand,
   exchangeCommand,
+  ...exploreCommands,
 ];
 
 export const COMMAND_MAP = new Map(COMMANDS.map((c) => [c.data.name, c]));
