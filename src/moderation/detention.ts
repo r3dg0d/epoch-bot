@@ -9,6 +9,7 @@ import {
   type OverwriteResolvable,
   type PermissionsString,
   type TextChannel,
+  type ThreadChannel,
 } from 'discord.js';
 import type { AppContext } from '../context.js';
 import type { Database } from '../database/db.js';
@@ -190,6 +191,47 @@ export function removableRoles(member: GuildMember, keep: readonly string[]): st
     .map((r) => r.id);
 }
 
+const MAX_STAFF_IN_THREAD = 50;
+
+/**
+ * Members who should be in every detention thread: Founder, Administrator and Moderator role holders plus the
+ * moderator who acted. Discord only lists a private thread in the sidebar of people who are members of it, so
+ * staff with Manage Threads could otherwise reach it only through the channel's Threads list.
+ */
+export async function staffForThreads(
+  ctx: AppContext,
+  guild: Guild,
+  extra: readonly string[] = [],
+): Promise<string[]> {
+  // Role member lists come from the cache; one fetch fills it (EPOCH has the Server Members intent).
+  await guild.members.fetch().catch(() => undefined);
+  const ids = new Set(extra);
+  for (const key of STAFF_ROLE_KEYS) {
+    const id = ctx.store.roleId(guild.id, key);
+    const role = id ? guild.roles.cache.get(id) : undefined;
+    role?.members.forEach((m) => {
+      if (!m.user.bot) ids.add(m.id);
+    });
+  }
+  return [...ids].slice(0, MAX_STAFF_IN_THREAD);
+}
+
+/** Add staff to a detention thread. Already-added members are skipped by Discord; failures are ignored. */
+export async function addStaffToThread(thread: ThreadChannel, staff: readonly string[]): Promise<number> {
+  let added = 0;
+  for (const id of staff) {
+    if (thread.members.cache.has(id)) continue;
+    if (
+      await thread.members.add(id).then(
+        () => true,
+        () => false,
+      )
+    )
+      added++;
+  }
+  return added;
+}
+
 /** Why a member cannot be detained, or null. Checked before a case is recorded or anyone is messaged. */
 export function detentionBlocker(member: GuildMember): string | null {
   const removable = new Set(removableRoles(member, []));
@@ -238,6 +280,14 @@ export async function detainMember(
     reason: why,
   });
   await thread.members.add(member.id);
+  // Staff join the new thread, and any open detention thread they are not in yet (fixes older detentions).
+  const staff = await staffForThreads(ctx, guild, [opts.moderatorId]);
+  await addStaffToThread(thread, staff);
+  for (const open of activeDetentions(ctx.db, guild.id)) {
+    if (!open.threadId) continue;
+    const other = await guild.channels.fetch(open.threadId).catch(() => null);
+    if (other?.isThread() && !other.archived) await addStaffToThread(other, staff);
+  }
   await thread.send({
     content: `<@${member.id}>`,
     embeds: [
