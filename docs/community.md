@@ -429,3 +429,48 @@ invented inputs and real-world background. Illustrations are original EPOCH artw
 footer, with alt text; regenerate the vector scenes with `npm run explore:art` (needs ImageMagick's `magick`).
 When the upload limit is too small, cards fall back to text. `tests/unit/explore.test.ts` walks every reachable
 page and checks Discord limits, answer keys, endings, sources and packaged images.
+
+### Progress, Continue and Try one thing
+
+Each member's progress is saved privately: solved cases, opened milestones and finished trees, revealed exhibits
+and reached scenario endings. Menus show ✓ next to finished entries, catalog homes show a progress line, and every
+home has **Continue where you left off**, which opens the unfinished entry you touched last or the next one in
+order. Progress is included in `/my-data export` and removed by `/my-data clear`.
+
+The welcome message has a **Try one thing** button. It opens a private warm-up case or a scenario for whoever
+clicks it, so a newcomer has something to do in their first minute, even before verifying.
+
+After a Future Fork ending, EPOCH points to a related real-world forecast: an open `/predict` question whose title
+matches the scenario, or a suggested question to submit with `/predict propose`.
+
+### Case of the week
+
+Every Monday at 16:00 UTC EPOCH posts one Evidence Detective case or museum exhibit (alternating) in #debates, or
+#general if #debates is missing, with a discussion thread and a **Solve it privately** button. Three days later
+it posts the answer in the thread. Choose another channel with `/staff-tools channel tool:case-of-the-week`. It
+pauses with the community feature switch.
+
+## Right-click commands
+
+These live in Discord's **Apps** menu and use none of the 100 slash-command slots.
+
+| Command | On | What it does |
+| --- | --- | --- |
+| Check this claim | a message | Suggests which reasoning skills apply, using simple text rules (percentages, "linked to", survey sizes, satellite images and so on), with buttons to practise each skill. It does not judge whether the claim is true. |
+| Save to library | a message | Saves any linked research that EPOCH's library already contains (matched by URL or DOI) to your `/research saved` list. |
+| Shared interests | a member | Compares interest roles, onboarding paths, open forecasts you have both made, and their active projects. Both people must opt in; the first use explains this and offers the opt-in button. |
+
+## Discord scheduled events
+
+Every 15 minutes EPOCH mirrors two kinds of date into native Discord events, so they appear in members' event
+lists and Discord sends its own reminders: forecast close dates (open questions closing within 60 days) and
+Case-of-the-week reveals. When a question closes early, moves or is resolved, EPOCH removes or replaces its event.
+This needs the **Manage Events** permission, which the invite already requests.
+
+## Forum tags
+
+When #questions is a forum, `/question-queue mark`, `accept` and `reopen` keep **Unanswered** and **Answered** tags
+up to date. When #project-showcase is a forum, `/project post` opens a post tagged **Project** and **Looking for
+help**, `/project milestone` posts the update there and adds **Recent update**, and `/project close` tags it
+**Archived**. EPOCH creates the tags if they are missing and never removes tags members added.
+

@@ -82,7 +82,7 @@ function walk() {
           if (!('label' in c) || !c.label || c.label.length > 80) problems.push(`${id}: bad label`);
           const target = parsed?.args[2] ?? '';
           queue.push(target);
-          if (CATALOGS.some((cat) => cat.surprise === target)) seen.add(target);
+          if (CATALOGS.some((cat) => cat.surprise === target || cat.resume === target)) seen.add(target);
         } else if (c.type === ComponentType.StringSelect) {
           if (c.options.length > 25 || !c.options.length) problems.push(`${id}: ${c.options.length} options`);
           const values = new Set(c.options.map((o) => o.value));
@@ -101,10 +101,15 @@ function walk() {
     }
   }
   // Surprise aliases are resolved at click time, so they are not pages themselves.
-  for (const c of CATALOGS) seen.delete(c.surprise);
+  for (const c of CATALOGS) {
+    seen.delete(c.surprise);
+    seen.delete(c.resume);
+  }
   return {
     seen,
-    problems: problems.filter((p) => !CATALOGS.some((c) => p === `missing page ${c.surprise}`)),
+    problems: problems.filter(
+      (p) => !CATALOGS.some((c) => p === `missing page ${c.surprise}` || p === `missing page ${c.resume}`),
+    ),
     files,
   };
 }

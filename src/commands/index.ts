@@ -1,3 +1,4 @@
+import { contextMenus } from '../features/contextMenus.js';
 import { exploreCommands } from './explore.js';
 import { forecastPracticeCommand, researchToolsCommand } from './researchTools.js';
 import { catchUpCommand, projectCommand, questionQueueCommand, startHereCommand } from './communityBoard.js';
@@ -84,7 +85,7 @@ export const COMMANDS: Command[] = [
 export const COMMAND_MAP = new Map(COMMANDS.map((c) => [c.data.name, c]));
 
 export function commandPayload() {
-  return [...COMMANDS.map((c) => c.data), reminderMenu];
+  return [...COMMANDS.map((c) => c.data), reminderMenu, ...contextMenus];
 }
 
 /** Every implemented command path ("verify", "research search", "si privacy opt-out"). */

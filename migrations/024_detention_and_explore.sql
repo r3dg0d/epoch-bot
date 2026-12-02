@@ -62,3 +62,6 @@ CREATE TABLE scheduled_event_links (
   event_id TEXT NOT NULL,
   PRIMARY KEY (guild_id, source, source_id)
 );
+
+-- Forum post for a community project in #project-showcase (when that channel is a forum).
+ALTER TABLE community_projects ADD COLUMN thread_id TEXT;

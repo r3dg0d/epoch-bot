@@ -46,6 +46,10 @@ const stormKeys = Object.keys(storms) as Storm[];
 
 export const risingWaterfront: Scenario = {
   id: 'f5',
+  forecast: {
+    keywords: ['sea level', 'flood', 'hurricane', 'storm surge'],
+    idea: 'Will next year’s Atlantic hurricane season produce more named storms than the midpoint of NOAA’s May outlook?',
+  },
   art: 'waterfront',
   slug: 'waterfront',
   group: 'horizons',
@@ -220,6 +224,10 @@ const futureKeys = Object.keys(futures) as Future[];
 
 export const library2125: Scenario = {
   id: 'f7',
+  forecast: {
+    keywords: ['archive', 'preservation', 'digital'],
+    idea: 'Will a national library announce a new long-term digital preservation programme this year?',
+  },
   slug: 'library-2125',
   group: 'horizons',
   title: 'The Library of 2125',
@@ -379,6 +387,10 @@ const skyKeys = Object.keys(skies) as Sky[];
 
 export const nightSky: Scenario = {
   id: 'f9',
+  forecast: {
+    keywords: ['satellite', 'orbit', 'astronomy', 'starlink'],
+    idea: 'Will more than 2,500 satellites be launched worldwide this year?',
+  },
   art: 'nightsky',
   slug: 'night-sky',
   group: 'horizons',
@@ -595,6 +607,10 @@ const horizonKeys = Object.keys(horizons) as Horizon[];
 
 export const riverReturn: Scenario = {
   id: 'f11',
+  forecast: {
+    keywords: ['dam', 'river', 'restoration', 'salmon'],
+    idea: 'Will removal of a U.S. dam taller than 10 metres begin this year?',
+  },
   slug: 'river',
   group: 'horizons',
   title: 'The Return of the River',

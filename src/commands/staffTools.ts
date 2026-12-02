@@ -18,7 +18,7 @@ import type { ReportKind } from '../research/briefings.js';
 import { atLeast } from '../security/authz.js';
 import { field, sanitizeInline } from '../services/embeds.js';
 
-export const ROUNDUPS = ['project-roundup', 'question-roundup'] as const;
+export const ROUNDUPS = ['project-roundup', 'question-roundup', 'case-of-the-week'] as const;
 const tools = slash('staff-tools', 'Check permissions, configure channels and preview planned content');
 sub(tools, 'channel', 'Configure an opt-in channel or roundup destination', (b) => {
   choices(b, 'tool', 'Select the tool to configure', ['catch-up', ...ROUNDUPS]);

@@ -149,6 +149,7 @@ const welcome: InitTemplate = {
           ),
           button(CID.rulesShow, 'Community Rules', ButtonStyle.Secondary, ctx.emoji.component('document')),
           button(CID.guideShow, 'Server Guide', ButtonStyle.Secondary, ctx.emoji.component('epoch')),
+          button(CID.exploreTry, 'Try one thing', ButtonStyle.Secondary, ctx.emoji.component('epoch')),
           button(
             CID.rolesPanel,
             'Choose Your Interests',

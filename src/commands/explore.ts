@@ -1,6 +1,7 @@
 import { MessageFlags } from 'discord.js';
 import { autocompleteChoices, resolveSelection, type Catalog } from '../explore/catalog.js';
-import { getPage, pagePayload, resolveTarget } from '../explore/discord.js';
+import { getPage, pagePayload, personalFor, resolveTarget } from '../explore/discord.js';
+import { loadProgress } from '../explore/progress.js';
 import { evidenceCatalog } from '../explore/evidence.js';
 import { forkCatalog } from '../explore/futureFork.js';
 import { lineageCatalog } from '../explore/lineage.js';
@@ -22,11 +23,17 @@ function experience(
     data: data.toJSON(),
     async execute(ctx, i) {
       const selection = resolveSelection(catalog, i.options.getString(option.name));
-      const id = resolveTarget(selection.page);
+      let progress;
+      try {
+        progress = loadProgress(ctx.db, i.guildId, i.user.id);
+      } catch {
+        progress = undefined;
+      }
+      const id = resolveTarget(selection.page, Math.random, progress);
       const page = getPage(id);
       if (!page) return replyError(ctx, i, 'That page is unavailable. Run the command without an option.');
       const payload = {
-        ...pagePayload(i.user.id, id, page, i.attachmentSizeLimit),
+        ...pagePayload(i.user.id, id, page, i.attachmentSizeLimit, progress ? personalFor(progress, id) : {}),
         ...(selection.missed
           ? { content: `No match for “${selection.missed.slice(0, 80)}”. Here is the full catalog.` }
           : {}),

@@ -31,6 +31,7 @@ export const lineageCatalog: Catalog = {
   name: 'Technology Family Trees',
   home: LINEAGE_HOME,
   surprise: `${LINEAGE_HOME}-rnd`,
+  resume: `${LINEAGE_HOME}-cont`,
   startHere: treePage(START_HERE),
   groups: collectionKeys.map((k) => ({ key: k, ...COLLECTIONS[k], page: collectionPage(k) })),
   entries: TREES.map((t) => ({
@@ -151,6 +152,7 @@ export function lineagePage(id: string): Page | undefined {
       actions: [
         { label: 'Start here: GPS', target: treePage(START_HERE), tone: 'primary' },
         { label: 'Surprise me', target: lineageCatalog.surprise },
+        { label: 'Continue where you left off', target: lineageCatalog.resume },
       ],
       menu: {
         placeholder: 'Browse a collection',

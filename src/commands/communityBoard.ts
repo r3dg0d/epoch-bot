@@ -6,6 +6,7 @@ import { canRead, jump, summarizeChannel, toolChannels } from '../features/commu
 import { channelIssues } from '../features/permissions.js';
 import { atLeast } from '../security/authz.js';
 import { field, sanitizeInline, truncate } from '../services/embeds.js';
+import { postProjectThread, projectThread, retag } from '../features/forumTags.js';
 
 const project = slash('project', 'Find community projects and share progress');
 sub(project, 'post', 'Add a project to the server board', (b) => {
@@ -30,6 +31,7 @@ interface Project {
   description: string;
   help: string;
   active: number;
+  thread_id: string | null;
 }
 
 export const projectCommand: Command = {
@@ -57,7 +59,28 @@ export const projectCommand: Command = {
           Date.now(),
         ],
       );
-      return reply(i, ok(ctx, `Project #${r.lastInsertRowid} added to the server board`));
+      await defer(i);
+      const threadId = await postProjectThread(ctx, gid, {
+        id: r.lastInsertRowid,
+        ownerId: uid,
+        title: opts.getString('title', true).trim(),
+        description: opts.getString('description', true).trim(),
+        help: opts.getString('help', true).trim(),
+      });
+      if (threadId)
+        db.run('UPDATE community_projects SET thread_id = ? WHERE guild_id = ? AND id = ?', [
+          threadId,
+          gid,
+          r.lastInsertRowid,
+        ]);
+      return reply(
+        i,
+        ok(
+          ctx,
+          `Project #${r.lastInsertRowid} added to the server board`,
+          threadId ? `Discussion post: <#${threadId}>` : undefined,
+        ),
+      );
     }
     if (op === 'list') {
       const rows = db.all<Project>(
@@ -106,14 +129,29 @@ export const projectCommand: Command = {
       return replyError(ctx, i, 'Only the project owner or a moderator can update it.');
     if (!p.active) return replyError(ctx, i, 'The project is archived.');
     if (op === 'milestone') {
+      const update = opts.getString('update', true).trim();
       db.run('INSERT INTO community_project_milestones (project_id, detail, created_at) VALUES (?, ?, ?)', [
         p.id,
-        opts.getString('update', true).trim(),
+        update,
         Date.now(),
       ]);
+      await defer(i);
+      const thread = await projectThread(ctx, gid, p.thread_id);
+      if (thread) {
+        await thread
+          .send({ content: `**Update** from <@${uid}>\n${update}`, allowedMentions: { parse: [] } })
+          .catch(() => undefined);
+        await retag(thread, ['update']);
+      }
       return reply(i, ok(ctx, 'Project milestone added'));
     }
     db.run('UPDATE community_projects SET active = 0 WHERE guild_id = ? AND id = ?', [gid, p.id]);
+    await defer(i);
+    const thread = await projectThread(ctx, gid, p.thread_id);
+    if (thread) {
+      await retag(thread, ['archived'], ['help', 'update']);
+      await thread.setArchived(true, 'EPOCH: project archived').catch(() => undefined);
+    }
     return reply(i, ok(ctx, 'Project archived'));
   },
 };
@@ -168,6 +206,10 @@ export const questionQueueCommand: Command = {
           Date.now(),
         ],
       );
+      if (inserted.changes) {
+        await defer(i);
+        await retag(thread, ['unanswered'], ['answered']);
+      }
       return inserted.changes
         ? reply(i, ok(ctx, 'Question added to the queue'))
         : replyError(ctx, i, 'This thread is already tracked.');
@@ -192,6 +234,8 @@ export const questionQueueCommand: Command = {
         gid,
         thread.id,
       ]);
+      await defer(i);
+      await retag(thread, ['unanswered'], ['answered']);
       return reply(i, ok(ctx, 'Question reopened'));
     }
     const raw = i.options.getString('message', true).trim();
@@ -206,6 +250,7 @@ export const questionQueueCommand: Command = {
       gid,
       thread.id,
     ]);
+    await retag(thread, ['answered'], ['unanswered']);
     return reply(i, ok(ctx, 'Answer accepted', `[Jump to the accepted answer](${message.url}).`));
   },
 };

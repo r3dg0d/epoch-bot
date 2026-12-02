@@ -66,7 +66,7 @@ View or revert a moderation case
 | Command | Level | Options |
 |---|---|---|
 | `/case view` — View a case | moderator | `number` (integer) — Case number |
-| `/case revert` — Revert a case (false-positive recovery) | moderator | `number` (integer) — Case number |
+| `/case revert` — Undo a decision: remove a warning, lift a timeout or ban, end a detention | moderator | `number` (integer) — Case number<br>`note?` (text) — Why it was undone (logged, and shown to the member if notified)<br>`notify?` (true/false) — Tell the member it was undone (default: yes) |
 | `/case recent` — Recent cases | moderator | — |
 
 ## /catch-up
@@ -119,6 +119,14 @@ Look up a sourced community glossary term
 | Command | Level | Options |
 |---|---|---|
 | `/define` | member | `term` (text) — Glossary term |
+
+## /detain
+
+Pause a member’s access and talk to them in a private staff thread
+
+| Command | Level | Options |
+|---|---|---|
+| `/detain` | moderator | `member` (user) — Member<br>`reason` (text) — Reason (recorded in the case)<br>`notify?` (true/false) — Send the member a DM about this action (default: yes) |
 
 ## /emoji
 
@@ -419,7 +427,7 @@ Export your server data or clear your personal preferences
 | Command | Level | Options |
 |---|---|---|
 | `/my-data export` — Get a private JSON export of your forecasts and preferences | member | — |
-| `/my-data clear` — Clear saves, follows, subscriptions, reminders and preferences | member | `confirm` (true/false) — Confirm removal of your saved preferences |
+| `/my-data clear` — Clear saves, follows, subscriptions, reminders, explore progress and preferences | member | `confirm` (true/false) — Confirm removal of your saved preferences |
 
 ## /observatory
 
@@ -772,7 +780,7 @@ Check permissions, configure channels and preview planned content
 
 | Command | Level | Options |
 |---|---|---|
-| `/staff-tools channel` — Configure an opt-in channel or roundup destination | admin | `tool` (text: catch-up \| project-roundup \| question-roundup) — Select the tool to configure<br>`channel` (channel) — Exact destination or catch-up channel<br>`enabled` (true/false) — Turn this tool on or off in the channel |
+| `/staff-tools channel` — Configure an opt-in channel or roundup destination | admin | `tool` (text: catch-up \| project-roundup \| question-roundup \| case-of-the-week) — Select the tool to configure<br>`channel` (channel) — Exact destination or catch-up channel<br>`enabled` (true/false) — Turn this tool on or off in the channel |
 | `/staff-tools channels` — List opt-in channels and roundup destinations | moderator | — |
 | `/staff-tools doctor` — Diagnose posting, thread, history, or role permissions | moderator | `action` (text: post \| thread \| history \| grant-role) — Action you want EPOCH to perform<br>`channel?` (channel) — Channel for the selected action<br>`role?` (role) — Role to diagnose for grant-role |
 | `/staff-tools preview-layout` — Post the current read-only provisioning plan to a staff channel | admin | — |
@@ -864,6 +872,14 @@ Unban a user
 | Command | Level | Options |
 |---|---|---|
 | `/unban` | moderator | `user-id` (text) — User ID<br>`reason?` (text) — Reason (recorded in the case) |
+
+## /undetain
+
+End a detention and restore the member’s roles
+
+| Command | Level | Options |
+|---|---|---|
+| `/undetain` | moderator | `member` (user) — Member<br>`note?` (text) — Note for the log and the member<br>`notify?` (true/false) — Tell the member they were released (default: yes) |
 
 ## /unlock
 

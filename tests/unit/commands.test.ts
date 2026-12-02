@@ -35,9 +35,13 @@ import type { EmbedBuilder, ActionRowBuilder } from 'discord.js';
 
 describe('slash command definitions', () => {
   const cmds = commandPayload().filter((c) => 'description' in c);
-  it('registers the Remind me message context command exactly once', () => {
+  it('registers each right-click command once and stays within Discord’s five per type', () => {
     const menu = commandPayload().filter((c) => c.type === ApplicationCommandType.Message);
-    expect(menu.map((c) => c.name)).toEqual(['Remind me']);
+    expect(menu.map((c) => c.name)).toEqual(['Remind me', 'Check this claim', 'Save to library']);
+    const user = commandPayload().filter((c) => c.type === ApplicationCommandType.User);
+    expect(user.map((c) => c.name)).toEqual(['Shared interests']);
+    expect(menu.length).toBeLessThanOrEqual(5);
+    expect(user.length).toBeLessThanOrEqual(5);
   });
   it('has unique names within Discord limits', () => {
     const names = cmds.map((c) => c.name);

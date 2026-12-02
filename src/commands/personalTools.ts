@@ -194,6 +194,13 @@ export function personalExport(db: Database, guild: string, user: string) {
       'SELECT id, channel_id, message_id, due_at, status FROM followup_reminders WHERE guild_id = ? AND user_id = ?',
       byUser,
     ),
+    exploreProgress: db.all(
+      'SELECT kind, entry_key, detail, updated_at FROM explore_progress WHERE guild_id = ? AND user_id = ? ORDER BY updated_at',
+      byUser,
+    ),
+    sharedInterestsOptIn:
+      db.get('SELECT opted_in_at FROM shared_interest_optin WHERE guild_id = ? AND user_id = ?', byUser) ??
+      null,
   }));
 }
 
@@ -211,6 +218,8 @@ export function clearPreferences(db: Database, guild: string, user: string) {
       'introduction_profiles',
       'channel_catchup',
       'followup_reminders',
+      'explore_progress',
+      'shared_interest_optin',
     ]) {
       total += db.run(`DELETE FROM ${table} WHERE guild_id = ? AND user_id = ?`, byUser).changes;
     }
@@ -220,7 +229,7 @@ export function clearPreferences(db: Database, guild: string, user: string) {
 
 const data = slash('my-data', 'Export your server data or clear your personal preferences');
 sub(data, 'export', 'Get a private JSON export of your forecasts and preferences');
-sub(data, 'clear', 'Clear saves, follows, subscriptions, reminders and preferences', (b) =>
+sub(data, 'clear', 'Clear saves, follows, subscriptions, reminders, explore progress and preferences', (b) =>
   b.addBooleanOption((o) =>
     o.setName('confirm').setDescription('Confirm removal of your saved preferences').setRequired(true),
   ),

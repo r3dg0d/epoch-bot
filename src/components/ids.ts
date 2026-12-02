@@ -10,6 +10,12 @@ export const CID = {
   verifyText: (challengeId: string) => `ep:verify:text:${challengeId}`,
   verifyModal: (challengeId: string) => `ep:verify:modal:${challengeId}`,
   rulesShow: 'ep:info:rules',
+  /** Welcome-page button: opens a random warm-up explore card for whoever clicks it. */
+  exploreTry: 'ep:explore:try',
+  sharedOptIn: 'ep:shared:optin',
+  sharedOptOut: 'ep:shared:optout',
+  /** Public post button (case of the week): opens that entry privately for whoever clicks it. */
+  exploreOpen: (page: string) => `ep:explore:open:${page}`,
   guideShow: 'ep:info:guide',
   rolesInterest: 'ep:roles:interest',
   rolesNotify: 'ep:roles:notify',

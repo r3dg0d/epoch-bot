@@ -277,6 +277,14 @@ All privileged commands are authorised **server-side** (Discord's default permis
 - **Anti-spam** (heuristic, in memory): bursts, cross-channel duplicates, mention spam, phishing links (homoglyph brands, masked links, raw IPs, risky TLD + lure). Messages are removed, short timeouts applied, and everything lands in `#security-alerts` with **Approve / Reject** — *Reject* reverts the timeout and restores the message (false-positive recovery).
 - **Lockdown:** `/lockdown enable` snapshots every community channel's overwrites, then denies posting for members (and pauses verification). `/lockdown disable` restores exactly the snapshot for the affected roles, preserving any staff edits made meanwhile. Partial failures are retryable; a crash mid-lockdown is recoverable.
 - `/appeal case:<n>` lets members contest their own cases; accepted appeals revert the case where Discord allows it.
+- **Detention** (`/detain member reason`): an alternative to banning. EPOCH saves and removes the member's roles,
+  gives them a **Detained** role and opens a private thread for them in a staff-run `#detention` channel (created on
+  first use). Each detainee sees only their own thread and cannot post in the channel itself, so detainees cannot
+  talk to each other. Verifying again or leaving and rejoining does not end a detention. `/undetain member` (or
+  `/case revert` on the detain case) restores the saved roles and locks the thread.
+- **Undoing decisions:** `/case revert number [note] [notify]` removes a warning from the member's record, lifts a
+  timeout, restriction or ban, or ends a detention. By default the member gets a DM saying what was undone, with the
+  optional note.
 
 ## EPOCH Intelligence (SI assistant)
 

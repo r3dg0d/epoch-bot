@@ -83,6 +83,10 @@ const baseline = harborOutcomes().map((d) => d.unmet);
 
 export const harbor: Scenario = {
   id: 'f1',
+  forecast: {
+    keywords: ['battery', 'storage', 'grid', 'blackout', 'solar'],
+    idea: 'Will U.S. utility-scale battery capacity grow by more than 30% this year, according to the EIA?',
+  },
   slug: 'harbor',
   group: 'energy',
   title: 'Harbor City after sunset',
