@@ -178,14 +178,17 @@ describe('detention keeps detainees out of the channel itself', () => {
     store.set(G, 'role:moderator', 'role', 'R_MOD');
     const edits: { id: string; options: Record<string, boolean>; type: number }[] = [];
     const deletes: string[] = [];
-    const thread = {
-      id: 'T1',
-      members: { add: vi.fn() },
+    const makeThread = (id: string) => ({
+      id,
+      archived: false,
+      members: { add: vi.fn().mockResolvedValue(undefined), cache: new Map<string, unknown>() },
       send: vi.fn().mockResolvedValue(undefined),
       setLocked: vi.fn().mockResolvedValue(undefined),
       setArchived: vi.fn().mockResolvedValue(undefined),
       isThread: () => true,
-    };
+    });
+    const thread = makeThread('T1');
+    const older = makeThread('T0');
     const channel = {
       id: 'C_DET',
       type: ChannelType.GuildText,
@@ -222,14 +225,29 @@ describe('detention keeps detainees out of the channel itself', () => {
     } as unknown as GuildMember;
     const guild = {
       id: G,
-      roles: { everyone: { id: G }, fetch: () => Promise.resolve(role('R_DETAINED')), cache: new Map() },
+      roles: {
+        everyone: { id: G },
+        fetch: () => Promise.resolve(role('R_DETAINED')),
+        cache: new Map([
+          [
+            'R_MOD',
+            {
+              members: new Map([
+                ['STAFF1', { id: 'STAFF1', user: { bot: false } }],
+                ['OTHERBOT', { id: 'OTHERBOT', user: { bot: true } }],
+              ]),
+            },
+          ],
+        ]),
+      },
       channels: {
-        fetch: (id: string) => Promise.resolve(id === 'C_DET' ? channel : id === 'T1' ? thread : null),
+        fetch: (id: string) =>
+          Promise.resolve(id === 'C_DET' ? channel : id === 'T1' ? thread : id === 'T0' ? older : null),
       },
       members: { fetchMe: () => Promise.resolve({ id: 'BOT' }), fetch: () => Promise.resolve(member) },
     } as unknown as Guild;
     const ctx = { cfg: env.cfg, db: env.db, store, cases: new CaseStore(env.db) } as unknown as AppContext;
-    return { env, ctx, guild, member, edits, deletes };
+    return { env, ctx, guild, member, edits, deletes, thread, older };
   }
 
   it('gives each detainee a member overwrite that blocks posting, and repairs the channel', async () => {
@@ -255,6 +273,19 @@ describe('detention keeps detainees out of the channel itself', () => {
     expect(d.savedRoles).toEqual(['R_VER']);
     await releaseMember(f.ctx, f.guild, d, 'MOD', null);
     expect(f.deletes).toEqual([U]);
+  });
+
+  it('adds the moderator and staff to the new thread and to open older ones', async () => {
+    const f = fakes();
+    f.env.db.run(
+      `INSERT INTO moderation_detentions (guild_id, user_id, case_number, thread_id, saved_roles, detained_by, detained_at)
+       VALUES (?, 'OLDER', 9, 'T0', '[]', 'MOD', 1)`,
+      [G],
+    );
+    await detainMember(f.ctx, f.guild, f.member, { caseNumber: 1, moderatorId: 'MOD', reason: null });
+    const added = (t: typeof f.thread) => t.members.add.mock.calls.map((c) => c[0] as string);
+    expect(added(f.thread)).toEqual([U, 'MOD', 'STAFF1']);
+    expect(added(f.older)).toEqual(['MOD', 'STAFF1']);
   });
 
   it('warns when Discord would still let the member post', async () => {
