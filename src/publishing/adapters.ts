@@ -18,6 +18,7 @@ export interface Capabilities {
 export type PublishOutcome =
   | { status: 'delivered'; externalId: string; externalUrl: string | null; note?: string }
   | { status: 'awaiting-bridge'; note: string }
+  | { status: 'unknown'; error: string }
   | { status: 'failed'; error: string; transient: boolean };
 
 export interface PlatformAdapter {
@@ -136,8 +137,8 @@ export interface RedditBridgeConfig {
   clock?: () => number;
 }
 
-export const publishKey = (d: Pick<Draft, 'guildId' | 'id' | 'createdAt'>) =>
-  `${d.guildId}:${d.id}:${d.createdAt}`;
+export const publishKey = (d: Pick<Draft, 'guildId' | 'id' | 'createdAt' | 'version'>) =>
+  `${d.guildId}:${d.id}:${d.createdAt}:${d.version}`;
 
 export function publishRequest(d: Draft, subreddit: string, ts: number): PublishRequest {
   const f = formatDraft(d).reddit;
@@ -195,6 +196,13 @@ export function redditAdapter(cfg: RedditBridgeConfig): PlatformAdapter {
           permalink?: string;
           error?: string;
         };
+        if (
+          j.error === 'outcome-unknown' ||
+          j.error === 'busy' ||
+          (res.ok && !j.postId) ||
+          (res.status >= 500 && j.error !== 'reddit rejected the post')
+        )
+          return { status: 'unknown', error: 'Reconcile the Reddit post using the moderator hand-off form.' };
         if (!res.ok || !j.postId)
           return {
             status: 'failed',
@@ -208,9 +216,8 @@ export function redditAdapter(cfg: RedditBridgeConfig): PlatformAdapter {
         };
       } catch (err) {
         return {
-          status: 'failed',
-          error: `EPOCH Bridge unreachable (${(err as Error).name})`,
-          transient: true,
+          status: 'unknown',
+          error: `EPOCH Bridge request ended without confirmation (${(err as Error).name}). Check Reddit and reconcile before resubmitting.`,
         };
       }
     },

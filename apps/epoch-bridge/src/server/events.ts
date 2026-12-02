@@ -137,10 +137,17 @@ export const receipt = (
     permalink,
   });
 
-export const publishFailed = (sub: { id: string; name: string }, now: number, key: string, error: string) =>
+export const publishFailed = (
+  sub: { id: string; name: string },
+  now: number,
+  key: string,
+  error: string,
+  outcomeUnknown = false,
+) =>
   base('reddit.publication.failed', `publication.failed:${key.replace(/:/g, '.')}.${now}`, sub, null, now, {
     key,
     error: error.slice(0, 300),
+    ...(outcomeUnknown ? { outcomeUnknown } : {}),
   });
 
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>;

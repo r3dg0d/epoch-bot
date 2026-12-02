@@ -50,9 +50,9 @@ export const socialsCommand: Command = {
     .setDescription('Discover all official The Next Epoch platforms')
     .setContexts(InteractionContextType.Guild)
     .toJSON(),
-  async execute(ctx, i) {
+  execute(ctx, i) {
     const hub = ctx.community;
-    return i.reply(ephemeral(socialsPayload(hub.look(i.guildId), await hub.socialModel(i.guildId))));
+    return i.reply(ephemeral(socialsPayload(hub.look(i.guildId), hub.socialModel(i.guild))));
   },
 };
 
@@ -62,10 +62,10 @@ export const listingsCommand: Command = {
     .setDescription('Discover The Next Epoch’s official Discord server listings')
     .setContexts(InteractionContextType.Guild)
     .toJSON(),
-  async execute(ctx, i) {
+  execute(ctx, i) {
     const hub = ctx.community;
     hub.providers.seed(i.guildId);
-    return i.reply(ephemeral(listingsPayload(hub.look(i.guildId), await hub.socialModel(i.guildId))));
+    return i.reply(ephemeral(listingsPayload(hub.look(i.guildId), hub.socialModel(i.guild))));
   },
 };
 
@@ -75,9 +75,9 @@ export const supportCommand: Command = {
     .setDescription('Learn how to support the growth of The Next Epoch')
     .setContexts(InteractionContextType.Guild)
     .toJSON(),
-  async execute(ctx, i) {
+  execute(ctx, i) {
     const hub = ctx.community;
-    return i.reply(ephemeral(supportPayload(hub.look(i.guildId), await hub.socialModel(i.guildId))));
+    return i.reply(ephemeral(supportPayload(hub.look(i.guildId), hub.socialModel(i.guild))));
   },
 };
 

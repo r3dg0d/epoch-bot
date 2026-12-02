@@ -65,6 +65,8 @@ export function questionCard(
       { name: 'Status', value: STATUS[q.status], inline: true },
     )
     .setFooter({ text: `${EPOCH_FOOTER} · Brier-scored, reputation only — no money involved` });
+  if (q.criteria_source)
+    e.addFields({ name: 'Resolution reference', value: truncate(q.criteria_source, 512) });
   if (q.status === 'resolved') {
     e.addFields({
       name: `Outcome: ${q.outcome ? 'YES' : 'NO'}`,
@@ -100,10 +102,29 @@ export function questionCard(
                 .setCustomId(CID.predictMine(q.id))
                 .setLabel('My forecast')
                 .setStyle(ButtonStyle.Secondary),
+              new ButtonBuilder()
+                .setCustomId(CID.forecastFollow(q.id))
+                .setLabel('Follow')
+                .setStyle(ButtonStyle.Secondary),
+              new ButtonBuilder()
+                .setCustomId(CID.forecastEvidence(q.id))
+                .setLabel('Add evidence')
+                .setStyle(ButtonStyle.Secondary),
             )
             .toJSON(),
         ]
-      : [];
+      : q.status === 'resolved'
+        ? [
+            new ActionRowBuilder<ButtonBuilder>()
+              .addComponents(
+                new ButtonBuilder()
+                  .setCustomId(CID.forecastPostmortem(q.id))
+                  .setLabel('Postmortem')
+                  .setStyle(ButtonStyle.Secondary),
+              )
+              .toJSON(),
+          ]
+        : [];
   return { embeds: [e.toJSON()], components };
 }
 

@@ -1,3 +1,5 @@
+import { saveReminder } from '../commands/personalTools.js';
+import { featureEnabled } from '../features/permissions.js';
 import { DiscordInitGateway } from '../discord/initGateway.js';
 import { applyConfirmedInit, applyConfirmedReset } from '../initialization/commands.js';
 import { ROLE_GROUPS } from '../initialization/templates.js';
@@ -19,8 +21,10 @@ import { handleCommunityButton, handleCommunityModal } from '../community/compon
 import { applyConfirmedEmoji } from '../emojis/commands.js';
 import { applyConfirmedExpressions } from '../expressions/commands.js';
 import { enableLockdown } from '../commands/moderation.js';
-import { analyzeItem, itemLine } from '../commands/intelligence.js';
+import { analyzeItem, itemLine, relatedLines } from '../commands/intelligence.js';
 import { defer, freshActor, logTo, ok, reply, replyError, warn } from '../commands/util.js';
+import { forecastCommunityButton, forecastCommunityModal } from '../forecast/communityViews.js';
+import { selectResolutionQuestion } from '../forecast/resolutionInbox.js';
 import { refreshCard, technology } from '../forecast/observatory.js';
 import { parseProbability } from '../forecast/scoring.js';
 import { publicationAction } from '../commands/publish.js';
@@ -55,6 +59,10 @@ const SELECTABLE = {
 export async function handleButton(ctx: AppContext, i: ButtonInteraction<'cached'>): Promise<unknown> {
   const p = parseCustomId(i.customId);
   if (!p) return replyError(ctx, i, 'Unknown control.');
+  if (['forecastx', 'proposal', 'predict'].includes(p.ns) && !featureEnabled(ctx.db, i.guildId, 'forecasts'))
+    return replyError(ctx, i, 'Forecasts are paused in this server.');
+  if (p.ns === 'ein' && !featureEnabled(ctx.db, i.guildId, 'research'))
+    return replyError(ctx, i, 'Research is paused in this server.');
   const key = `${p.ns}:${p.action}`;
   switch (key) {
     case 'verify:begin':
@@ -90,6 +98,7 @@ export async function handleButton(ctx: AppContext, i: ButtonInteraction<'cached
     }
   }
   if (p.ns === 'promo' || p.ns === 'partner' || p.ns === 'cdash') return handleCommunityButton(ctx, i, p);
+  if (p.ns === 'forecastx' || p.ns === 'proposal') return forecastCommunityButton(ctx, i, p);
   if (p.ns === 'predict') return handlePredictButton(ctx, i, p.action, intArg(p, 0));
   if (p.ns === 'pub' && ['approve', 'discard', 'retry', 'handoff'].includes(p.action))
     return handlePublicationButton(
@@ -368,15 +377,9 @@ async function handleEin(ctx: AppContext, i: ButtonInteraction<'cached'>, action
   if (!item) return replyError(ctx, i, 'That item is no longer in the library.');
   switch (action) {
     case 'related': {
+      if (!ctx.research.itemAvailable(item)) return replyError(ctx, i, 'No such item in the library.');
       await defer(i);
-      return reply(
-        i,
-        ok(
-          ctx,
-          `Related to #${id}`,
-          ctx.research.related(i.guildId, item).map(itemLine).join('\n') || 'Nothing related found.',
-        ),
-      );
+      return reply(i, ok(ctx, `Related to #${id}`, relatedLines(ctx, item)));
     }
     case 'analyze': {
       const rl = ctx.limiter.hit(`ein-analyze:${i.guildId}:${i.user.id}`, 5, 3_600_000);
@@ -385,6 +388,8 @@ async function handleEin(ctx: AppContext, i: ButtonInteraction<'cached'>, action
       return analyzeItem(ctx, i, id);
     }
     case 'save':
+      if (!ctx.research.itemAvailable(item))
+        return replyError(ctx, i, 'This research is not available to save yet.');
       ctx.db.run(
         'INSERT OR IGNORE INTO ein_saved (guild_id, user_id, item_id, created_at) VALUES (?, ?, ?, ?)',
         [i.guildId, i.user.id, id, Date.now()],
@@ -428,6 +433,12 @@ async function handleEin(ctx: AppContext, i: ButtonInteraction<'cached'>, action
 }
 
 export async function handleSelect(ctx: AppContext, i: StringSelectMenuInteraction<'cached'>) {
+  if (
+    [CID.forecastInbox, CID.observatoryView].some((id) => id === i.customId) &&
+    !featureEnabled(ctx.db, i.guildId, 'forecasts')
+  )
+    return replyError(ctx, i, 'Forecasts are paused in this server.');
+  if (i.customId === CID.forecastInbox) return selectResolutionQuestion(ctx, i);
   if (i.customId === CID.observatoryView) {
     const v = technology(ctx, i.guildId, i.values[0] ?? '');
     if (!v) return replyError(ctx, i, 'Unknown technology.');
@@ -451,19 +462,23 @@ export async function handleSelect(ctx: AppContext, i: StringSelectMenuInteracti
     if (chosen.has(key) && !has) add.push(id);
     if (!chosen.has(key) && has) remove.push(id);
   }
+  await defer(i);
   if (add.length) await i.member.roles.add(add, 'EPOCH: self-assigned role');
   if (remove.length) await i.member.roles.remove(remove, 'EPOCH: self-assigned role');
-  return i.reply({
-    embeds: [ok(ctx, 'Roles updated', `${add.length} added · ${remove.length} removed`)],
-    flags: MessageFlags.Ephemeral,
-  });
+  return reply(i, ok(ctx, 'Roles updated', `${add.length} added · ${remove.length} removed`));
 }
 
 export async function handleModal(ctx: AppContext, i: ModalSubmitInteraction<'cached'>) {
   const p = parseCustomId(i.customId);
   if (!p) return replyError(ctx, i, 'Unknown form.');
+  if (p.ns === 'reminder') return saveReminder(ctx, i, p);
+  if (['forecastx', 'proposal', 'predict'].includes(p.ns) && !featureEnabled(ctx.db, i.guildId, 'forecasts'))
+    return replyError(ctx, i, 'Forecasts are paused in this server.');
+  if (p.ns === 'ein' && !featureEnabled(ctx.db, i.guildId, 'research'))
+    return replyError(ctx, i, 'Research is paused in this server.');
   if (p.ns === 'verify' && p.action === 'modal' && p.args[0]) return submitTextChallenge(ctx, i, p.args[0]);
   if (p.ns === 'partner') return handleCommunityModal(ctx, i, p);
+  if (p.ns === 'forecastx' || p.ns === 'proposal') return forecastCommunityModal(ctx, i, p);
   if (p.ns === 'predict' && p.action === 'modal') {
     const q = ctx.forecasts.get(intArg(p, 0) ?? -1);
     if (!q || q.guild_id !== i.guildId) return replyError(ctx, i, 'Unknown question.');
@@ -474,6 +489,7 @@ export async function handleModal(ctx: AppContext, i: ModalSubmitInteraction<'ca
       return replyError(ctx, i, 'Enter a probability between 1 and 99 (for example 70 or 70%).');
     const r = ctx.forecasts.predict(q.id, i.user.id, prob);
     if (!r.ok) return replyError(ctx, i, r.reason);
+    await defer(i);
     await refreshCard(ctx, q);
     return reply(
       i,
@@ -517,59 +533,95 @@ export async function handleModal(ctx: AppContext, i: ModalSubmitInteraction<'ca
     const c = n !== null ? ctx.cases.get(i.guildId, n) : undefined;
     if (!c || c.targetId !== i.user.id) return replyError(ctx, i, 'You can only appeal your own cases.');
     const statement = i.fields.getTextInputValue('statement');
-    const res = ctx.db.run(
-      'INSERT OR IGNORE INTO appeals (guild_id, case_number, user_id, statement, created_at) VALUES (?, ?, ?, ?, ?)',
-      [i.guildId, c.caseNumber, i.user.id, statement, Date.now()],
-    );
-    if (res.changes !== 1) return replyError(ctx, i, 'You already appealed this case.');
-    const reviewId = ctx.reviews.add(
-      i.guildId,
-      'appeal',
-      String(res.lastInsertRowid),
-      `Appeal of case #${c.caseNumber} by <@${i.user.id}>`,
-    );
+    const entry = ctx.db.tx(() => {
+      const res = ctx.db.run(
+        'INSERT OR IGNORE INTO appeals (guild_id, case_number, user_id, statement, created_at) VALUES (?, ?, ?, ?, ?)',
+        [i.guildId, c.caseNumber, i.user.id, statement, Date.now()],
+      );
+      if (res.changes !== 1) return null;
+      const reviewId = ctx.reviews.add(
+        i.guildId,
+        'appeal',
+        String(res.lastInsertRowid),
+        `Appeal of case #${c.caseNumber} by <@${i.user.id}>`,
+      );
+      return { appealId: res.lastInsertRowid, reviewId };
+    });
+    if (!entry) return replyError(ctx, i, 'You already appealed this case.');
+    const { appealId, reviewId } = entry;
+    await defer(i);
     const { reviewButtons } = await import('../moderation/actions.js');
     await logTo(
       ctx,
       i.guildId,
       'member-reports',
-      warn(ctx, `Appeal · case #${c.caseNumber} · review #${reviewId}`, sanitizeInline(statement)),
+      warn(
+        ctx,
+        `Appeal #${appealId} · case #${c.caseNumber} · review #${reviewId}`,
+        sanitizeInline(statement),
+      ),
       reviewButtons(reviewId),
     );
-    return i.reply({
-      embeds: [
-        ok(ctx, 'Appeal submitted', 'Staff will review it. You will see the outcome reflected in your case.'),
-      ],
-      flags: MessageFlags.Ephemeral,
-    });
+    return reply(
+      i,
+      ok(
+        ctx,
+        'Appeal submitted',
+        'Staff will review it. Check your private status with `/appeal-status mine`.',
+      ),
+    );
   }
   if (p.ns === 'suggest' && p.action === 'modal') {
     const anon = p.args[0] !== '0';
-    const content = i.fields.getTextInputValue('content');
-    const id = ctx.engagement.addSuggestion(i.guildId, i.user.id, content, anon);
+    const content = i.fields.getTextInputValue('content').trim();
+    if (content.length < 10 || content.length > 1500)
+      return replyError(ctx, i, 'Write a suggestion between 10 and 1,500 characters.');
+    await defer(i);
+    const id = ctx.db.tx(() =>
+      ctx.engagement.suggestionsToday(i.guildId, i.user.id) < 5
+        ? ctx.engagement.addSuggestion(i.guildId, i.user.id, content, anon)
+        : null,
+    );
+    if (id === null) return replyError(ctx, i, 'You can submit up to 5 suggestions per day.');
     const chId = ctx.store.channelId(i.guildId, 'suggestions');
     const e = ok(ctx, `Suggestion #${id}`, sanitizeInline(content)).setFooter({
       text: anon ? 'Submitted anonymously via /suggest' : `Suggested by ${i.user.tag}`,
     });
+    let posted = false;
     if (chId) {
-      const ch = await i.guild.channels.fetch(chId).catch(() => null);
-      if (ch?.isThreadOnly()) {
-        const post = await ch.threads.create({
-          name: `Suggestion #${id}`,
-          message: { embeds: [e], allowedMentions: { parse: [] } },
-        });
-        ctx.engagement.setSuggestionMessage(id, post.id);
-      } else if (ch?.isSendable()) {
-        const m = await ch.send({ embeds: [e], allowedMentions: { parse: [] } });
-        ctx.engagement.setSuggestionMessage(id, m.id);
+      try {
+        const ch = await i.guild.channels.fetch(chId);
+        if (ch?.isThreadOnly()) {
+          const post = await ch.threads.create({
+            name: `Suggestion #${id}`,
+            message: { embeds: [e], allowedMentions: { parse: [] } },
+          });
+          ctx.engagement.setSuggestionMessage(id, post.id);
+          posted = true;
+        } else if (ch?.isSendable()) {
+          const m = await ch.send({ embeds: [e], allowedMentions: { parse: [] } });
+          ctx.engagement.setSuggestionMessage(id, m.id);
+          posted = true;
+        }
+      } catch (err) {
+        ctx.log.warn(
+          { guildId: i.guildId, suggestionId: id, code: (err as { code?: number | string }).code },
+          'suggestion saved but channel delivery was not confirmed',
+        );
       }
     }
-    return i.reply({
-      embeds: [
-        ok(ctx, 'Suggestion submitted', anon ? 'Posted anonymously. Thank you!' : 'Posted. Thank you!'),
-      ],
-      flags: MessageFlags.Ephemeral,
-    });
+    return reply(
+      i,
+      ok(
+        ctx,
+        `Suggestion #${id} submitted`,
+        posted
+          ? anon
+            ? 'Posted anonymously. Thank you!'
+            : 'Posted. Thank you!'
+          : 'Your suggestion was saved. Posting to the suggestions channel could not be confirmed.',
+      ),
+    );
   }
   return replyError(ctx, i, 'Unknown form.');
 }

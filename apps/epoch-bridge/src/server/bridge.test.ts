@@ -102,7 +102,9 @@ function deps(over: Partial<PublishDeps> = {}) {
     subredditName: 'TheNextEpoch',
     now: NOW,
     getKey: (k) => Promise.resolve(store.get(k) ?? null),
-    setKey: (k, v) => Promise.resolve(void store.set(k, v)),
+    setKey: (k, v, expected) => Promise.resolve(store.get(k) === expected && !!store.set(k, v)),
+    beginSubmit: (k, v) => Promise.resolve(!store.has(k) && !!store.set(k, v)),
+    clearSubmit: (k, expected) => Promise.resolve(store.get(k) === expected && store.delete(k)),
     claim: (k) => Promise.resolve(locks.has(k) ? false : (locks.add(k), true)),
     release: (k) => Promise.resolve(void locks.delete(k)),
     flairId: (t) => Promise.resolve(t === 'Research' ? 'flair-1' : null),
@@ -133,6 +135,20 @@ test('publishes a signed request once, with flair, and returns the existing post
   const again = await publishEnvelope(code, d);
   assert.equal(again.status, 'existing');
   assert.deepEqual(posts, ['Title|flair-1']);
+});
+
+test('reuses a legacy Redis record only for the first version', async () => {
+  const legacy = req().key;
+  const { d, posts } = deps({
+    getKey: (key) => Promise.resolve(key === legacy ? 't3_old|/r/TheNextEpoch/comments/old/t/' : null),
+  });
+  const first = await seal(PUBLISH_PREFIX, SECRET, req({ key: `${legacy}:1` }), NOW);
+  const next = await seal(PUBLISH_PREFIX, SECRET, req({ key: `${legacy}:2` }), NOW);
+  const result = await publishEnvelope(first, d);
+  assert.equal(result.status, 'existing');
+  if (result.status === 'existing') assert.equal(result.postId, 't3_old');
+  assert.equal((await publishEnvelope(next, d)).status, 'rejected');
+  assert.deepEqual(posts, []);
 });
 
 test('rejects forged, expired, foreign-subreddit and malformed requests', async () => {
@@ -171,7 +187,7 @@ test('a failed submit releases the lock so a retry can succeed, and concurrent a
   const { d, locks } = deps({
     submit: () =>
       fail
-        ? Promise.reject(new Error('RATELIMIT'))
+        ? Promise.reject(new Error('RATELIMIT: try again later'))
         : Promise.resolve({ id: 't3_x', permalink: '/r/TheNextEpoch/comments/x/t/' }),
   });
   const code = await seal(PUBLISH_PREFIX, SECRET, req(), NOW);
@@ -183,6 +199,36 @@ test('a failed submit releases the lock so a retry can succeed, and concurrent a
   const { d: d2, locks: l2 } = deps();
   l2.add(req().key);
   assert.equal((await publishEnvelope(code, d2)).status, 'busy');
+});
+
+test('blocks a blind retry after Reddit accepts a post but the receipt write fails', async () => {
+  const post = { id: 't3_new1', permalink: '/r/TheNextEpoch/comments/new1/t/' };
+  const { d, posts } = deps({ confirmPost: (id) => Promise.resolve(id === post.id ? post : null) });
+  const realSet = d.setKey;
+  let failWrite = true;
+  d.setKey = (...args) => (failWrite ? Promise.reject(new Error('Redis unavailable')) : realSet(...args));
+  const code = await seal(PUBLISH_PREFIX, SECRET, req(), NOW);
+  assert.equal((await publishEnvelope(code, d)).status, 'unknown');
+  assert.equal((await publishEnvelope(code, d)).status, 'unknown');
+  assert.equal(posts.length, 1);
+  failWrite = false;
+  assert.equal((await publishEnvelope(code, d, undefined, { postId: 't3_other' })).status, 'rejected');
+  assert.equal((await publishEnvelope(code, d, undefined, { postId: post.id })).status, 'existing');
+  assert.equal((await publishEnvelope(code, d)).status, 'existing');
+  assert.equal(posts.length, 1);
+});
+
+test('allows a deliberate retry of an absent post after the reconciliation wait', async () => {
+  const { d, posts } = deps();
+  const submit = d.submit;
+  d.submit = () => Promise.reject(new Error('Reddit request timed out'));
+  const code = await seal(PUBLISH_PREFIX, SECRET, req(), NOW);
+  assert.equal((await publishEnvelope(code, d)).status, 'unknown');
+  assert.equal((await publishEnvelope(code, d, undefined, { confirmedAbsent: true })).status, 'rejected');
+  d.submit = submit;
+  d.now += 10 * 60_000;
+  assert.equal((await publishEnvelope(code, d, undefined, { confirmedAbsent: true })).status, 'published');
+  assert.equal(posts.length, 1);
 });
 
 test('comments: spam/deleted are skipped, removals are valid events, heartbeat timing is bounded', async () => {

@@ -20,7 +20,11 @@ export type SourceKind = (typeof SOURCE_KINDS)[number];
 
 export type DraftStatus = 'pending' | 'publishing' | 'published' | 'partial' | 'failed' | 'discarded';
 export type DeliveryStatus =
-  'queued' | 'sending' | 'delivered' | 'failed' | 'awaiting-bridge' | 'unsupported';
+  'queued' | 'sending' | 'delivered' | 'failed' | 'awaiting-bridge' | 'unsupported' | 'unknown';
+
+export type RedditReceipt =
+  | { ok: true; externalId: string; externalUrl: string }
+  | { ok: false; error: string; outcomeUnknown?: boolean };
 
 export interface Link {
   label: string;
@@ -248,13 +252,18 @@ export class PublicationStore {
     id: number,
     patch: { title?: string | null; body?: string; links?: Link[]; variants?: Variants },
   ): Draft {
-    const cur = this.get(id);
-    if (!cur) throw new Error(`Unknown draft #${id}.`);
-    if (cur.status === 'discarded') throw new Error(`Draft #${id} was discarded.`);
-    if (this.deliveries(id).some((d) => d.status === 'delivered' || d.status === 'sending'))
-      throw new Error(`Draft #${id} is already (partly) published and can no longer be edited.`);
-    const t = this.clock();
-    this.db.tx(() => {
+    return this.db.tx(() => {
+      const cur = this.get(id);
+      if (!cur) throw new Error(`Unknown draft #${id}.`);
+      if (cur.status === 'discarded') throw new Error(`Draft #${id} was discarded.`);
+      const deliveries = this.deliveries(id);
+      if (deliveries.some((d) => d.status === 'unknown'))
+        throw new Error(`Reconcile the Reddit outcome before editing draft #${id}.`);
+      if (deliveries.some((d) => d.status === 'awaiting-bridge') || this.activeRedditHandoff(id))
+        throw new Error(`Draft #${id} has an outstanding Reddit hand-off and cannot be edited.`);
+      if (deliveries.some((d) => d.status === 'delivered' || d.status === 'sending'))
+        throw new Error(`Draft #${id} is already (partly) published and can no longer be edited.`);
+      const t = this.clock();
       this.db.run(
         `UPDATE publication_drafts SET title = ?, body = ?, links = ?, variants = ?, version = version + 1, status = 'pending',
            approved_version = NULL, approved_by = NULL, approved_at = NULL, updated_at = ? WHERE id = ?`,
@@ -268,11 +277,11 @@ export class PublicationStore {
         ],
       );
       this.db.run(
-        "UPDATE publication_deliveries SET draft_version = ?, status = 'queued', error = NULL, updated_at = ? WHERE draft_id = ? AND status != 'delivered'",
+        "UPDATE publication_deliveries SET draft_version = ?, status = 'queued', handoff_expires_at = NULL, error = NULL, updated_at = ? WHERE draft_id = ? AND status != 'delivered'",
         [cur.version + 1, t, id],
       );
+      return this.get(id)!;
     });
-    return this.get(id)!;
   }
 
   /** Approve exactly `version`. False if the draft changed, was discarded, or is already approved. */
@@ -286,21 +295,60 @@ export class PublicationStore {
     );
   }
 
-  discard(id: number): boolean {
+  private activeRedditHandoff(id: number): boolean {
+    return !!this.db.get(
+      "SELECT 1 FROM publication_deliveries WHERE draft_id = ? AND platform = 'reddit' AND status != 'delivered' AND handoff_expires_at >= ?",
+      [id, this.clock()],
+    );
+  }
+
+  /** Record issuance only while this exact approved delivery can still be handed off. */
+  recordRedditHandoff(id: number, version: number, expiresAt: number): boolean {
     return (
       this.db.run(
-        "UPDATE publication_drafts SET status = 'discarded', updated_at = ? WHERE id = ? AND status IN ('pending', 'failed', 'partial')",
-        [this.clock(), id],
+        `UPDATE publication_deliveries SET handoff_expires_at = MAX(COALESCE(handoff_expires_at, 0), ?)
+       WHERE draft_id = ? AND platform = 'reddit' AND draft_version = ? AND status IN ('awaiting-bridge', 'unknown')
+       AND EXISTS (SELECT 1 FROM publication_drafts d WHERE d.id = draft_id
+         AND d.version = draft_version AND d.approved_version = draft_version AND d.status != 'discarded')`,
+        [expiresAt, id, version],
       ).changes > 0
     );
   }
 
-  /** queued|failed → sending for one platform, exactly once (at-most-once delivery attempt). */
-  claim(draftId: number, platform: Platform): boolean {
+  discard(id: number): boolean {
+    return this.db.tx(() => {
+      if (this.delivery(id, 'reddit')?.status === 'unknown')
+        throw new Error(`Reconcile the Reddit outcome before discarding draft #${id}.`);
+      if (this.activeRedditHandoff(id))
+        throw new Error(
+          `Draft #${id} has an outstanding Reddit hand-off and cannot be discarded until it expires.`,
+        );
+      const now = this.clock();
+      const result = this.db.run(
+        `UPDATE publication_drafts SET status = 'discarded', updated_at = ?
+         WHERE id = ? AND status IN ('pending', 'failed', 'partial')
+         AND NOT EXISTS (SELECT 1 FROM publication_deliveries WHERE draft_id = ? AND status = 'sending')`,
+        [now, id, id],
+      );
+      if (!result.changes) return false;
+      this.db.run(
+        `UPDATE publication_deliveries SET status = 'unsupported', error = 'discarded', updated_at = ?
+         WHERE draft_id = ? AND status != 'delivered'`,
+        [now, id],
+      );
+      return true;
+    });
+  }
+
+  /** Claim a queued or failed delivery only while this version is still approved. */
+  claim(draftId: number, platform: Platform, version: number): boolean {
     return (
       this.db.run(
-        "UPDATE publication_deliveries SET status = 'sending', attempts = attempts + 1, updated_at = ? WHERE draft_id = ? AND platform = ? AND status IN ('queued', 'failed')",
-        [this.clock(), draftId, platform],
+        `UPDATE publication_deliveries SET status = 'sending', attempts = attempts + 1, updated_at = ?
+         WHERE draft_id = ? AND platform = ? AND draft_version = ? AND status IN ('queued', 'failed')
+         AND EXISTS (SELECT 1 FROM publication_drafts d WHERE d.id = draft_id
+           AND d.version = draft_version AND d.approved_version = draft_version AND d.status != 'discarded')`,
+        [this.clock(), draftId, platform, version],
       ).changes > 0
     );
   }
@@ -308,6 +356,8 @@ export class PublicationStore {
   settle(
     draftId: number,
     platform: Platform,
+    version: number,
+    from: DeliveryStatus[],
     r: {
       status: Exclude<DeliveryStatus, 'queued' | 'sending'>;
       externalId?: string | null;
@@ -315,21 +365,48 @@ export class PublicationStore {
       error?: string | null;
       nextAttemptAt?: number | null;
     },
-  ): void {
-    this.db.run(
-      `UPDATE publication_deliveries SET status = ?, external_id = COALESCE(?, external_id), external_url = COALESCE(?, external_url),
-         error = ?, next_attempt_at = ?, updated_at = ? WHERE draft_id = ? AND platform = ?`,
-      [
-        r.status,
-        r.externalId ?? null,
-        r.externalUrl ?? null,
-        r.error ? r.error.slice(0, 300) : null,
-        r.nextAttemptAt ?? null,
-        this.clock(),
-        draftId,
-        platform,
-      ],
+  ): boolean {
+    return (
+      this.db.run(
+        `UPDATE publication_deliveries SET status = ?, external_id = COALESCE(?, external_id), external_url = COALESCE(?, external_url),
+         error = ?, next_attempt_at = ?, updated_at = ?
+       WHERE draft_id = ? AND platform = ? AND draft_version = ? AND status IN (${from.map(() => '?').join(',')})
+       AND EXISTS (SELECT 1 FROM publication_drafts d WHERE d.id = draft_id
+         AND d.version = draft_version AND d.approved_version = draft_version AND d.status != 'discarded')`,
+        [
+          r.status,
+          r.externalId ?? null,
+          r.externalUrl ?? null,
+          r.error ? r.error.slice(0, 300) : null,
+          r.nextAttemptAt ?? null,
+          this.clock(),
+          draftId,
+          platform,
+          version,
+          ...from,
+        ],
+      ).changes > 0
     );
+  }
+
+  recordRedditReceipt(draftId: number, version: number, receipt: RedditReceipt): boolean {
+    return this.db.tx(() => {
+      const accepted = this.settle(
+        draftId,
+        'reddit',
+        version,
+        receipt.ok
+          ? ['awaiting-bridge', 'failed', 'sending', 'unknown']
+          : receipt.outcomeUnknown
+            ? ['awaiting-bridge', 'failed', 'sending', 'unknown']
+            : ['awaiting-bridge'],
+        receipt.ok
+          ? { status: 'delivered', externalId: receipt.externalId, externalUrl: receipt.externalUrl }
+          : { status: receipt.outcomeUnknown ? 'unknown' : 'failed', error: receipt.error },
+      );
+      if (accepted) this.rollup(draftId);
+      return accepted;
+    });
   }
 
   /** Recompute the draft's overall status from its deliveries. */
@@ -345,7 +422,7 @@ export class PublicationStore {
           ? 'published'
           : ds.some((x) => x.status === 'sending')
             ? 'publishing'
-            : delivered > 0 || ds.some((x) => x.status === 'awaiting-bridge')
+            : delivered > 0 || ds.some((x) => x.status === 'awaiting-bridge' || x.status === 'unknown')
               ? 'partial'
               : 'failed';
     this.db.run('UPDATE publication_drafts SET status = ?, updated_at = ? WHERE id = ?', [
@@ -356,11 +433,19 @@ export class PublicationStore {
     return status;
   }
 
-  /** Deliveries left in 'sending' by a crash/restart: back to failed so they can be retried (with platform checks). */
+  /** Restart recovery. Reddit submissions may already have reached the remote service. */
   recoverStuck(olderThanMs = 10 * 60_000): number {
-    return this.db.run(
-      "UPDATE publication_deliveries SET status = 'failed', error = 'interrupted (EPOCH restarted during delivery)', updated_at = ? WHERE status = 'sending' AND updated_at < ?",
-      [this.clock(), this.clock() - olderThanMs],
-    ).changes;
+    const now = this.clock();
+    return this.db.tx(() => {
+      const rows = this.db.all<{ draft_id: number }>(
+        `UPDATE publication_deliveries
+         SET status = CASE WHEN platform = 'reddit' THEN 'unknown' ELSE 'failed' END,
+           error = 'interrupted during delivery', updated_at = ?
+         WHERE status = 'sending' AND updated_at <= ? RETURNING draft_id`,
+        [now, now - olderThanMs],
+      );
+      for (const id of new Set(rows.map((row) => row.draft_id))) this.rollup(id);
+      return rows.length;
+    });
   }
 }

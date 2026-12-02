@@ -1,11 +1,15 @@
 #!/usr/bin/env node
-import { Client, Events, GatewayIntentBits, Options, Partials, REST, Routes } from 'discord.js';
+import { deliverReminders, postCommunityRoundup } from './features/communityJobs.js';
+import { pollSavedLinks, pollSourceWatches } from './features/researchTools.js';
+import { featureEnabled } from './features/permissions.js';
+import { Client, Events, GatewayIntentBits, Options, Partials, Routes } from 'discord.js';
 import { commandPayload, implementedCommands } from './commands/index.js';
 import { GuildSettingsStore } from './configuration/guildSettings.js';
 import type { ConfigError } from './configuration/load.js';
 import { loadConfig, redactConfig, requireRuntimeCredentials } from './configuration/load.js';
 import type { AppContext } from './context.js';
 import { openDatabase } from './database/db.js';
+import { discordRestAgent } from './discord/restTransport.js';
 import { DiscordMemberRoles } from './discord/ops.js';
 import { DiscordPublisher } from './discord/publisher.js';
 import { EngagementService } from './engagement/service.js';
@@ -30,10 +34,16 @@ import { ResearchRepository } from './research/repository.js';
 import { IntelligenceService } from './research/service.js';
 import { RateLimiter } from './security/rateLimit.js';
 import { ActionTokens } from './security/tokens.js';
+import { WorkDrain } from './services/drain.js';
 import { backupDatabase } from './services/backup.js';
+import { workHealth } from './services/workHealth.js';
 import { startHeartbeat } from './services/heartbeat.js';
+import { ForecastCommunity } from './forecast/community.js';
+import { Following } from './forecast/following.js';
+import { deliverForecastEvidence, deliverObservatoryDigests } from './forecast/communityViews.js';
+import { ReadingClubs } from './research/readingClub.js';
 import { ForecastService } from './forecast/service.js';
-import { refreshCard } from './forecast/observatory.js';
+import { syncForecastCards } from './forecast/observatory.js';
 import { createLogger } from './services/logger.js';
 import { runRetention } from './services/retention.js';
 import { KeyedMutex } from './services/retry.js';
@@ -52,6 +62,8 @@ async function main() {
     process.exit(78); // EX_CONFIG — systemd will not restart-loop on bad config (RestartPreventExitStatus)
   }
   const log = createLogger(cfg.logLevel);
+  const work = new WorkDrain();
+  let stopping = false;
   let creds;
   try {
     creds = requireRuntimeCredentials(cfg);
@@ -66,7 +78,9 @@ async function main() {
     log.info({ file, pending: pending.map((m) => m.name) }, 'database backed up before migrating');
   });
   const settings = new GuildSettingsStore(db, cfg);
+  const restAgent = discordRestAgent();
   const client = new Client({
+    rest: { agent: restAgent },
     intents: [
       GatewayIntentBits.Guilds,
       GatewayIntentBits.GuildMembers, // privileged: join verification and raid detection
@@ -74,6 +88,7 @@ async function main() {
       GatewayIntentBits.MessageContent, // privileged: anti-spam / link safety heuristics
       GatewayIntentBits.GuildModeration,
       GatewayIntentBits.GuildExpressions, // emoji deletions keep the emoji registry accurate
+      GatewayIntentBits.GuildScheduledEvents,
       GatewayIntentBits.GuildInvites, // invite create/delete keeps recruitment attribution accurate
     ],
     // Message partials let EPOCH notice when one of its managed panels is deleted, even if uncached.
@@ -114,6 +129,7 @@ async function main() {
     log.child({ module: 'model-catalog' }),
     { allowlist: [cfg.si.model, ...cfg.si.fallbackModels].filter((m): m is string => !!m) },
   );
+  let catalogTimer: NodeJS.Timeout | undefined;
   if (cfg.si.provider === 'openrouter') {
     gateway.catalog = catalog;
     const refreshCatalog = async () => {
@@ -123,8 +139,10 @@ async function main() {
         .map((m) => `${m}=${catalog.verdict(m).reason}`);
       log.info({ ok: r.ok, models: r.count, verdicts }, 'model catalog refreshed');
     };
-    void refreshCatalog();
-    setInterval(() => void refreshCatalog(), 6 * 3_600_000).unref();
+    const refresh = () =>
+      work.run(refreshCatalog, (err) => log.warn({ err }, 'model catalog refresh failed'));
+    refresh();
+    catalogTimer = setInterval(refresh, 6 * 3_600_000).unref();
   }
   const research = new ResearchRepository(db);
   const publisher = new DiscordPublisher(client, cfg);
@@ -168,6 +186,10 @@ async function main() {
   );
   intelligence.pipeline.onBreakthrough = (guildId, item) => community.onBreakthrough(guildId, item);
   const forecasts = new ForecastService(db);
+  const forecastCommunity = new ForecastCommunity(db, forecasts);
+  intelligence.pipeline.onResearchPublished = (item) => {
+    if (featureEnabled(db, item.guild_id, 'forecasts')) forecastCommunity.onResearchPublished(item);
+  };
   const ctx: AppContext = {
     cfg,
     db,
@@ -208,18 +230,25 @@ async function main() {
     mutex,
     community,
     forecasts,
+    forecastCommunity,
+    following: new Following(db),
+    readingClubs: new ReadingClubs(db),
     startedAt: Date.now(),
   };
 
   // /initialize attaches community stickers (when installed) to the messages that suit them.
   ctx.init.stickerId = (guildId, slug) => expressionRegistry.discordId(guildId, 'sticker', slug);
   intelligence.registerJobs(scheduler);
-  scheduler.register('maintenance:retention', () => {
-    const removed = runRetention(db, cfg);
-    ctx.tokens.prune();
-    log.debug({ removed }, 'retention pass');
-    return Promise.resolve();
-  });
+  scheduler.register(
+    'maintenance:retention',
+    () => {
+      const removed = runRetention(db, cfg);
+      ctx.tokens.prune();
+      log.debug({ removed }, 'retention pass');
+      return Promise.resolve();
+    },
+    true,
+  );
   scheduler.register('maintenance:backup', () => {
     const file = backupDatabase(db, cfg.backups.dir);
     log.info({ file }, 'scheduled database backup written');
@@ -253,9 +282,14 @@ async function main() {
     }
   };
   // A resumed session replays missed events; a new session (after a long sleep) does not — catch up either way.
-  client.on(Events.ShardResume, () => void catchUp('gateway resumed'));
+  const catchUpInBackground = (why: string) =>
+    work.run(
+      () => catchUp(why),
+      (err) => log.warn({ err }, 'gateway catch-up failed'),
+    );
+  client.on(Events.ShardResume, () => catchUpInBackground('gateway resumed'));
   client.on(Events.ShardReady, () => {
-    if (client.isReady()) void catchUp('gateway reconnected');
+    if (client.isReady()) catchUpInBackground('gateway reconnected');
   });
   scheduler.register('community:tick', async () => {
     const r = await community.tick();
@@ -273,18 +307,34 @@ async function main() {
     if (Date.now() - lastPlatformCheck > 3_600_000) lastPlatformCheck = Date.now();
     // Safety net: also catch up every 10 minutes (and after the clock jumps, e.g. waking from suspend).
     if (Date.now() - lastCatchUp > 10 * 60_000) await catchUp('periodic');
-    // Forecast questions past their close date stop accepting predictions; refresh their public cards.
-    for (const q of forecasts.closeDue()) await refreshCard(ctx, q).catch(() => undefined);
   });
+  scheduler.register('reddit:inbox', async () => {
+    for (const g of client.guilds.cache.values())
+      await community
+        .drainBridgeInbox(g.id)
+        .catch((err: unknown) => log.warn({ err, guildId: g.id }, 'Bridge inbox drain failed'));
+  });
+  db.run("UPDATE exchange_entries SET status = 'uncertain' WHERE status = 'sending'");
+  scheduler.register('tools:reminders', (_guildId, at) => deliverReminders(ctx, at));
+  scheduler.register('tools:source-watches', (_guildId, at) => pollSourceWatches(ctx, at));
+  scheduler.register('tools:saved-links', (_guildId, at) => pollSavedLinks(db, at));
+  scheduler.register('tools:roundup', async (_guildId, at) => {
+    for (const guild of client.guilds.cache.values()) await postCommunityRoundup(ctx, guild.id, at);
+  });
+  scheduler.register('forecasts:sync', () => syncForecastCards(ctx), true);
+  scheduler.register('forecasts:evidence', () => deliverForecastEvidence(ctx));
+  scheduler.register('observatory:digests', () => deliverObservatoryDigests(ctx));
   scheduler.register('community:daily', async (guildId) => {
     community.reddit.prune(90);
     const posted = await community.daily(guildId);
     if (posted.length) log.info({ guildId, posted }, 'growth reports published');
   });
 
-  registerEvents(ctx, client);
+  const recovered = community.publishing.recover(0);
+  if (recovered) log.info({ recovered }, 'interrupted publication deliveries recovered');
+  registerEvents(ctx, client, work);
 
-  client.once(Events.ClientReady, async (c) => {
+  const initialize = async (c: Client<true>) => {
     log.info({ user: c.user.tag, guilds: c.guilds.cache.size }, 'connected to Discord');
     // Live emoji discovery: what actually exists on each server and on the application right now.
     try {
@@ -302,6 +352,14 @@ async function main() {
     scheduler.ensure('global', 'maintenance:retention', '17 * * * *', 'UTC');
     scheduler.ensure('global', 'maintenance:backup', '30 3 * * *', 'UTC');
     scheduler.ensure('global', 'community:tick', '* * * * *', 'UTC');
+    scheduler.ensure('global', 'tools:reminders', '* * * * *', 'UTC');
+    scheduler.ensure('global', 'tools:source-watches', '*/10 * * * *', 'UTC');
+    scheduler.ensure('global', 'tools:saved-links', '*/15 * * * *', 'UTC');
+    scheduler.ensure('global', 'tools:roundup', '0 18 * * 1', 'UTC');
+    scheduler.ensure('global', 'forecasts:sync', '* * * * *', 'UTC');
+    scheduler.ensure('global', 'forecasts:evidence', '* * * * *', 'UTC');
+    scheduler.ensure('global', 'observatory:digests', '*/10 * * * *', 'UTC');
+    scheduler.ensure('global', 'reddit:inbox', '* * * * *', 'UTC');
     for (const g of c.guilds.cache.values()) {
       if (settings.intelligenceEnabled(g.id)) intelligence.enableGuild(g.id, scheduler);
       scheduler.ensure(
@@ -324,17 +382,15 @@ async function main() {
         const missedBumps = await community.rescanBumps(g.id).catch(() => 0);
         if (missedBumps) log.info({ guildId: g.id, missedBumps }, 'recovered bumps from #bump history');
         await community.refreshDashboard(g.id, { verify: true });
-        const recovered = community.publishing.recover();
         const backfilled = await community.backfillBridge(g.id).catch(() => 0);
-        if (recovered || backfilled)
-          log.info({ guildId: g.id, recovered, backfilled }, 'publishing/bridge recovery');
+        if (backfilled) log.info({ guildId: g.id, backfilled }, 'Bridge backfill at startup');
         log.info({ guildId: g.id, ...seeded, invites }, 'community system ready');
       } catch (err) {
         log.warn({ err: (err as Error).message, guildId: g.id }, 'community start-up step failed');
       }
     }
     if (process.env.EPOCH_SYNC_COMMANDS !== 'false') {
-      const rest = new REST().setToken(creds.token);
+      const rest = client.rest;
       const body = commandPayload();
       try {
         if (cfg.discord.guildId)
@@ -348,6 +404,7 @@ async function main() {
         log.error({ err }, 'failed to synchronise slash commands');
       }
     }
+    if (stopping) return;
     scheduler.start();
     if (cfg.intelligence.enabled) intelligence.start();
     if (process.env.HEARTBEAT_FILE)
@@ -360,20 +417,32 @@ async function main() {
           const g = client.guilds.cache.first();
           return g ? community.integrationHealth(g.id) : {};
         },
+        () => workHealth(db, client.guilds.cache.keys()),
       );
-  });
+  };
+  client.once(Events.ClientReady, (c) =>
+    work.run(
+      () => initialize(c),
+      (err) => log.error({ err }, 'Discord startup initialization failed'),
+    ),
+  );
 
   let stopHeartbeat = () => {};
-  let stopping = false;
   const shutdown = async (signal: string) => {
     if (stopping) return;
     stopping = true;
     log.info({ signal }, 'shutting down');
-    scheduler.stop();
-    intelligence.stop();
     stopHeartbeat();
+    clearInterval(catalogTimer);
+    const deadline = setTimeout(() => {
+      log.warn({ signal }, 'shutdown drain timed out; unfinished work will recover at startup');
+      process.exit(1);
+    }, 20_000);
+    await Promise.allSettled([scheduler.stop(), intelligence.stop(), work.stop()]);
     await client.destroy().catch(() => undefined);
+    await restAgent.destroy().catch(() => undefined);
     db.close();
+    clearTimeout(deadline);
     process.exit(0);
   };
   process.on('SIGINT', () => void shutdown('SIGINT'));

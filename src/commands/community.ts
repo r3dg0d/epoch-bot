@@ -275,6 +275,7 @@ export const epochHelpSub: [
 ] = [
   (b) => b.setName('help').setDescription('How to use EPOCH: assistant, research, community and utilities'),
   async (ctx, i) => {
+    await defer(i);
     const look = ctx.community.look(i.guildId);
     const ch = (k: string) =>
       ctx.store.channelId(i.guildId, k) ? `<#${ctx.store.channelId(i.guildId, k)}>` : `#${k}`;
@@ -312,6 +313,6 @@ export const epochHelpSub: [
       'Privacy',
       '`/si privacy opt-out` stops the assistant processing your messages and deletes stored history.',
     );
-    return i.reply({ embeds: [e.toJSON()], flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+    return reply(i, e);
   },
 ];

@@ -20,12 +20,18 @@
     "@devvit/start": "0.15.6",
     "@devvit/web": "0.15.6",
     "@hono/node-server": "2.1.7",
-    "devvit": "0.15.6",
     "hono": "4.13.17"
   },
   "devDependencies": {
     "@types/node": "24.13.3",
+    "devvit": "0.15.6",
     "typescript": "6.0.3",
     "vite": "8.3.7"
+  },
+  "overrides": {
+    "@devvit/cli": {
+      "isomorphic-git": "1.38.6",
+      "inquirer": "9.3.8"
+    }
   }
 }

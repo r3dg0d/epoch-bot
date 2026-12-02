@@ -49,6 +49,13 @@ export const CID = {
   predictOpen: (id: number) => `ep:predict:open:${id}`,
   predictMine: (id: number) => `ep:predict:mine:${id}`,
   predictModal: (id: number) => `ep:predict:modal:${id}`,
+  forecastInbox: 'ep:forecastx:inbox',
+  forecastFollow: (id: number) => `ep:forecastx:follow:${id}`,
+  forecastEvidence: (id: number) => `ep:forecastx:evidence:${id}`,
+  forecastEvidenceForm: (id: number) => `ep:forecastx:attach:${id}`,
+  forecastPostmortem: (id: number) => `ep:forecastx:postmortem:${id}`,
+  proposal: (action: 'approve' | 'refine' | 'decline' | 'edit', id: number, version: number) =>
+    `ep:proposal:${action}:${id}:${version}`,
   observatoryView: 'ep:obs:view',
   // Unified publication drafts (administrators only; approval is bound to the draft version)
   publication: (action: 'approve' | 'discard' | 'retry' | 'handoff', id: number, version?: number) =>

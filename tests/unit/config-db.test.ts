@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -13,7 +13,7 @@ import { Database, openDatabase, readMigrations } from '../../src/database/db.js
 import { loadPresetFile, resolveArchitecture, validatePreset } from '../../src/provisioning/presets.js';
 import { ResourceStore } from '../../src/provisioning/store.js';
 import { ResearchRepository } from '../../src/research/repository.js';
-import { backupDatabase, exportLayout, importLayout } from '../../src/services/backup.js';
+import { backupDatabase, exportLayout, importLayout, rehearseRestore } from '../../src/services/backup.js';
 import { runRetention } from '../../src/services/retention.js';
 import { testConfig, testEnv } from '../helpers/env.js';
 
@@ -131,6 +131,41 @@ describe('database', () => {
     expect(again.get<{ journal_mode: string }>('PRAGMA journal_mode')!.journal_mode).toBe('wal');
     again.close();
   });
+  it('upgrades existing Reddit events, hand-offs, and forecast cards', () => {
+    const db = new Database(':memory:');
+    const migrations = readMigrations();
+    db.migrate(migrations.filter((m) => m.version <= 14));
+    db.exec(`INSERT INTO reddit_events (guild_id, event_id, type, status, received_at)
+        VALUES ('g1', 'event', 'reddit.bridge.heartbeat', 'processed', 100);
+      INSERT INTO publication_drafts (guild_id, source_kind, body, targets, version, approved_version, status, created_at, updated_at)
+        VALUES ('g1', 'manual', 'Text', '["reddit"]', 2, 2, 'partial', 100, 100);
+      INSERT INTO publication_deliveries (draft_id, platform, draft_version, status, created_at, updated_at)
+        VALUES (1, 'reddit', 2, 'awaiting-bridge', 100, 100);
+      INSERT INTO forecast_questions (guild_id, title, criteria, close_at, status, channel_id, message_id, thread_id, created_by, created_at)
+        VALUES ('g1', 'Question?', 'Criteria', 100, 'closed', 'channel', 'message', 'thread', 'staff', 10);`);
+    expect(db.migrate(migrations)).toEqual(migrations.filter((m) => m.version > 14).map((m) => m.version));
+    expect(db.get('SELECT event_id, attempts FROM reddit_events')).toEqual({
+      event_id: 'event',
+      attempts: 1,
+    });
+    db.run(`INSERT INTO reddit_events (guild_id, event_id, type, status, received_at)
+        VALUES ('g2', 'event', 'reddit.bridge.heartbeat', 'processed', 100)`);
+    expect(db.get('SELECT COUNT(*) AS count FROM reddit_events')).toEqual({ count: 2 });
+    expect(db.get('SELECT draft_version, handoff_expires_at FROM publication_deliveries')).toMatchObject({
+      draft_version: 2,
+      handoff_expires_at: expect.any(Number) as unknown,
+    });
+    expect(
+      db.get('SELECT card_revision, card_synced_revision, thread_id, thread_pending FROM forecast_questions'),
+    ).toEqual({
+      card_revision: 1,
+      card_synced_revision: 0,
+      thread_id: 'thread',
+      thread_pending: 0,
+    });
+    db.close();
+  });
+
   it('rolls back failed transactions and supports nesting', () => {
     const { db } = testEnv();
     expect(() =>
@@ -153,6 +188,44 @@ describe('database', () => {
     });
     expect(db.all('SELECT key FROM runtime_state ORDER BY key')).toEqual([{ key: 'b' }]);
   });
+  it('rehearses a pre-upgrade snapshot with representative data and preserves the original file', () => {
+    const db = new Database(':memory:');
+    const migrations = readMigrations();
+    db.migrate(migrations.filter((m) => m.version <= 17));
+    db.exec(`INSERT INTO publication_drafts (guild_id, source_kind, body, targets, created_at, updated_at)
+        VALUES ('g1', 'manual', 'Draft text', '[]', 100, 100);
+      INSERT INTO forecast_questions (guild_id, title, criteria, close_at, created_by, created_at)
+        VALUES ('g1', 'Question?', 'Criteria', 100, 'staff', 10);
+      INSERT INTO ein_items (guild_id, source_name, dedup_key, title, title_norm, url, created_at, updated_at)
+        VALUES ('g1', 'Fixture', 'key', 'Research finding', 'research finding', 'https://example.com/item', 10, 10);`);
+    const file = join(tmp, 'restore-drill.db');
+    db.backupTo(file);
+    db.close();
+    const original = readFileSync(file);
+    expect(rehearseRestore(file)).toEqual({
+      sourceVersion: 17,
+      applied: migrations.filter((m) => m.version > 17).map((m) => m.version),
+      counts: { publication_drafts: 1, forecast_questions: 1, ein_items: 1 },
+    });
+    expect(readFileSync(file)).toEqual(original);
+  });
+
+  it('rolls back a failed deferred commit and leaves the connection usable', () => {
+    const { db } = testEnv();
+    db.exec(`CREATE TABLE tx_parents (id INTEGER PRIMARY KEY);
+      CREATE TABLE tx_children (parent INTEGER REFERENCES tx_parents(id) DEFERRABLE INITIALLY DEFERRED);`);
+    expect(() => db.tx(() => db.run('INSERT INTO tx_children VALUES (123)'))).toThrow(
+      'FOREIGN KEY constraint failed',
+    );
+    expect(db.raw.isTransaction).toBe(false);
+    expect(db.all('SELECT * FROM tx_children')).toEqual([]);
+    db.tx(() => {
+      db.run('INSERT INTO tx_parents VALUES (123)');
+      db.tx(() => db.run('INSERT INTO tx_children VALUES (123)'));
+    });
+    expect(db.all('SELECT * FROM tx_children')).toEqual([{ parent: 123 }]);
+  });
+
   it('treats hostile input as data (parameterised queries, FTS quoting)', () => {
     const { db } = testEnv();
     const store = new ResourceStore(db);

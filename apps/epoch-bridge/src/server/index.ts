@@ -30,7 +30,7 @@ import {
   receipt,
   snapshot,
 } from './events.ts';
-import { publishEnvelope } from './publish.ts';
+import { publishEnvelope, type Reconciliation } from './publish.ts';
 
 const OUTBOX = 'epoch:outbox';
 const LAST_HEARTBEAT = 'epoch:last-heartbeat';
@@ -188,7 +188,15 @@ internal.post('/menu/publish-draft', async (c) => {
             'Paste the signed code from EPOCH’s review card (Reddit hand-off code). It works once, for this subreddit, within 24 hours of approval.',
           acceptLabel: 'Publish',
           cancelLabel: 'Cancel',
-          fields: [{ name: 'code', label: 'Signed code', type: 'paragraph', required: true }],
+          fields: [
+            { name: 'code', label: 'Signed code', type: 'paragraph', required: true },
+            { name: 'postId', label: 'Existing Reddit post ID (reconciliation only)', type: 'string' },
+            {
+              name: 'confirmedAbsent',
+              label: 'I checked Reddit and confirmed the uncertain post is absent. Retry it.',
+              type: 'boolean',
+            },
+          ],
         },
       },
     },
@@ -196,29 +204,71 @@ internal.post('/menu/publish-draft', async (c) => {
   );
 });
 
-async function publish(envelope: string) {
+async function replaceRedisValue(key: string, expected: string, value?: string): Promise<boolean> {
+  const tx = await redis.watch(key);
+  try {
+    if ((await redis.get(key)) !== expected) {
+      await tx.unwatch();
+      return false;
+    }
+    await tx.multi();
+    if (value === undefined) await tx.del(key);
+    else await tx.set(key, value);
+    return (await tx.exec())?.length === 1;
+  } catch (err) {
+    await tx.discard().catch(() => undefined);
+    throw err;
+  }
+}
+
+async function publish(envelope: string, reconciliation?: Reconciliation) {
   const cfg = await config();
   const subredditName = context.subredditName ?? '';
-  return publishEnvelope(envelope, {
-    secrets: cfg.secrets,
-    subredditName,
-    now: Date.now(),
-    getKey: (k) => redis.get(`epoch:pub:${k}`).then((v) => v ?? null),
-    setKey: (k, v) => redis.set(`epoch:pub:${k}`, v).then(() => undefined),
-    claim: (k) =>
-      redis
-        .set(`epoch:pub-lock:${k}`, '1', { nx: true, expiration: new Date(Date.now() + 120_000) })
-        .then((r) => r === 'OK'),
-    release: (k) => redis.del(`epoch:pub-lock:${k}`).then(() => undefined),
-    flairId: async (text) => {
-      const templates = await reddit.getPostFlairTemplates(subredditName).catch(() => []);
-      return templates.find((t) => t.text.toLowerCase() === text.toLowerCase())?.id ?? null;
+  const lease = crypto.randomUUID();
+  return publishEnvelope(
+    envelope,
+    {
+      secrets: cfg.secrets,
+      subredditName,
+      now: Date.now(),
+      getKey: (k) => redis.get(`epoch:pub:${k}`).then((v) => v ?? null),
+      setKey: (k, v, expected) => replaceRedisValue(`epoch:pub:${k}`, expected, v),
+      beginSubmit: (k, v) => redis.set(`epoch:pub:${k}`, v, { nx: true }).then((r) => r === 'OK'),
+      clearSubmit: (k, expected) => replaceRedisValue(`epoch:pub:${k}`, expected),
+      confirmPost: async (id, req, submittedAt) => {
+        if (!/^t3_[a-z0-9]+$/.test(id)) return null;
+        const [post, app] = await Promise.all([
+          reddit.getPostById(id as `t3_${string}`),
+          reddit.getAppUser(),
+        ]);
+        if (
+          !app ||
+          post.authorName !== app.username ||
+          post.subredditName.toLowerCase() !== req.subreddit.toLowerCase() ||
+          post.title !== req.title ||
+          (post.body ?? '').trim() !== req.body.trim() ||
+          post.createdAt.getTime() < submittedAt - 60_000
+        )
+          return null;
+        return { id: post.id, permalink: post.permalink };
+      },
+      claim: (k) =>
+        redis
+          .set(`epoch:pub-lock:${k}`, lease, { nx: true, expiration: new Date(Date.now() + 120_000) })
+          .then((r) => r === 'OK'),
+      release: (k) => replaceRedisValue(`epoch:pub-lock:${k}`, lease).then(() => undefined),
+      flairId: async (text) => {
+        const templates = await reddit.getPostFlairTemplates(subredditName).catch(() => []);
+        return templates.find((t) => t.text.toLowerCase() === text.toLowerCase())?.id ?? null;
+      },
+      submit: async (o) => {
+        const post = await reddit.submitPost(o);
+        return { id: post.id, permalink: post.permalink };
+      },
     },
-    submit: async (o) => {
-      const post = await reddit.submitPost(o);
-      return { id: post.id, permalink: post.permalink };
-    },
-  });
+    undefined,
+    reconciliation,
+  );
 }
 
 /** Defence in depth: the menu is moderator-only, but the form handler checks again before posting. */
@@ -234,19 +284,32 @@ async function isModerator(): Promise<boolean> {
 }
 
 internal.post('/form/publish-draft-submit', async (c) => {
-  const { code } = await c.req.json<{ code?: string }>();
+  const { code, postId, confirmedAbsent } = await c.req.json<{
+    code?: string;
+    postId?: string;
+    confirmedAbsent?: boolean;
+  }>();
   if (!(await isModerator()))
     return c.json<UiResponse>(
       { showToast: 'Only moderators of this subreddit can publish EPOCH drafts.' },
       200,
     );
-  const r = await publish(String(code ?? ''));
+  const id = typeof postId === 'string' ? postId.trim().replace(/^(?!t3_)/, 't3_') : '';
+  const reconciliation = id
+    ? { postId: id }
+    : confirmedAbsent === true
+      ? { confirmedAbsent: true as const }
+      : undefined;
+  const r = await publish(String(code ?? ''), reconciliation);
   let toast: string;
   if (r.status === 'published' || r.status === 'existing') {
     await emit(receipt(sub(), Date.now(), r.req.key, r.postId, r.permalink));
     toast = r.status === 'published' ? 'Published. EPOCH has been notified.' : 'Already published earlier.';
   } else if (r.status === 'busy') toast = 'This draft is being published right now.';
-  else if (r.status === 'failed') {
+  else if (r.status === 'unknown') {
+    await emit(publishFailed(sub(), Date.now(), r.req.key, r.error, true));
+    toast = r.error;
+  } else if (r.status === 'failed') {
     await emit(publishFailed(sub(), Date.now(), r.req.key, r.error));
     toast = 'Reddit rejected the post. Nothing was published; EPOCH has been told.';
   } else toast = `Not published: ${r.reason}.`;
@@ -261,6 +324,7 @@ app.post('/external/publish', async (c) => {
   if (r.status === 'published' || r.status === 'existing')
     return c.json({ postId: r.postId, permalink: r.permalink, existing: r.status === 'existing' }, 200);
   if (r.status === 'busy') return c.json({ error: 'busy' }, 409);
+  if (r.status === 'unknown') return c.json({ error: 'outcome-unknown' }, 409);
   if (r.status === 'failed') return c.json({ error: 'reddit rejected the post' }, 502);
   return c.json({ error: r.reason }, 400);
 });

@@ -1,0 +1,39 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: apps/epoch-bridge/.nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+
+  bridge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/epoch-bridge
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: apps/epoch-bridge/.nvmrc
+          cache: npm
+          cache-dependency-path: apps/epoch-bridge/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build

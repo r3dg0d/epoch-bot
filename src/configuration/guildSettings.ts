@@ -1,3 +1,4 @@
+import { featureEnabled } from '../features/permissions.js';
 import { z } from 'zod';
 import type { Database } from '../database/db.js';
 import { parseJson } from '../database/db.js';
@@ -314,7 +315,11 @@ export class GuildSettingsStore {
   }
 
   intelligenceEnabled(guildId: string): boolean {
-    return this.cfg.intelligence.enabled && (this.get(guildId).intelligence.enabled ?? true);
+    return (
+      featureEnabled(this.db, guildId, 'research') &&
+      this.cfg.intelligence.enabled &&
+      (this.get(guildId).intelligence.enabled ?? true)
+    );
   }
 }
 

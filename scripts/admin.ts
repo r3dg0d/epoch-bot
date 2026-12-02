@@ -8,6 +8,8 @@
  *   epoch-admin init <channel-key...> [--yes] update EPOCH's managed messages in those channels
  *   epoch-admin announcement refresh [--yes]  re-render the community-expansion announcement in place
  *   epoch-admin backup                        write a consistent database backup now
+ *   epoch-admin restore-drill <snapshot.db>   verify and migrate an isolated copy of a backup
+ *   epoch-admin watchdog-work <heartbeat>     print watchdog-ready stalled-work signals
  *   epoch-admin bluesky verify                check the stored Bluesky app password (no post is made)
  *   epoch-admin bluesky test-draft            create one UNPUBLISHED test draft in the review channel
  *   epoch-admin reddit-webhook [--print-secret] find or create the EPOCH Bridge webhook in the ingest channel
@@ -39,7 +41,7 @@ import { ExpressionRegistry } from '../src/expressions/deploy.js';
 import { InitializationService } from '../src/initialization/service.js';
 import { summarizePlan } from '../src/provisioning/planner.js';
 import { ProvisioningService } from '../src/provisioning/service.js';
-import { backupDatabase } from '../src/services/backup.js';
+import { backupDatabase, rehearseRestore } from '../src/services/backup.js';
 import { createLogger } from '../src/services/logger.js';
 import { KeyedMutex } from '../src/services/retry.js';
 import { DEFAULT_RULES } from '../src/templates/content.js';
@@ -56,10 +58,29 @@ const [cmd, ...rest] = positional;
 const YES = flag('--yes');
 const ACTOR = 'epoch-admin';
 
-const USAGE = `usage: epoch-admin <status | repair [--yes] | init <channel-key...> [--yes] | announcement refresh [--yes] | invite <source...> [--yes] | enable <key> [--yes] | forecasts publish [--yes] | bluesky verify|test-draft | backup> [--guild <id>]`;
+const USAGE = `usage: epoch-admin <status | repair [--yes] | init <channel-key...> [--yes] | announcement refresh [--yes] | invite <source...> [--yes] | enable <key> [--yes] | forecasts publish [--yes] | bluesky verify|test-draft | backup | restore-drill <snapshot.db> | watchdog-work <heartbeat>> [--guild <id>]`;
 if (!cmd || flag('--help')) {
   console.log(USAGE);
   process.exit(cmd ? 0 : 2);
+}
+
+if (cmd === 'restore-drill' || cmd === 'watchdog-work') {
+  try {
+    const path = rest[0];
+    if (!path) throw new Error(`A file path is required for ${cmd}.`);
+    if (cmd === 'restore-drill') {
+      console.log(JSON.stringify(rehearseRestore(path), null, 2));
+    } else {
+      const heartbeat = JSON.parse(readFileSync(path, 'utf8')) as { work?: { issues?: unknown } };
+      if (Array.isArray(heartbeat.work?.issues))
+        for (const issue of heartbeat.work.issues as unknown[])
+          if (typeof issue === 'string') console.log(issue);
+    }
+    process.exit(0);
+  } catch (err) {
+    console.error((err as Error).message);
+    process.exit(1);
+  }
 }
 
 const cfg = loadConfig();
@@ -316,6 +337,8 @@ try {
         store: provisioning.store,
         client: ready,
         forecasts: fc,
+        mutex: new KeyedMutex(),
+        log,
         community: hub,
         intelligence: { pipeline: { trackers: new Trackers(db) } },
       } as unknown as AppContext;

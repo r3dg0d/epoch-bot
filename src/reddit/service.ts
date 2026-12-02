@@ -1,7 +1,7 @@
 /**
  * EPOCH Core side of the Reddit integration. EPOCH Bridge (a Devvit app inside r/TheNextEpoch) posts
  * signed events through a Discord webhook into a private staff channel; this service verifies them,
- * de-duplicates, records receipts (never raw payloads), and turns new posts into notifications.
+ * deduplicates, queues validated events until they finish, and turns new posts into notifications.
  *
  * Reddit content is untrusted: it is escaped for display, never executed, never sent to a language
  * model (Devvit rules forbid using Reddit data to train models, and free remote models may train on input).
@@ -30,7 +30,7 @@ export interface RedditConfig {
 }
 
 export type IngestOutcome =
-  | { status: 'processed'; event: BridgeEvent }
+  | { status: 'queued'; event: BridgeEvent }
   | { status: 'ignored'; reason: string; event?: BridgeEvent }
   | { status: 'rejected'; reason: string };
 
@@ -75,7 +75,14 @@ export interface BridgeHealth {
   lastReceipt: number | null;
   firstContact: number | null;
   lastContact: number | null;
-  counts24h: { processed: number; ignored: number; duplicates: number; rejected: number; failed: number };
+  counts24h: {
+    pending: number;
+    processed: number;
+    ignored: number;
+    duplicates: number;
+    rejected: number;
+    failed: number;
+  };
   lastRejection: { reason: string; at: number } | null;
   appVersion: string | null;
 }
@@ -138,27 +145,103 @@ export class RedditService {
     const ev = v.event;
     if (ev.subreddit.name.toLowerCase() !== cfg.subreddit.toLowerCase())
       return this.reject(guildId, envelope, `wrong subreddit r/${ev.subreddit.name}`);
-    const fresh =
+    return this.db.tx(() => {
+      const fresh =
+        this.db.run(
+          `INSERT OR IGNORE INTO reddit_events (event_id, guild_id, type, object_id, status, event_ts, received_at)
+         VALUES (?, ?, ?, ?, 'pending', ?, ?)`,
+          [ev.id, guildId, ev.type, ev.object, ev.ts, now],
+        ).changes > 0;
+      if (!fresh) {
+        this.db.run('UPDATE reddit_events SET attempts = attempts + 1 WHERE guild_id = ? AND event_id = ?', [
+          guildId,
+          ev.id,
+        ]);
+        return { status: 'ignored', reason: 'duplicate', event: ev };
+      }
       this.db.run(
-        'INSERT OR IGNORE INTO reddit_events (event_id, guild_id, type, object_id, status, event_ts, received_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [ev.id, guildId, ev.type, ev.object, 'processed', ev.ts, now],
-      ).changes > 0;
-    if (!fresh) {
-      this.db.run('UPDATE reddit_events SET attempts = attempts + 1 WHERE event_id = ?', [ev.id]);
-      return { status: 'ignored', reason: 'duplicate', event: ev };
-    }
-    // Rotation evidence: remember which key the Bridge signed with (index only, never the secret).
-    this.db.run(
-      `INSERT INTO integration_state (guild_id, platform, state, detail, updated_at) VALUES (?, 'reddit-signing', 'ok', ?, ?)
-       ON CONFLICT (guild_id, platform) DO UPDATE SET detail = excluded.detail, updated_at = excluded.updated_at`,
-      [guildId, opened.keyIndex === 0 ? 'current' : 'previous', now],
+        `INSERT INTO integration_state (guild_id, platform, state, detail, updated_at) VALUES (?, 'reddit-signing', 'ok', ?, ?)
+         ON CONFLICT (guild_id, platform) DO UPDATE SET detail = excluded.detail, updated_at = excluded.updated_at`,
+        [guildId, opened.keyIndex === 0 ? 'current' : 'previous', now],
+      );
+      const why = !cfg.enabled ? 'integration disabled' : this.filter(ev, cfg);
+      if (why) {
+        this.mark(guildId, ev.id, 'ignored', why);
+        return { status: 'ignored', reason: why, event: ev };
+      }
+      this.db.run(
+        'INSERT INTO reddit_event_inbox (guild_id, event_id, payload, available_at) VALUES (?, ?, ?, ?)',
+        [guildId, ev.id, JSON.stringify(ev), now],
+      );
+      return { status: 'queued', event: ev };
+    });
+  }
+
+  dueEvents(guildId: string, limit = 25): string[] {
+    return this.db
+      .all<{ event_id: string }>(
+        'SELECT event_id FROM reddit_event_inbox WHERE guild_id = ? AND available_at <= ? ORDER BY available_at, rowid LIMIT ?',
+        [guildId, this.clock(), limit],
+      )
+      .map((row) => row.event_id);
+  }
+
+  queuedEvent(guildId: string, eventId: string): BridgeEvent | undefined {
+    const row = this.db.get<{ payload: string }>(
+      'SELECT payload FROM reddit_event_inbox WHERE guild_id = ? AND event_id = ? AND available_at <= ?',
+      [guildId, eventId, this.clock()],
     );
-    const why = this.filter(ev, cfg);
-    if (why) {
-      this.mark(ev.id, 'ignored', why);
-      return { status: 'ignored', reason: why, event: ev };
-    }
-    return { status: 'processed', event: ev };
+    return row ? (JSON.parse(row.payload) as BridgeEvent) : undefined;
+  }
+
+  finishEvent(
+    guildId: string,
+    eventId: string,
+    status: 'processed' | 'ignored' | 'failed',
+    reason?: string,
+  ): void {
+    this.db.tx(() => {
+      this.db.run(
+        `UPDATE reddit_events SET status = ?, reason = COALESCE(?, reason) WHERE guild_id = ? AND event_id = ?`,
+        [status, reason, guildId, eventId],
+      );
+      this.db.run('DELETE FROM reddit_event_inbox WHERE guild_id = ? AND event_id = ?', [guildId, eventId]);
+    });
+  }
+
+  retryEvent(guildId: string, eventId: string): void {
+    this.db.tx(() => {
+      const attempts = this.db.get<{ failures: number }>(
+        'SELECT failures FROM reddit_event_inbox WHERE guild_id = ? AND event_id = ?',
+        [guildId, eventId],
+      );
+      if (!attempts) return;
+      const failures = attempts.failures + 1;
+      if (failures >= 8) {
+        this.finishEvent(guildId, eventId, 'failed', 'event application exhausted its retries');
+        return;
+      }
+      this.db.run(
+        'UPDATE reddit_event_inbox SET failures = ?, available_at = ? WHERE guild_id = ? AND event_id = ?',
+        [failures, this.clock() + notifyBackoffMs(failures), guildId, eventId],
+      );
+    });
+  }
+
+  backfillCursor(guildId: string, channelId: string): string | undefined {
+    return this.db.get<{ message_id: string }>(
+      'SELECT message_id FROM reddit_backfill_cursors WHERE guild_id = ? AND channel_id = ?',
+      [guildId, channelId],
+    )?.message_id;
+  }
+
+  advanceBackfillCursor(guildId: string, channelId: string, messageId: string): void {
+    this.db.run(
+      `INSERT INTO reddit_backfill_cursors (guild_id, channel_id, message_id) VALUES (?, ?, ?)
+       ON CONFLICT (guild_id, channel_id) DO UPDATE SET message_id = excluded.message_id
+       WHERE CAST(excluded.message_id AS INTEGER) > CAST(reddit_backfill_cursors.message_id AS INTEGER)`,
+      [guildId, channelId, messageId],
+    );
   }
 
   private reject(guildId: string, envelope: string, reason: string): IngestOutcome {
@@ -166,16 +249,22 @@ export class RedditService {
     const id = `rejected:${createHash('sha256').update(envelope).digest('hex').slice(0, 32)}`;
     this.db.run(
       `INSERT INTO reddit_events (event_id, guild_id, type, status, reason, received_at) VALUES (?, ?, 'invalid', 'rejected', ?, ?)
-       ON CONFLICT (event_id) DO UPDATE SET attempts = attempts + 1`,
+       ON CONFLICT (guild_id, event_id) DO UPDATE SET attempts = attempts + 1`,
       [id, guildId, reason, this.clock()],
     );
     return { status: 'rejected', reason };
   }
 
-  mark(eventId: string, status: 'processed' | 'ignored' | 'failed', reason: string | null = null): void {
-    this.db.run('UPDATE reddit_events SET status = ?, reason = ? WHERE event_id = ?', [
+  mark(
+    guildId: string,
+    eventId: string,
+    status: 'processed' | 'ignored' | 'failed',
+    reason: string | null = null,
+  ): void {
+    this.db.run('UPDATE reddit_events SET status = ?, reason = ? WHERE guild_id = ? AND event_id = ?', [
       status,
       reason,
+      guildId,
       eventId,
     ]);
   }
@@ -274,7 +363,7 @@ export class RedditService {
   /** Posts waiting for a notification (oldest first), within the last day. */
   pendingNotifications(guildId: string): CachedPost[] {
     return this.db.all<CachedPost>(
-      `SELECT p.* FROM reddit_posts p JOIN reddit_events e ON e.event_id = 'post.created:' || p.post_id
+      `SELECT p.* FROM reddit_posts p JOIN reddit_events e ON e.guild_id = p.guild_id AND e.event_id = 'post.created:' || p.post_id
        WHERE p.guild_id = ? AND p.removed = 0 AND p.notify_message_id IS NULL AND e.status IN ('processed', 'failed')
          AND p.created_at > ? AND p.notify_attempts < ? AND (p.next_notify_at IS NULL OR p.next_notify_at <= ?)
        ORDER BY p.created_at ASC LIMIT 10`,
@@ -298,13 +387,15 @@ export class RedditService {
 
   // ── comments (opt-in) ─────────────────────────────────────────────────────────
 
-  /** Record a comment; false if it was already seen or already removed (out-of-order removal). */
+  /** Record a comment; an unsent, unremoved comment is eligible for delivery. */
   recordComment(guildId: string, commentId: string, postId: string): boolean {
-    return (
-      this.db.run(
-        'INSERT OR IGNORE INTO reddit_comments (guild_id, comment_id, post_id, created_at) VALUES (?, ?, ?, ?)',
-        [guildId, commentId, postId, this.clock()],
-      ).changes > 0
+    this.db.run(
+      'INSERT OR IGNORE INTO reddit_comments (guild_id, comment_id, post_id, created_at) VALUES (?, ?, ?, ?)',
+      [guildId, commentId, postId, this.clock()],
+    );
+    return !!this.db.get(
+      'SELECT 1 FROM reddit_comments WHERE guild_id = ? AND comment_id = ? AND removed = 0 AND notify_message_id IS NULL',
+      [guildId, commentId],
     );
   }
 
@@ -349,6 +440,16 @@ export class RedditService {
     this.db.run(
       'INSERT INTO platform_metrics (guild_id, platform, metric, value, source, observed_at) VALUES (?, ?, ?, ?, ?, ?)',
       [guildId, platform, metric, value, source, this.clock()],
+    );
+  }
+
+  recordBridgeSnapshot(guildId: string, value: number, observedAt: number): void {
+    this.db.run(
+      `INSERT INTO platform_metrics (guild_id, platform, metric, value, source, observed_at)
+       SELECT ?, 'reddit', 'subscribers', ?, 'epoch-bridge', ?
+       WHERE NOT EXISTS (SELECT 1 FROM platform_metrics WHERE guild_id = ? AND platform = 'reddit'
+         AND metric = 'subscribers' AND source = 'epoch-bridge' AND observed_at = ?)`,
+      [guildId, value, observedAt, guildId, observedAt],
     );
   }
 
@@ -425,6 +526,7 @@ export class RedditService {
     );
     const n = (st: string) => rows.find((r) => r.status === st)?.n ?? 0;
     const counts24h = {
+      pending: n('pending'),
       processed: n('processed'),
       ignored: n('ignored'),
       duplicates: rows.reduce((a, r) => a + (r.status === 'rejected' ? 0 : (r.dup ?? 0)), 0),

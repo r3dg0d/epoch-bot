@@ -34,7 +34,7 @@ buildNpmPackage {
   };
 
   nodejs = nodejs_26;
-  npmDepsHash = "sha256-MCxMnx3xhmmI5kQd1MBTK40e+8x4Xjy591U0zTMnBJ4=";
+  npmDepsHash = "sha256-jbxtcAHFpiI/Ahyf53ypDHA8cXHY5QpqQWjTjU2d2aw=";
   npmBuildScript = "build";
 
   # node:sqlite is built into Node. The only native module is resvg (prebuilt Rust, emoji rendering);

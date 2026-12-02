@@ -28,6 +28,15 @@ export function itemLine(r: ItemRow): string {
   return `**#${r.id}** [${sanitizeInline(r.title).slice(0, 110)}](${r.url})\n-# ${r.source_name} · ${ev}${r.score !== null ? ` · ${r.score}/100` : ''}${r.flagged ? ` · ⚠ ${r.flagged}` : ''}`;
 }
 
+export function relatedLines(ctx: AppContext, item: ItemRow): string {
+  return (
+    ctx.research
+      .relatedMatches(item.guild_id, item)
+      .map(({ item: match, reason }) => `${itemLine(match)} · ${reason}`)
+      .join('\n') || 'No related items in this server’s library yet.'
+  );
+}
+
 function requireEnabled(ctx: AppContext, guildId: string): string | null {
   if (!ctx.settings.intelligenceEnabled(guildId) && !ctx.cfg.research.enabled)
     return 'The research intelligence network is disabled. An operator can enable it with `INTELLIGENCE_ENABLED=true`.';
@@ -450,7 +459,25 @@ export const researchCommand: Command = {
         ),
     )
     .addSubcommand((s) => s.setName('sources').setDescription('Where EPOCH’s research comes from'))
-    .addSubcommand((s) => s.setName('saved').setDescription('Your saved research library'))
+    .addSubcommand((s) =>
+      s
+        .setName('saved')
+        .setDescription('Your saved research library and correction flags')
+        .addIntegerOption((o) =>
+          o.setName('page').setDescription('Page of saved items').setMinValue(1).setMaxValue(100),
+        ),
+    )
+    .addSubcommand((s) =>
+      s
+        .setName('alerts')
+        .setDescription('Set weekly correction alerts for saved research')
+        .addBooleanOption((o) =>
+          o
+            .setName('enabled')
+            .setDescription('Include saved research corrections in a weekly DM')
+            .setRequired(true),
+        ),
+    )
     .addSubcommand((s) =>
       s
         .setName('config')
@@ -505,16 +532,9 @@ export const researchCommand: Command = {
       }
       case 'related': {
         const item = ctx.research.item(gid, i.options.getInteger('item', true));
-        if (!item) return replyError(ctx, i, 'No such item.');
-        return reply(
-          i,
-          ok(
-            ctx,
-            `Related to #${item.id}`,
-            ctx.research.related(gid, item).map(itemLine).join('\n') || 'Nothing related found.',
-          ),
-          { ephemeral: false },
-        );
+        if (!item || !ctx.research.itemAvailable(item))
+          return replyError(ctx, i, 'No such item in the library.');
+        return reply(i, ok(ctx, `Related to #${item.id}`, relatedLines(ctx, item)), { ephemeral: false });
       }
       case 'analyze':
         return analyzeItem(ctx, i, i.options.getInteger('item', true));
@@ -551,20 +571,46 @@ export const researchCommand: Command = {
           ),
         );
       }
-      case 'saved': {
-        const rows = ctx.db.all<ItemRow>(
-          'SELECT i.* FROM ein_saved s JOIN ein_items i ON i.id = s.item_id WHERE s.guild_id = ? AND s.user_id = ? ORDER BY s.created_at DESC LIMIT 15',
-          [gid, i.user.id],
-        );
+      case 'alerts': {
+        const enabled = i.options.getBoolean('enabled', true);
+        ctx.following.setDigest(gid, i.user.id, 'correction', enabled);
         return reply(
           i,
           ok(
             ctx,
-            'Your research library',
-            rows.map(itemLine).join('\n') ||
-              'Nothing saved yet — use **Save to Research Library** on any announcement.',
+            'Saved research correction alerts',
+            enabled ? 'On. Corrections to saved items are included in your weekly DM.' : 'Off.',
           ),
         );
+      }
+      case 'saved': {
+        const page = i.options.getInteger('page') ?? 1;
+        const rows = ctx.following.saved(gid, i.user.id, (page - 1) * 15);
+        const content = rows
+          .map((row) =>
+            itemLine({
+              ...row,
+              flagged:
+                [row.flagged ?? row.correction, row.link_broken ? 'source link broken' : null]
+                  .filter(Boolean)
+                  .join(' · ') || null,
+            }),
+          )
+          .join('\n');
+        const e = ok(
+          ctx,
+          'Your research library',
+          content || 'Nothing saved yet. Use **Save to Research Library** on a research announcement.',
+        );
+        e.setFooter({ text: `Page ${page} · use /research saved page to browse more.` });
+        field(
+          e,
+          'Weekly correction alerts',
+          ctx.following.preference(gid, i.user.id)?.correction_digest
+            ? 'On'
+            : 'Off · enable with `/research alerts`.',
+        );
+        return reply(i, e);
       }
       case 'config': {
         const th = i.options.getInteger('publish-threshold');

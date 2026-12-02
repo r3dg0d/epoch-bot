@@ -7,12 +7,19 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { SnowflakeUtil } from 'discord.js';
 import { CommunityHub } from '../../src/community/hub.js';
 import { readMigrations } from '../../src/database/db.js';
-import { handoffCode, redditAdapter } from '../../src/publishing/adapters.js';
+import { handoffCode, publishKey, redditAdapter } from '../../src/publishing/adapters.js';
 import type { Draft } from '../../src/publishing/store.js';
 import { ProvisioningService } from '../../src/provisioning/service.js';
-import { EVENT_PREFIX, MAX_ENVELOPE, seal, type BridgeEvent } from '../../src/reddit/protocol.js';
+import {
+  EVENT_PREFIX,
+  MAX_ENVELOPE,
+  PUBLISH_WINDOW_MS,
+  seal,
+  type BridgeEvent,
+} from '../../src/reddit/protocol.js';
 import {
   HEARTBEAT_GRACE_MS,
   HEARTBEAT_INTERVAL_MS,
@@ -53,7 +60,7 @@ interface BridgeEvents {
   commentRemoved(commentId: string, postId: string | null, sub: Sub, now: number): BridgeEvent;
   heartbeat(sub: Sub, now: number, publishing: string): BridgeEvent;
   receipt(sub: Sub, now: number, key: string, postId: string, permalink: string): BridgeEvent;
-  publishFailed(sub: Sub, now: number, key: string, error: string): BridgeEvent;
+  publishFailed(sub: Sub, now: number, key: string, error: string, outcomeUnknown?: boolean): BridgeEvent;
   heartbeatDue(last: number | null, now: number): boolean;
   HEARTBEAT_INTERVAL_MS: number;
 }
@@ -89,6 +96,16 @@ interface Sent {
   payload: { content?: string; embeds?: unknown[]; components?: unknown[]; allowedMentions?: unknown };
 }
 
+interface HistoryMessage {
+  id: string;
+  guildId: string;
+  channelId: string;
+  webhookId: string | null;
+  createdTimestamp: number;
+  content: string;
+  delete: () => Promise<void>;
+}
+
 function harness(opts: { comments?: boolean; feed?: boolean; secrets?: string; minInterval?: number } = {}) {
   process.env.REDDIT_BRIDGE_SECRET = opts.secrets ?? SECRET;
   delete process.env.REDDIT_BRIDGE_SECRET_PREVIOUS;
@@ -98,10 +115,13 @@ function harness(opts: { comments?: boolean; feed?: boolean; secrets?: string; m
   const sent: Sent[] = [];
   const deleted: string[] = [];
   const alive = new Set<string>();
-  const fail = { send: 0, sendNull: false };
+  const fail = { send: 0, sendNull: false, historyAt: 0 };
+  const history: HistoryMessage[] = [];
+  const historyRequests: string[] = [];
   const channel = (id: string) => ({
     id,
     isSendable: () => true,
+    isTextBased: () => true,
     send: (payload: Sent['payload']) => {
       if (fail.send > 0) {
         fail.send--;
@@ -113,7 +133,7 @@ function harness(opts: { comments?: boolean; feed?: boolean; secrets?: string; m
       return Promise.resolve({ id: mid, pin: () => Promise.resolve() });
     },
     messages: {
-      fetch: (q: string | { limit: number }) =>
+      fetch: (q: string | { limit: number; after?: string }) =>
         typeof q === 'string'
           ? alive.has(q)
             ? Promise.resolve({
@@ -127,7 +147,18 @@ function harness(opts: { comments?: boolean; feed?: boolean; secrets?: string; m
                 },
               })
             : Promise.reject(Object.assign(new Error('Unknown Message'), { code: 10008 }))
-          : Promise.resolve(new Map()),
+          : (() => {
+              if (!q.after) return Promise.resolve(new Map<string, HistoryMessage>());
+              const after = BigInt(q.after);
+              historyRequests.push(q.after);
+              if (fail.historyAt === historyRequests.length)
+                return Promise.reject(new Error('Discord history unavailable'));
+              const page = history
+                .filter((m) => BigInt(m.id) > after)
+                .slice(0, q.limit)
+                .reverse();
+              return Promise.resolve(new Map(page.map((m) => [m.id, m])));
+            })(),
     },
   });
   const guild = {
@@ -184,6 +215,8 @@ function harness(opts: { comments?: boolean; feed?: boolean; secrets?: string; m
     sent,
     deleted,
     fail,
+    history,
+    historyRequests,
     deliver,
     tick: (ms: number) => (now += ms),
     now: () => now,
@@ -443,6 +476,97 @@ describe('Reddit → Discord notifications (Bridge builders → EPOCH)', () => {
     expect(await h.deliver(created())).toBe('post'); // backfill/redelivery succeeds once the DB is back
   });
 
+  it('serializes overlapping flushes and removes a notification if removal arrives during send', async () => {
+    const h = harness();
+    const started = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const realSend = h.hub.send.bind(h.hub);
+    h.hub.send = async (...args) => {
+      started.resolve();
+      await release.promise;
+      return realSend(...args);
+    };
+    const live = h.deliver(created());
+    await started.promise;
+    const scheduled = h.hub.flushRedditNotifications(G);
+    await h.deliver(B.postRemoved('abc123', SUB, h.now()));
+    release.resolve();
+    expect(await live).toBe('post');
+    expect(await scheduled).toBe(0);
+    expect(h.feed()).toHaveLength(1);
+    expect(h.deleted).toContain(h.feed()[0]!.id);
+    expect(h.hub.reddit.post(G, 't3_abc123')).toMatchObject({ removed: 1 });
+  });
+
+  it('resumes after a failed history page and processes bounded pages oldest first', async () => {
+    const h = harness();
+    const at = h.now() - 2 * MIN;
+    for (let i = 0; i < 104; i++) {
+      const signed = [1, 99, 100, 101, 103].includes(i);
+      const postId = `history${i}`;
+      const ev = created(post({ id: postId, permalink: `/r/TheNextEpoch/comments/${postId}/t/` }));
+      const id = SnowflakeUtil.generate({ timestamp: at, increment: BigInt(i) }).toString();
+      h.history.push({
+        id,
+        guildId: G,
+        channelId: 'BOT-STATUS',
+        webhookId: signed ? 'webhook' : null,
+        createdTimestamp: at,
+        content: signed ? await seal(EVENT_PREFIX, SECRET, { ...ev, ts: at }, at) : 'staff message',
+        delete: () => Promise.resolve(),
+      });
+    }
+    h.fail.historyAt = 2;
+    await expect(h.hub.backfillBridge(G)).rejects.toThrow('Discord history unavailable');
+    const saved = h.history[99]!.id;
+    expect(h.hub.reddit.backfillCursor(G, 'BOT-STATUS')).toBe(saved);
+    expect(await h.hub.backfillBridge(G, 2)).toBe(2);
+    expect(h.historyRequests[2]).toBe(saved);
+    expect(await h.hub.backfillBridge(G)).toBe(1);
+    expect(await h.hub.backfillBridge(G)).toBe(0);
+    expect(h.feed().map((m) => /comments\/(history\d+)/.exec(JSON.stringify(m.payload))?.[1])).toEqual([
+      'history1',
+      'history99',
+      'history100',
+      'history101',
+      'history103',
+    ]);
+  });
+
+  it('retries accepted Bridge events independently of the deleted webhook message', async () => {
+    const h = harness();
+    const cache = h.hub.reddit.cachePost.bind(h.hub.reddit);
+    h.hub.reddit.cachePost = () => {
+      throw new Error('SQLite temporarily unavailable');
+    };
+    expect(await h.deliver(created())).toBe('pending');
+    expect(h.hub.reddit.receipts(G)[0]).toMatchObject({ status: 'pending' });
+    expect(await h.deliver(created())).toBe('ignored');
+    await h.hub.drainBridgeInbox(G);
+    expect(h.feed()).toHaveLength(0);
+    h.tick(MIN);
+    h.hub.reddit.cachePost = cache;
+    await h.hub.drainBridgeInbox(G);
+    await h.hub.drainBridgeInbox(G);
+    expect(h.feed()).toHaveLength(1);
+    expect(h.hub.reddit.receipts(G)[0]).toMatchObject({ status: 'processed' });
+    expect(h.env.db.get('SELECT payload FROM reddit_event_inbox')).toBeUndefined();
+  });
+
+  it('does not exhaust the durable inbox until the bounded retry attempts are used', async () => {
+    const h = harness();
+    h.hub.reddit.cachePost = () => {
+      throw new Error('persistent failure');
+    };
+    await h.deliver(created());
+    for (let attempt = 1; attempt < 8; attempt++) {
+      h.tick(notifyBackoffMs(attempt));
+      await h.hub.drainBridgeInbox(G);
+    }
+    expect(h.hub.reddit.receipts(G)[0]).toMatchObject({ status: 'failed', reason: /exhausted/ });
+    expect(h.env.db.get('SELECT payload FROM reddit_event_inbox')).toBeUndefined();
+  });
+
   it('survives a bot restart: queued notifications are sent by a new process from the same database', async () => {
     const h = harness({ minInterval: 3600 });
     await h.deliver(created(post({ id: 'r1', permalink: '/r/TheNextEpoch/comments/r1/t/' })));
@@ -557,7 +681,11 @@ function fakeReddit() {
     subredditName,
     now,
     getKey: (k: string) => Promise.resolve(store.get(k) ?? null),
-    setKey: (k: string, v: string) => Promise.resolve(void store.set(k, v)),
+    setKey: (k: string, v: string, expected: string) =>
+      Promise.resolve(store.get(k) === expected && !!store.set(k, v)),
+    beginSubmit: (k: string, v: string) => Promise.resolve(!store.has(k) && !!store.set(k, v)),
+    clearSubmit: (k: string, expected: string) =>
+      Promise.resolve(store.get(k) === expected && store.delete(k)),
     claim: (k: string) => Promise.resolve(locks.has(k) ? false : (locks.add(k), true)),
     release: (k: string) => Promise.resolve(void locks.delete(k)),
     flairId: (t: string) => Promise.resolve(t === 'Research' ? 'flair-research' : null),
@@ -733,6 +861,81 @@ describe('Discord → Reddit publishing (end to end, mocked Reddit)', () => {
     };
     expect(await h.deliver(otherSub)).toBe('rejected');
     expect(h.hub.publishing.store.delivery(d.id, 'reddit')!.status).toBe('awaiting-bridge');
+  });
+
+  it('rejects a stale receipt and locks the exact version while its hand-off code is usable', async () => {
+    const h = harness();
+    const pub = h.hub.publishing;
+    const r = await pub.create(G, {
+      sourceKind: 'manual',
+      title: 'Original',
+      body: 'v1',
+      targets: ['reddit'],
+    });
+    if (!('draft' in r)) throw new Error('draft not created');
+    const d = await pub.edit(r.draft.id, { body: 'v2' });
+    expect(await pub.approve(d.id, d.version, ADMIN)).toMatchObject({ status: 'partial' });
+    await expect(pub.edit(d.id, { body: 'v3' })).rejects.toThrow(/outstanding Reddit hand-off/);
+
+    const url = '/r/TheNextEpoch/comments/ack/t/';
+    const staleKeys = [publishKey(r.draft), `${G}:${d.id}:${d.createdAt}`];
+    for (const stale of staleKeys)
+      expect(await h.deliver(B.receipt(SUB, h.now(), stale, 't3_ack', url))).toBe('ignored');
+    expect(pub.store.recordRedditHandoff(d.id, 1, h.now() + PUBLISH_WINDOW_MS)).toBe(false);
+    expect(pub.store.recordRedditHandoff(d.id, 2, h.now() + PUBLISH_WINDOW_MS)).toBe(true);
+    await expect(pub.discard(d.id)).rejects.toThrow(/until it expires/);
+
+    expect(await h.deliver(B.publishFailed(SUB, h.now(), publishKey(d), 'temporary failure'))).toBe(
+      'receipt',
+    );
+    await expect(pub.edit(d.id, { body: 'v3' })).rejects.toThrow(/outstanding Reddit hand-off/);
+    expect(await h.deliver(B.receipt(SUB, h.now(), publishKey(d), 't3_ack', url))).toBe('receipt');
+    expect(pub.store.delivery(d.id, 'reddit')).toMatchObject({ draftVersion: 2, status: 'delivered' });
+  });
+
+  it('retains one Reddit publication per draft when a later version is submitted', async () => {
+    const h = harness();
+    const rd = fakeReddit();
+    const d = await approvedRedditDraft(h);
+    const old = await handoffCode(d, 'TheNextEpoch', SECRET, h.now());
+    const newer = await handoffCode(
+      { ...d, version: d.version + 1, body: 'new text' },
+      'TheNextEpoch',
+      SECRET,
+      h.now(),
+    );
+    expect(await BP.publishEnvelope(old, rd.deps(h.now()))).toMatchObject({ status: 'published' });
+    expect(await BP.publishEnvelope(newer, rd.deps(h.now()))).toMatchObject({
+      status: 'rejected',
+      reason: 'a different version of this draft was already published or attempted',
+    });
+    expect(rd.posts).toHaveLength(1);
+  });
+
+  it('keeps an uncertain Reddit receipt out of the retry path until reconciled', async () => {
+    const h = harness();
+    const d = await approvedRedditDraft(h);
+    const pub = h.hub.publishing;
+    expect(await h.deliver(B.publishFailed(SUB, h.now(), publishKey(d), 'Outcome uncertain', true))).toBe(
+      'receipt',
+    );
+    expect(pub.store.delivery(d.id, 'reddit')).toMatchObject({ status: 'unknown', attempts: 1 });
+    expect(await pub.retry(d.id)).toMatchObject({ status: 'partial' });
+    expect(pub.store.delivery(d.id, 'reddit')).toMatchObject({ status: 'unknown', attempts: 1 });
+    expect(
+      await h.deliver(B.receipt(SUB, h.now(), publishKey(d), 't3_ack', '/r/TheNextEpoch/comments/ack/t/')),
+    ).toBe('receipt');
+    expect(pub.store.delivery(d.id, 'reddit')).toMatchObject({ status: 'delivered' });
+  });
+
+  it('moves an interrupted Reddit send to reconciliation during startup recovery', async () => {
+    const h = harness();
+    const d = await approvedRedditDraft(h);
+    const pub = h.hub.publishing;
+    h.env.db.run("UPDATE publication_deliveries SET status = 'sending' WHERE draft_id = ?", [d.id]);
+    expect(pub.recover(0)).toBe(1);
+    expect(pub.store.delivery(d.id, 'reddit')).toMatchObject({ status: 'unknown' });
+    await expect(pub.discard(d.id)).rejects.toThrow(/Reconcile the Reddit outcome/);
   });
 
   it('keeps the draft awaiting acknowledgment if the receipt is delayed, and survives a restart', async () => {

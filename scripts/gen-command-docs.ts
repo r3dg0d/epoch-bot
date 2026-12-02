@@ -29,6 +29,7 @@ const out: string[] = [
   '',
 ];
 for (const c of commandPayload().sort((a, b) => a.name.localeCompare(b.name))) {
+  if (!('description' in c)) continue;
   out.push(`## /${c.name}`, '', c.description, '', '| Command | Level | Options |', '|---|---|---|');
   const opts = c.options ?? [];
   const subs = opts.filter((o) => o.type === T.Subcommand || o.type === T.SubcommandGroup);
@@ -51,6 +52,7 @@ out.push(
   '',
   '| Control | Where | Who |',
   '|---|---|---|',
+  '| Remind me | Message Apps context menu. Opens a private delay form. | member with access to the original message |',
   '| Begin Verification · Read Community Rules · Explore Server Guide | #welcome, #verification | anyone |',
   '| Rules acknowledgement, challenge buttons, text-challenge modal | verification flow (ephemeral) | the member who started it (challenge IDs are user-bound) |',
   '| Interest / notification role menus | #roles and after verification | verified members; only template interest/notification roles are honoured |',

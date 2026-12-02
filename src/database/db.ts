@@ -90,18 +90,26 @@ export class Database {
 
   /** Run `fn` atomically. Nested calls use savepoints. */
   tx<T>(fn: () => T): T {
-    const sp = `sp_${this.txDepth}`;
-    this.raw.exec(this.txDepth === 0 ? 'BEGIN IMMEDIATE' : `SAVEPOINT ${sp}`);
-    this.txDepth++;
+    const depth = this.txDepth;
+    const sp = `sp_${depth}`;
+    this.raw.exec(depth === 0 ? 'BEGIN IMMEDIATE' : `SAVEPOINT ${sp}`);
+    this.txDepth = depth + 1;
     try {
       const out = fn();
-      this.txDepth--;
-      this.raw.exec(this.txDepth === 0 ? 'COMMIT' : `RELEASE ${sp}`);
+      this.raw.exec(depth === 0 ? 'COMMIT' : `RELEASE ${sp}`);
       return out;
-    } catch (e) {
-      this.txDepth--;
-      this.raw.exec(this.txDepth === 0 ? 'ROLLBACK' : `ROLLBACK TO ${sp}; RELEASE ${sp}`);
-      throw e;
+    } catch (err) {
+      try {
+        if (this.raw.isTransaction)
+          this.raw.exec(depth === 0 ? 'ROLLBACK' : `ROLLBACK TO ${sp}; RELEASE ${sp}`);
+      } catch (rollbackError) {
+        throw new AggregateError([err, rollbackError], 'SQLite transaction and rollback failed', {
+          cause: rollbackError,
+        });
+      }
+      throw err;
+    } finally {
+      this.txDepth = depth;
     }
   }
 

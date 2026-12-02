@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { analysisSchema } from '../../src/research/analysis.js';
 import { Briefings } from '../../src/research/briefings.js';
 import { Corrections } from '../../src/research/corrections.js';
@@ -28,6 +28,28 @@ describe('intelligence pipeline (end to end)', () => {
     expect((await h.pipeline.pollSource(h.repo.source(GUILD, 'Space agency')!)).created).toBe(0);
     await h.pipeline.drain();
     expect(h.publisher.posts.filter((p) => p.kind === 'canonical')).toHaveLength(published.length);
+  });
+
+  it('retries a stage if inserting its successor fails', async () => {
+    const h = einHarness();
+    const source = h.source('Space agency', 'rss', 'priority', 0.95);
+    h.pipeline.ingest(GUILD, source, parseFeed(fixture('rss.xml'), 'official', 1));
+    let inTransaction = false;
+    vi.spyOn(h.pipeline, 'enqueue').mockImplementationOnce(() => {
+      inTransaction = h.db.raw.isTransaction;
+      throw new Error('interrupted while enqueuing');
+    });
+    expect(await h.pipeline.runReady()).toBe(1);
+    expect(inTransaction).toBe(true);
+    expect(h.db.all('SELECT stage, status, attempts FROM ein_jobs')).toEqual([
+      { stage: 'classify', status: 'queued', attempts: 1 },
+    ]);
+    h.tick(121_000);
+    expect(await h.pipeline.runReady()).toBe(1);
+    expect(h.db.all('SELECT stage, status FROM ein_jobs ORDER BY id')).toEqual([
+      { stage: 'classify', status: 'done' },
+      { stage: 'verify', status: 'queued' },
+    ]);
   });
 
   it('prevents duplicate announcements across sources (exact and near-duplicate)', () => {
@@ -341,6 +363,59 @@ describe('scheduler', () => {
     expect(s.list('g1')[0]!.next_run_at).toBe(Date.UTC(2026, 10, 27, 9, 0));
     // A new Scheduler instance (restart) sees the same persisted state.
     expect(new Scheduler(h.db, h.log, () => now).list('g1')).toHaveLength(1);
+  });
+
+  it('recovers retryable occurrences and leaves interrupted announcements for review', async () => {
+    const h = einHarness();
+    let now = Date.UTC(2026, 10, 24, 8);
+    const scheduler = new Scheduler(h.db, h.log, () => now);
+    const retry = vi.fn(() => Promise.resolve());
+    const manual = vi.fn(() => Promise.resolve());
+    scheduler.register('refresh', retry, true);
+    scheduler.register('announcement', manual);
+    scheduler.ensure('g1', 'refresh', '0 9 * * *', 'UTC');
+    scheduler.ensure('g1', 'announcement', '0 9 * * *', 'UTC');
+    now += 3_600_000;
+    h.db.run(
+      `INSERT INTO schedule_runs (guild_id, name, scheduled_at, status, started_at)
+      SELECT guild_id, name, next_run_at, 'running', ? FROM schedules WHERE guild_id = 'g1'`,
+      [now],
+    );
+    h.db.run("UPDATE schedules SET next_run_at = next_run_at + 86400000 WHERE guild_id = 'g1'");
+    scheduler.recoverInterrupted();
+    expect(await scheduler.tick()).toBe(0);
+    const occurrence = now;
+    now += 60_000;
+    expect(await scheduler.tick()).toBe(1);
+    expect(retry).toHaveBeenCalledWith('g1', occurrence);
+    expect(manual).not.toHaveBeenCalled();
+    expect(h.db.all('SELECT name, status, attempts FROM schedule_runs ORDER BY name')).toEqual([
+      { name: 'announcement', status: 'interrupted', attempts: 1 },
+      { name: 'refresh', status: 'ok', attempts: 2 },
+    ]);
+  });
+
+  it('waits for the active run and leaves other work due during shutdown', async () => {
+    const h = einHarness();
+    let now = Date.UTC(2026, 10, 24, 8);
+    const scheduler = new Scheduler(h.db, h.log, () => now);
+    const started = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    scheduler.register('job', () => {
+      started.resolve();
+      return release.promise;
+    });
+    scheduler.ensure('g1', 'job', '0 9 * * *', 'UTC');
+    scheduler.ensure('g2', 'job', '0 9 * * *', 'UTC');
+    now += 3_600_000;
+    const tick = scheduler.tick();
+    await started.promise;
+    const stopped = scheduler.stop();
+    release.resolve();
+    await stopped;
+    expect(await tick).toBe(1);
+    expect(scheduler.list('g2')[0]?.next_run_at).toBe(now);
+    expect(await scheduler.tick()).toBe(0);
   });
 });
 

@@ -4,6 +4,7 @@
  * detected even when EPOCH itself cannot report anything. Contains no secrets or member data.
  */
 import { renameSync, writeFileSync } from 'node:fs';
+import type { WorkHealth } from './workHealth.js';
 import type { Client } from 'discord.js';
 
 export interface Heartbeat {
@@ -15,6 +16,7 @@ export interface Heartbeat {
   guilds: number;
   uptimeS: number;
   /** Integration health per platform (state + short detail; no secrets). */
+  work?: WorkHealth;
   integrations?: Record<string, { state: string; detail: string }>;
 }
 
@@ -42,11 +44,13 @@ export function startHeartbeat(
   onError: (err: unknown) => void,
   everyMs = 60_000,
   integrations?: () => Record<string, { state: string; detail: string }>,
+  work?: () => WorkHealth,
 ): () => void {
   const beat = () => {
     try {
       const hb = heartbeatOf(client);
       if (integrations) hb.integrations = integrations();
+      if (work) hb.work = work();
       writeHeartbeat(file, hb);
     } catch (err) {
       onError(err);

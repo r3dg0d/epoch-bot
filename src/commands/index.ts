@@ -1,3 +1,9 @@
+import { forecastPracticeCommand, researchToolsCommand } from './researchTools.js';
+import { catchUpCommand, projectCommand, questionQueueCommand, startHereCommand } from './communityBoard.js';
+import { defineCommand, eventRecapCommand, glossaryCommand, introductionsCommand } from './memberTools.js';
+import { appealStatusCommand, featureSwitchCommand, staffToolsCommand } from './staffTools.js';
+import { personalDataCommand, reminderMenu, remindersCommand } from './personalTools.js';
+import { exchangeCommand } from './exchange.js';
 import { assistantCommands } from './assistant.js';
 import { emojiCommand } from '../emojis/commands.js';
 import { initializeCommand } from '../initialization/commands.js';
@@ -6,6 +12,7 @@ import { configCommand, engagementCommands, epochCommand } from './engagement.js
 import { EPOCH2_SUBS, extend, intelCommand } from './epoch2.js';
 import { briefingCommand, intelligenceCommands, researchCommand, sourceCommand } from './intelligence.js';
 import { moderationCommands } from './moderation.js';
+import { readingClubCommand } from './readingClub.js';
 import { setupCommand } from './setup.js';
 import { communityCommand, epochHelpSub } from './community.js';
 import { growthCommand, recruitmentCommand } from './growth.js';
@@ -53,12 +60,29 @@ export const COMMANDS: Command[] = [
   redditAdminCommand,
   observatoryCommand,
   predictCommand,
+  readingClubCommand,
+  researchToolsCommand,
+  forecastPracticeCommand,
+  projectCommand,
+  questionQueueCommand,
+  catchUpCommand,
+  startHereCommand,
+  eventRecapCommand,
+  introductionsCommand,
+  glossaryCommand,
+  defineCommand,
+  staffToolsCommand,
+  featureSwitchCommand,
+  appealStatusCommand,
+  remindersCommand,
+  personalDataCommand,
+  exchangeCommand,
 ];
 
 export const COMMAND_MAP = new Map(COMMANDS.map((c) => [c.data.name, c]));
 
 export function commandPayload() {
-  return COMMANDS.map((c) => c.data);
+  return [...COMMANDS.map((c) => c.data), reminderMenu];
 }
 
 /** Every implemented command path ("verify", "research search", "si privacy opt-out"). */

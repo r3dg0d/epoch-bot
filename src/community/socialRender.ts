@@ -265,22 +265,25 @@ export function listingsPayload(look: Look, m: SocialModel): Payload {
   const thumb = look.image('directory', 128);
   if (thumb) e.setThumbnail(thumb);
   e.setDescription(
-    [
-      `${look.p('directory')}The Next Epoch is listed on these Discord server discovery platforms. Visibility there helps like-minded people find us.`,
-      m.listings.length
-        ? m.listings.map((v) => listingLine(v, bumpRef(m))).join('\n')
-        : 'No public listings have been registered yet.',
-      `**How to help**\n${[
-        `Bump or vote **by hand, with your own account** — in ${bumpRef(m)} for bot commands, or on the listing’s website.`,
-        'Respect each platform’s cooldown; if a bot asks you to wait, the server was bumped recently.',
-        'Never use scripts, self-bots, alt accounts or rewards — they break the platforms’ rules and can get the server delisted.',
-        ...(m.bumpChannelId
-          ? [`Press **Remind me** in ${bumpRef(m)} for the optional Bump Reminder role.`]
-          : []),
-      ]
-        .map((x) => `• ${x}`)
-        .join('\n')}`,
-    ].join('\n\n'),
+    truncate(
+      [
+        `${look.p('directory')}The Next Epoch is listed on these Discord server discovery platforms. Visibility there helps like-minded people find us.`,
+        m.listings.length
+          ? m.listings.map((v) => listingLine(v, bumpRef(m))).join('\n')
+          : 'No public listings have been registered yet.',
+        `**How to help**\n${[
+          `Bump or vote **by hand, with your own account** — in ${bumpRef(m)} for bot commands, or on the listing’s website.`,
+          'Respect each platform’s cooldown; if a bot asks you to wait, the server was bumped recently.',
+          'Never use scripts, self-bots, alt accounts or rewards — they break the platforms’ rules and can get the server delisted.',
+          ...(m.bumpChannelId
+            ? [`Press **Remind me** in ${bumpRef(m)} for the optional Bump Reminder role.`]
+            : []),
+        ]
+          .map((x) => `• ${x}`)
+          .join('\n')}`,
+      ].join('\n\n'),
+      LIMITS.description,
+    ),
   );
   footer(look, e);
   const buttons: LinkButton[] = [];

@@ -14,6 +14,9 @@ import {
 import { SiGateway } from '../../src/intelligence/gateway.js';
 import { LISTING_BOTS } from '../../src/provisioning/permissions.js';
 import { liveRoleOrder, rolePositionPlan } from '../../src/provisioning/roleOrder.js';
+import { WorkDrain } from '../../src/services/drain.js';
+import { ForecastService } from '../../src/forecast/service.js';
+import { workHealth } from '../../src/services/workHealth.js';
 import { heartbeatOf, writeHeartbeat } from '../../src/services/heartbeat.js';
 import { DIRECTORY_BOTS } from '../../src/templates/directoryBots.js';
 import { StubProvider } from '../helpers/ein.js';
@@ -123,6 +126,52 @@ describe('heartbeat', () => {
     const raw = readFileSync(join(dir, 'hb.json'), 'utf8');
     expect(JSON.parse(raw)).toMatchObject({ ts: 1000, ws: 0, ready: true, pingMs: 42, guilds: 1 });
     expect(raw).not.toContain('SECRET');
+  });
+});
+
+describe('background operations', () => {
+  it('reports pending work per guild using the original pending time', () => {
+    const { db } = testEnv();
+    let now = Date.UTC(2026, 10, 24, 8);
+    const started = now;
+    const forecasts = new ForecastService(db, () => now);
+    const q = forecasts.create('g2', {
+      title: 'Will the research launch next year?',
+      criteria: 'YES if the published research launches by the deadline.',
+      closeAt: now + 86_400_000,
+      trackerSlug: null,
+      createdBy: 'staff',
+    });
+    forecasts.setMessage(q.id, 'channel', 'message', false);
+    now += 20 * 60_000;
+    forecasts.deferCardUpdate(q.id, 'message');
+    const health = workHealth(db, ['g1', 'g2'], now);
+    expect(health.issues).toEqual(['g2: forecast cards are overdue']);
+    expect(health.guilds.g1?.forecastPendingSince).toBeNull();
+    expect(health.guilds.g2?.forecastPendingSince).toBe(started);
+    forecasts.markCardSynced(q.id, 'message', forecasts.get(q.id)!.card_revision);
+    expect(workHealth(db, ['g1', 'g2'], now).issues).toEqual([]);
+  });
+
+  it('drains active work and ignores work submitted after shutdown starts', async () => {
+    const drain = new WorkDrain();
+    const release = Promise.withResolvers<void>();
+    const calls: string[] = [];
+    drain.run(
+      async () => {
+        await release.promise;
+        calls.push('active');
+      },
+      () => undefined,
+    );
+    const stopped = drain.stop();
+    drain.run(
+      () => calls.push('late'),
+      () => undefined,
+    );
+    release.resolve();
+    await stopped;
+    expect(calls).toEqual(['active']);
   });
 });
 

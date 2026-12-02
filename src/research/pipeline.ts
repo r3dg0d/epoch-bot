@@ -98,6 +98,7 @@ export class IntelligencePipeline {
   /** Called once per item after its breakthrough post is published (e.g. to draft a Bluesky post). */
   onBreakthrough:
     ((guildId: string, item: { id: number; title: string; url: string }) => Promise<void>) | null = null;
+  onResearchPublished: ((item: ItemRow) => void) | null = null;
   readonly events: EventClusterer;
   private readonly clock: () => number;
 
@@ -338,7 +339,7 @@ export class IntelligencePipeline {
     return Object.fromEntries(rows.map((r) => [r.k, r.n]));
   }
 
-  async runReady(limit = 10): Promise<number> {
+  async runReady(limit = 10, shouldContinue = () => true): Promise<number> {
     const t = this.clock();
     const jobs = this.db.all<{
       id: number;
@@ -347,11 +348,14 @@ export class IntelligencePipeline {
       stage: Stage;
       attempts: number;
     }>(
-      "SELECT id, guild_id, item_id, stage, attempts FROM ein_jobs WHERE status = 'queued' AND run_after <= ? ORDER BY run_after, id LIMIT ?",
+      `SELECT j.id, j.guild_id, j.item_id, j.stage, j.attempts FROM ein_jobs j
+       LEFT JOIN feature_switches f ON f.guild_id = j.guild_id AND f.feature = 'research'
+       WHERE j.status = 'queued' AND j.run_after <= ? AND COALESCE(f.enabled, 1) = 1 ORDER BY j.run_after, j.id LIMIT ?`,
       [t, limit],
     );
     let ran = 0;
     for (const job of jobs) {
+      if (!shouldContinue()) break;
       const claimed = this.db.run(
         "UPDATE ein_jobs SET status = 'running', locked_at = ?, updated_at = ? WHERE id = ? AND status = 'queued'",
         [t, t, job.id],
@@ -367,11 +371,13 @@ export class IntelligencePipeline {
           );
           continue;
         }
-        this.db.run("UPDATE ein_jobs SET status = 'done', locked_at = NULL, updated_at = ? WHERE id = ?", [
-          this.clock(),
-          job.id,
-        ]);
-        if (out?.next) this.enqueue(job.guild_id, job.item_id, out.next);
+        this.db.tx(() => {
+          this.db.run("UPDATE ein_jobs SET status = 'done', locked_at = NULL, updated_at = ? WHERE id = ?", [
+            this.clock(),
+            job.id,
+          ]);
+          if (out?.next) this.enqueue(job.guild_id, job.item_id, out.next);
+        });
       } catch (err) {
         const attempts = job.attempts + 1;
         const dead = attempts >= MAX_ATTEMPTS;
@@ -417,13 +423,14 @@ export class IntelligencePipeline {
       case 'publish':
         return this.stagePublish(item);
       case 'archive': {
-        this.d.repo.updateItem(item.id, { status: 'published' });
-        // Longitudinal tracking: published developments update matching research trackers.
-        this.trackers.ensure(item.guild_id);
-        this.trackers.onPublished(
-          { ...item, status: 'published' },
-          !!parseJson<Editorial | null>(item.editorial, null)?.setback,
-        );
+        this.db.tx(() => {
+          this.d.repo.updateItem(item.id, { status: 'published' });
+          const published = { ...item, status: 'published' };
+          // Keep new evidence links consistent with the published tracker record.
+          this.trackers.ensure(item.guild_id);
+          this.trackers.onPublished(published, !!parseJson<Editorial | null>(item.editorial, null)?.setback);
+          this.onResearchPublished?.(published);
+        });
         return;
       }
     }

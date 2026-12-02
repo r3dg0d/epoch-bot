@@ -5,7 +5,7 @@
  */
 import type { Logger } from 'pino';
 import type { PlatformAdapter } from './adapters.js';
-import type { PublicationStore, Draft, DraftInput, Delivery, Platform } from './store.js';
+import type { PublicationStore, Draft, DraftInput, Delivery, Platform, RedditReceipt } from './store.js';
 
 export type ApproveResult =
   | { status: 'published' | 'partial' | 'failed' | 'publishing'; draft: Draft; deliveries: Delivery[] }
@@ -92,17 +92,25 @@ export class PublishingService {
   /** Deliver to every target not yet delivered. Safe to call repeatedly. */
   async publish(id: number): Promise<ApproveResult> {
     const draft = this.store.get(id);
-    if (!draft || draft.approvedVersion === null || draft.approvedVersion !== draft.version)
+    if (!draft || draft.status === 'discarded' || draft.approvedVersion !== draft.version)
       return { status: 'gone' };
     for (const dl of this.store.deliveries(id)) {
-      if (dl.status === 'delivered' || dl.status === 'unsupported' || dl.status === 'awaiting-bridge')
+      if (
+        dl.status === 'delivered' ||
+        dl.status === 'unsupported' ||
+        dl.status === 'awaiting-bridge' ||
+        dl.status === 'unknown'
+      )
         continue;
       const adapter = this.adapter(dl.platform);
       if (!adapter.capabilities.publish) {
-        this.store.settle(id, dl.platform, { status: 'unsupported', error: adapter.explain(draft.guildId) });
+        this.store.settle(id, dl.platform, draft.version, ['queued', 'failed'], {
+          status: 'unsupported',
+          error: adapter.explain(draft.guildId),
+        });
         continue;
       }
-      if (!this.store.claim(id, dl.platform)) continue; // someone else is sending it
+      if (!this.store.claim(id, dl.platform, draft.version)) continue; // someone else is sending it
       let outcome;
       try {
         outcome = await adapter.publishDraft(draft);
@@ -110,18 +118,24 @@ export class PublishingService {
         outcome = { status: 'failed' as const, error: (err as Error).message, transient: true };
       }
       if (outcome.status === 'delivered')
-        this.store.settle(id, dl.platform, {
+        this.store.settle(id, dl.platform, draft.version, ['sending'], {
           status: 'delivered',
           externalId: outcome.externalId,
           externalUrl: outcome.externalUrl,
           error: outcome.note ?? null,
         });
       else if (outcome.status === 'awaiting-bridge')
-        this.store.settle(id, dl.platform, { status: 'awaiting-bridge', error: outcome.note });
+        this.store.settle(id, dl.platform, draft.version, ['sending'], {
+          status: 'awaiting-bridge',
+          error: outcome.note,
+        });
       else {
-        this.store.settle(id, dl.platform, { status: 'failed', error: outcome.error });
+        this.store.settle(id, dl.platform, draft.version, ['sending'], {
+          status: outcome.status,
+          error: outcome.error,
+        });
         this.d.log.warn(
-          { draft: id, platform: dl.platform, transient: outcome.transient },
+          { draft: id, platform: dl.platform, outcome: outcome.status },
           'publication delivery failed',
         );
       }
@@ -147,12 +161,6 @@ export class PublishingService {
   }
 
   async discard(id: number): Promise<boolean> {
-    if (this.store.deliveries(id).some((x) => x.status === 'delivered')) {
-      // Keep the record of what was published; only stop the remaining deliveries.
-      for (const x of this.store.deliveries(id))
-        if (x.status !== 'delivered')
-          this.store.settle(id, x.platform, { status: 'unsupported', error: 'discarded' });
-    }
     const ok = this.store.discard(id);
     const d = this.store.get(id);
     if (d) await this.d.review(d, this.store.deliveries(id));
@@ -160,28 +168,15 @@ export class PublishingService {
   }
 
   /** A receipt from EPOCH Bridge for a Reddit hand-off (verified and de-duplicated by the caller). */
-  async receipt(
-    draftId: number,
-    platform: Platform,
-    r: { ok: true; externalId: string; externalUrl: string } | { ok: false; error: string },
-  ): Promise<boolean> {
-    const dl = this.store.delivery(draftId, platform);
-    if (!dl || dl.status === 'delivered') return false;
-    this.store.settle(
-      draftId,
-      platform,
-      r.ok
-        ? { status: 'delivered', externalId: r.externalId, externalUrl: r.externalUrl }
-        : { status: 'failed', error: r.error },
-    );
-    this.store.rollup(draftId);
+  async receipt(draftId: number, version: number, receipt: RedditReceipt): Promise<boolean> {
+    if (!this.store.recordRedditReceipt(draftId, version, receipt)) return false;
     const d = this.store.get(draftId);
     if (d) await this.d.review(d, this.store.deliveries(draftId));
     return true;
   }
 
-  /** After a restart: deliveries stuck in 'sending' become retryable failures. */
-  recover(): number {
-    return this.store.recoverStuck();
+  /** Recover deliveries left unfinished by a stopped process. */
+  recover(olderThanMs?: number): number {
+    return this.store.recoverStuck(olderThanMs);
   }
 }

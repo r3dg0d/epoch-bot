@@ -1,5 +1,6 @@
 import type { Guild } from 'discord.js';
 import { logTo, ok } from '../commands/util.js';
+import type { WorkDrain } from '../services/drain.js';
 import type { AppContext } from '../context.js';
 import { DiscordInitGateway } from '../discord/initGateway.js';
 
@@ -16,6 +17,7 @@ export function scheduleRefresh(
   only: string[] | null,
   reason: string,
   delayMs = 90_000,
+  work?: WorkDrain,
 ) {
   if (!ctx.init.isInitialized(guild.id)) return;
   const key = `${guild.id}:${only?.join(',') ?? '*'}`;
@@ -24,8 +26,8 @@ export function scheduleRefresh(
     key,
     setTimeout(() => {
       timers.delete(key);
-      void ctx.mutex
-        .run(`init:${guild.id}`, async () => {
+      const refresh = () =>
+        ctx.mutex.run(`init:${guild.id}`, async () => {
           const gw = new DiscordInitGateway(guild);
           const plan = await ctx.init.plan(gw, 'refresh');
           plan.items = plan.items.filter(
@@ -47,10 +49,10 @@ export function scheduleRefresh(
               `${reason}: ${r.updated} message(s) updated${r.failed.length ? `, ${r.failed.length} failed` : ''}.`,
             ),
           );
-        })
-        .catch((err: unknown) =>
-          ctx.log.warn({ err: (err as Error).message, guildId: guild.id }, 'auto-refresh failed'),
-        );
+        });
+      const failure = (err: unknown) => ctx.log.warn({ err, guildId: guild.id }, 'auto-refresh failed');
+      if (work) work.run(refresh, failure);
+      else void refresh().catch(failure);
     }, delayMs).unref(),
   );
 }

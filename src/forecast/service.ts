@@ -13,6 +13,7 @@ export interface Question {
   tracker_slug: string | null;
   title: string;
   criteria: string;
+  criteria_source?: string | null;
   close_at: number;
   status: QuestionStatus;
   outcome: 0 | 1 | null;
@@ -23,6 +24,9 @@ export interface Question {
   channel_id: string | null;
   message_id: string | null;
   thread_id: string | null;
+  card_revision: number;
+  card_synced_revision: number;
+  thread_pending: number;
   created_at: number;
   resolved_at: number | null;
 }
@@ -46,10 +50,7 @@ export class ForecastService {
     private readonly clock: () => number = Date.now,
   ) {}
 
-  create(
-    guildId: string,
-    q: { title: string; criteria: string; closeAt: number; trackerSlug: string | null; createdBy: string },
-  ): Question {
+  validateQuestion(q: { title: string; criteria: string; closeAt: number }) {
     const title = q.title.trim();
     const criteria = q.criteria.trim();
     if (title.length < 10 || title.length > 200) throw new Error('The question needs 10–200 characters.');
@@ -59,13 +60,29 @@ export class ForecastService {
         'Resolution criteria need 20–1000 characters (what exactly counts as YES, and which source decides).',
       );
     const now = this.clock();
-    if (q.closeAt <= now + 3_600_000)
+    if (!Number.isFinite(q.closeAt) || q.closeAt <= now + 3_600_000)
       throw new Error('The close date must be at least an hour in the future.');
     if (q.closeAt > now + 30 * 365 * 86_400_000) throw new Error('The close date must be within 30 years.');
+    return { title, criteria };
+  }
+
+  create(
+    guildId: string,
+    q: {
+      title: string;
+      criteria: string;
+      closeAt: number;
+      trackerSlug: string | null;
+      createdBy: string;
+      criteriaSource?: string;
+    },
+  ): Question {
+    const { title, criteria } = this.validateQuestion(q);
+    const now = this.clock();
     const r = this.db.run(
-      `INSERT INTO forecast_questions (guild_id, tracker_slug, title, criteria, close_at, created_by, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [guildId, q.trackerSlug, title, criteria, q.closeAt, q.createdBy, now],
+      `INSERT INTO forecast_questions (guild_id, tracker_slug, title, criteria, close_at, created_by, created_at, criteria_source)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [guildId, q.trackerSlug, title, criteria, q.closeAt, q.createdBy, now, q.criteriaSource ?? null],
     );
     return this.get(Number(r.lastInsertRowid))!;
   }
@@ -86,12 +103,48 @@ export class ForecastService {
     );
   }
 
-  setMessage(id: number, channelId: string, messageId: string, threadId: string | null = null): void {
-    this.db.run('UPDATE forecast_questions SET channel_id = ?, message_id = ?, thread_id = ? WHERE id = ?', [
-      channelId,
-      messageId,
-      threadId,
+  setMessage(id: number, channelId: string, messageId: string, wantsThread: boolean): void {
+    this.db.run(
+      `UPDATE forecast_questions SET channel_id = ?, message_id = ?, thread_id = NULL,
+         thread_pending = ?, card_revision = card_revision + 1, card_retry_at = 0, card_pending_since = ? WHERE id = ?`,
+      [channelId, messageId, wantsThread, this.clock(), id],
+    );
+  }
+
+  finishDiscussion(id: number, messageId: string, threadId: string | null): void {
+    this.db.run(
+      `UPDATE forecast_questions SET thread_id = ?, thread_pending = 0,
+         card_pending_since = CASE WHEN card_synced_revision >= card_revision THEN NULL ELSE card_pending_since END
+       WHERE id = ? AND message_id = ?`,
+      [threadId, id, messageId],
+    );
+  }
+
+  pendingCardUpdates(limit = 20): Question[] {
+    return this.db.all<Question>(
+      `SELECT q.* FROM forecast_questions q
+       LEFT JOIN feature_switches f ON f.guild_id = q.guild_id AND f.feature = 'forecasts'
+       WHERE q.message_id IS NOT NULL AND q.card_retry_at <= ? AND COALESCE(f.enabled, 1) = 1
+         AND (q.card_revision > q.card_synced_revision OR q.thread_pending = 1)
+       ORDER BY q.card_retry_at, q.id LIMIT ?`,
+      [this.clock(), limit],
+    );
+  }
+
+  markCardSynced(id: number, messageId: string, revision: number): void {
+    this.db.run(
+      `UPDATE forecast_questions SET card_synced_revision = MAX(card_synced_revision, ?),
+         card_pending_since = CASE WHEN ? >= card_revision AND thread_pending = 0 THEN NULL ELSE card_pending_since END
+       WHERE id = ? AND message_id = ?`,
+      [revision, revision, id, messageId],
+    );
+  }
+
+  deferCardUpdate(id: number, messageId: string): void {
+    this.db.run('UPDATE forecast_questions SET card_retry_at = ? WHERE id = ? AND message_id = ?', [
+      this.clock() + 5 * 60_000,
       id,
+      messageId,
     ]);
   }
 
@@ -109,17 +162,25 @@ export class ForecastService {
     userId: string,
     p: number,
   ): { ok: true; previous: number | null } | { ok: false; reason: string } {
-    const q = this.get(id);
-    if (!q) return { ok: false, reason: 'Unknown question.' };
-    if (q.status !== 'open' || this.clock() >= q.close_at)
-      return { ok: false, reason: 'This question is closed for predictions.' };
     if (!(p >= 0.01 && p <= 0.99)) return { ok: false, reason: 'Probabilities must be between 1% and 99%.' };
-    const previous = this.latest(id, userId);
-    this.db.run(
-      'INSERT INTO forecast_predictions (question_id, user_id, probability, created_at) VALUES (?, ?, ?, ?)',
-      [id, userId, p, this.clock()],
-    );
-    return { ok: true, previous };
+    return this.db.tx(() => {
+      const q = this.get(id);
+      if (!q) return { ok: false, reason: 'Unknown question.' };
+      const now = this.clock();
+      if (q.status !== 'open' || now >= q.close_at)
+        return { ok: false, reason: 'This question is closed for predictions.' };
+      const previous = this.latest(id, userId);
+      this.db.run(
+        'INSERT INTO forecast_predictions (question_id, user_id, probability, created_at) VALUES (?, ?, ?, ?)',
+        [id, userId, p, now],
+      );
+      this.db.run(
+        `UPDATE forecast_questions SET card_revision = card_revision + 1,
+        card_pending_since = COALESCE(card_pending_since, ?) WHERE id = ?`,
+        [now, id],
+      );
+      return { ok: true, previous };
+    });
   }
 
   latest(id: number, userId: string): number | null {
@@ -146,13 +207,13 @@ export class ForecastService {
 
   /** Close questions whose close date has passed (no more predictions; awaiting resolution). Returns them. */
   closeDue(): Question[] {
-    const due = this.db.all<Question>(
-      "SELECT * FROM forecast_questions WHERE status = 'open' AND close_at <= ?",
-      [this.clock()],
+    const now = this.clock();
+    return this.db.all<Question>(
+      `UPDATE forecast_questions SET status = 'closed', card_revision = card_revision + 1, card_retry_at = 0,
+         card_pending_since = COALESCE(card_pending_since, ?)
+       WHERE status = 'open' AND close_at <= ? RETURNING *`,
+      [now, now],
     );
-    for (const q of due)
-      this.db.run("UPDATE forecast_questions SET status = 'closed' WHERE id = ? AND status = 'open'", [q.id]);
-    return due;
   }
 
   /**
@@ -174,8 +235,9 @@ export class ForecastService {
     return this.db.tx(() => {
       const r = this.db.run(
         `UPDATE forecast_questions SET status = 'resolved', outcome = ?, resolution_source = ?, resolution_note = ?,
-           resolved_by = ?, resolved_at = ? WHERE id = ? AND status IN ('open', 'closed')`,
-        [outcome, source, note, by, now, id],
+           resolved_by = ?, resolved_at = ?, card_revision = card_revision + 1, card_retry_at = 0,
+           card_pending_since = COALESCE(card_pending_since, ?) WHERE id = ? AND status IN ('open', 'closed')`,
+        [outcome, source, note, by, now, now, id],
       );
       if (!r.changes) return { ok: false as const, reason: 'This question is already settled.' };
       const end = Math.min(q.close_at, now);
@@ -209,11 +271,13 @@ export class ForecastService {
 
   /** Void a question that cannot be resolved fairly (ambiguous criteria, event no longer meaningful). Unscored. */
   annul(id: number, by: string, note: string): boolean {
+    const now = this.clock();
     return (
       this.db.run(
-        `UPDATE forecast_questions SET status = 'annulled', resolution_note = ?, resolved_by = ?, resolved_at = ?
-         WHERE id = ? AND status IN ('open', 'closed')`,
-        [note, by, this.clock(), id],
+        `UPDATE forecast_questions SET status = 'annulled', resolution_note = ?, resolved_by = ?, resolved_at = ?,
+           card_revision = card_revision + 1, card_retry_at = 0,
+           card_pending_since = COALESCE(card_pending_since, ?) WHERE id = ? AND status IN ('open', 'closed')`,
+        [note, by, now, now, id],
       ).changes > 0
     );
   }
@@ -265,12 +329,22 @@ export class ForecastService {
 
   /** Right to erasure: a member's forecasts and scores. */
   forget(guildId: string, userId: string): number {
-    return (
+    return this.db.tx(() => {
       this.db.run(
-        'DELETE FROM forecast_predictions WHERE user_id = ? AND question_id IN (SELECT id FROM forecast_questions WHERE guild_id = ?)',
-        [userId, guildId],
-      ).changes +
-      this.db.run('DELETE FROM forecast_scores WHERE guild_id = ? AND user_id = ?', [guildId, userId]).changes
-    );
+        `UPDATE forecast_questions SET card_revision = card_revision + 1, card_retry_at = 0,
+           card_pending_since = COALESCE(card_pending_since, ?) WHERE guild_id = ? AND (EXISTS (SELECT 1 FROM forecast_predictions p
+           WHERE p.question_id = forecast_questions.id AND p.user_id = ?)
+         OR EXISTS (SELECT 1 FROM forecast_scores s WHERE s.question_id = forecast_questions.id AND s.user_id = ?))`,
+        [this.clock(), guildId, userId, userId],
+      );
+      return (
+        this.db.run(
+          'DELETE FROM forecast_predictions WHERE user_id = ? AND question_id IN (SELECT id FROM forecast_questions WHERE guild_id = ?)',
+          [userId, guildId],
+        ).changes +
+        this.db.run('DELETE FROM forecast_scores WHERE guild_id = ? AND user_id = ?', [guildId, userId])
+          .changes
+      );
+    });
   }
 }

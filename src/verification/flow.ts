@@ -1,3 +1,4 @@
+import { featureEnabled } from '../features/permissions.js';
 import { emoji } from '../emojis/semantic.js';
 import {
   EmbedBuilder,
@@ -15,7 +16,7 @@ import {
 } from 'discord.js';
 import { CID } from '../components/ids.js';
 import type { AppContext } from '../context.js';
-import { logTo, ok, warn } from '../commands/util.js';
+import { defer, logTo, ok, warn } from '../commands/util.js';
 import { rulesEmbed } from '../templates/messages.js';
 import { DEFAULT_RULES } from '../templates/content.js';
 import { relTime } from '../services/embeds.js';
@@ -162,6 +163,7 @@ export async function pickVisual(
   challengeId: string,
   option: number,
 ) {
+  await i.deferUpdate();
   const res = await ctx.verification.submit(
     i.guildId,
     i.user.id,
@@ -200,6 +202,7 @@ export async function submitTextChallenge(
   challengeId: string,
 ) {
   const answer = i.fields.getTextInputValue('answer');
+  await defer(i);
   const res = await ctx.verification.submit(
     i.guildId,
     i.user.id,
@@ -224,7 +227,7 @@ async function finish(
       components: payload.components as ActionRowBuilder<MessageActionRowComponentBuilder>[],
       allowedMentions: { parse: [] as [] },
     };
-    return i.isButton() ? i.update(body) : i.reply({ ...body, flags: MessageFlags.Ephemeral });
+    return i.editReply(body);
   };
   switch (res.kind) {
     case 'verified': {
@@ -244,7 +247,12 @@ async function finish(
           ok(
             ctx,
             '◈ Verified',
-            `${emoji.prefix('verification', i.guildId)}Welcome to The Next Epoch. You now have access to the community.\n\nOptionally choose interest and notification roles below — entirely optional, and you can change them any time in the roles channel.`,
+            `${emoji.prefix('verification', i.guildId)}Welcome to The Next Epoch. You now have access to the community.\n\nOptionally choose interest and notification roles below — entirely optional, and you can change them any time in the roles channel.${
+              featureEnabled(ctx.db, i.guildId, 'community') &&
+              ctx.db.get('SELECT 1 FROM onboarding_paths WHERE guild_id = ? LIMIT 1', [i.guildId])
+                ? '\n\nTry `/start-here paths` to find a discussion, a resource, and a way to take part.'
+                : ''
+            }`,
           ),
         ],
         components: menu.components as unknown as ActionRowBuilder<MessageActionRowComponentBuilder>[],

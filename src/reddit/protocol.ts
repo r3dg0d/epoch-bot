@@ -48,7 +48,7 @@ export interface BridgeEvent {
 
 export interface PublishRequest {
   v: 1;
-  /** Idempotency key: "<guildId>:<draftId>:<createdAt>". */
+  /** Publication identity and approved version: "<guildId>:<draftId>:<createdAt>:<version>". */
   key: string;
   subreddit: string;
   title: string;
@@ -149,7 +149,7 @@ const REDDIT_ID = /^t[1-6]_[a-z0-9]{1,16}$/;
 
 const DATA_FIELDS: Record<
   EventType,
-  Record<string, 'string' | 'number' | 'boolean' | 'string?' | 'number?'>
+  Record<string, 'string' | 'number' | 'boolean' | 'string?' | 'number?' | 'boolean?'>
 > = {
   'reddit.post.created': {
     title: 'string',
@@ -168,7 +168,7 @@ const DATA_FIELDS: Record<
   'reddit.community.snapshot': { subscribers: 'number?', posts24h: 'number?' },
   'reddit.bridge.heartbeat': { appVersion: 'string', publishing: 'string' },
   'reddit.publication.receipt': { key: 'string', permalink: 'string' },
-  'reddit.publication.failed': { key: 'string', error: 'string' },
+  'reddit.publication.failed': { key: 'string', error: 'string', outcomeUnknown: 'boolean?' },
 };
 
 export function validateEvent(x: unknown): { ok: true; event: BridgeEvent } | { ok: false; reason: string } {
@@ -202,6 +202,22 @@ export function validateEvent(x: unknown): { ok: true; event: BridgeEvent } | { 
   return { ok: true, event: x as unknown as BridgeEvent };
 }
 
+/** Legacy unversioned receipts can only identify the first version safely. */
+export function parsePublishKey(key: string) {
+  const m = /^(\d{17,20}):(\d{1,12}):(\d{10,16})(?::([1-9]\d{0,11}))?$/.exec(key);
+  if (!m || m[0] !== key) return null;
+  const [, guildId, draftId, createdAt, version] = m;
+  const creationTime = Number(createdAt);
+  if (!Number.isSafeInteger(creationTime)) return null;
+  return {
+    identity: `${guildId}:${draftId}:${createdAt}`,
+    guildId,
+    draftId: Number(draftId),
+    createdAt: creationTime,
+    version: Number(version ?? 1),
+  };
+}
+
 export function validatePublish(
   x: unknown,
 ): { ok: true; req: PublishRequest } | { ok: false; reason: string } {
@@ -209,8 +225,7 @@ export function validatePublish(
   if (Object.keys(x).sort().join(',') !== 'body,flair,key,subreddit,title,ts,v')
     return { ok: false, reason: 'unexpected fields' };
   if (x.v !== SCHEMA_VERSION) return { ok: false, reason: 'unsupported schema version' };
-  if (!str(x.key, 80) || !/^\d{17,20}:\d{1,12}:\d{10,16}$/.test(x.key as string))
-    return { ok: false, reason: 'bad key' };
+  if (typeof x.key !== 'string' || !parsePublishKey(x.key)) return { ok: false, reason: 'bad key' };
   if (!str(x.subreddit, 30) || !/^[A-Za-z0-9_]{2,21}$/.test(x.subreddit as string))
     return { ok: false, reason: 'bad subreddit' };
   if (!str(x.title, 300) || !(x.title as string).trim()) return { ok: false, reason: 'bad title' };

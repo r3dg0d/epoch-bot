@@ -1,5 +1,6 @@
 import type { Database } from '../database/db.js';
 import { parseJson } from '../database/db.js';
+import { relatedResearch } from './related.js';
 import type { SourceRow } from './sources/types.js';
 import {
   DEFAULT_SOURCES,
@@ -354,15 +355,22 @@ export class ResearchRepository {
     ).slice(0, opts.limit ?? 10);
   }
 
+  itemAvailable(item: ItemRow): boolean {
+    if (item.status === 'published' || item.status === 'archived') return true;
+    // A member can click the Discord announcement before the separate archival job finishes.
+    return !!this.db.get(
+      `SELECT 1 FROM ein_publications WHERE guild_id = ? AND item_id = ?
+       AND kind IN ('canonical', 'crossref', 'breakthrough') AND message_id IS NOT NULL`,
+      [item.guild_id, item.id],
+    );
+  }
+
   related(guildId: string, item: ItemRow, limit = 5): ItemRow[] {
-    const words = item.title
-      .split(/\s+/)
-      .filter((w) => w.length > 4)
-      .slice(0, 8)
-      .join(' ');
-    return this.search(guildId, words, limit + 1)
-      .filter((r) => r.id !== item.id)
-      .slice(0, limit);
+    return this.relatedMatches(guildId, item, limit).map((match) => match.item);
+  }
+
+  relatedMatches(guildId: string, item: ItemRow, limit = 5) {
+    return relatedResearch(this.db, guildId, item, limit);
   }
 
   between(guildId: string, from: number, to: number, minScore: number): ItemRow[] {

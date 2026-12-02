@@ -9,6 +9,7 @@ import {
   notifyThread,
   overview,
   publishQuestion,
+  syncForecastCards,
   technology,
   timeline,
 } from '../../src/forecast/observatory.js';
@@ -27,6 +28,8 @@ import { requiredLevel } from '../../src/security/authz.js';
 import { DISCUSSION_TOPICS, TOPIC_CATEGORIES } from '../../src/templates/content.js';
 import { communitySettingsSchema } from '../../src/configuration/guildSettings.js';
 import { ResourceStore } from '../../src/provisioning/store.js';
+import { nullLogger } from '../../src/services/logger.js';
+import { KeyedMutex } from '../../src/services/retry.js';
 import { testEnv } from '../helpers/env.js';
 
 // MOCKED: in-memory SQLite, deterministic clock. No Discord or network.
@@ -230,16 +233,22 @@ describe('#predictions channel', () => {
   function discord(env: ReturnType<typeof testEnv>, withChannel = true) {
     const sent: Array<{ channel: string; payload: { content?: string; allowedMentions?: unknown } }> = [];
     const threads: Array<{ name: string; messages: string[] }> = [];
+    const edits: unknown[] = [];
+    const fail = { thread: false, edit: false };
+    const messages = new Map<string, object>();
     const channel = (id: string) => ({
       id,
       isSendable: () => true,
-      messages: {},
+      messages: {
+        fetch: ({ message }: { message: string }) => Promise.resolve(messages.get(message)),
+      },
       threads: {},
       send: (payload: { content?: string }) => {
         sent.push({ channel: id, payload });
-        return Promise.resolve({
+        const msg = {
           id: `m${sent.length}`,
           startThread: (o: { name: string }) => {
+            if (fail.thread) return Promise.reject(new Error('Discord 503'));
             const t = { name: o.name, messages: [] as string[] };
             threads.push(t);
             return Promise.resolve({
@@ -247,7 +256,9 @@ describe('#predictions channel', () => {
               send: (p: { content: string }) => (t.messages.push(p.content), Promise.resolve()),
             });
           },
-        });
+        };
+        messages.set(msg.id, msg);
+        return Promise.resolve(msg);
       },
     });
     const thread = {
@@ -264,7 +275,22 @@ describe('#predictions channel', () => {
     };
     const store = new ResourceStore(env.db);
     if (withChannel) store.set(G, 'channel:predictions', 'text', 'PRED');
-    return { sent, threads, store, client: { guilds: { fetch: () => Promise.resolve(guild) } } };
+    const community = {
+      edit: (_guild: string, _channel: string, _message: string, payload: unknown) => {
+        if (fail.edit) return Promise.reject(new Error('Discord 503'));
+        edits.push(payload);
+        return Promise.resolve(true);
+      },
+    };
+    return {
+      sent,
+      threads,
+      store,
+      edits,
+      fail,
+      community,
+      client: { guilds: { fetch: () => Promise.resolve(guild) } },
+    };
   }
 
   it('posts the card in #predictions with a discussion thread and records it', async () => {
@@ -276,6 +302,9 @@ describe('#predictions channel', () => {
       settings: env.settings,
       store: d.store,
       client: d.client,
+      mutex: new KeyedMutex(),
+      log: nullLogger,
+      community: d.community,
       forecasts: fc,
       intelligence: { pipeline: { trackers } },
     } as never;
@@ -303,6 +332,9 @@ describe('#predictions channel', () => {
       settings: env.settings,
       store: d.store,
       client: d.client,
+      mutex: new KeyedMutex(),
+      log: nullLogger,
+      community: d.community,
       forecasts: fc,
       intelligence: { pipeline: { trackers } },
     } as never;
@@ -314,6 +346,44 @@ describe('#predictions channel', () => {
     expect(
       await publishQuestion(ctx, q({ title: 'Will this second question have nowhere to go?' }), null),
     ).toBeNull();
+  });
+
+  it('persists a sent card, then retries its thread and a command-triggered close', async () => {
+    const { env, fc, trackers, q, tick } = setup();
+    const d = discord(env);
+    const ctx = {
+      db: env.db,
+      settings: env.settings,
+      store: d.store,
+      client: d.client,
+      mutex: new KeyedMutex(),
+      log: nullLogger,
+      community: d.community,
+      forecasts: fc,
+      intelligence: { pipeline: { trackers } },
+    } as never;
+    const x = q({ closeAt: T0 + 2 * 3_600_000 });
+    d.fail.thread = true;
+    expect(await publishQuestion(ctx, x)).toEqual({ channelId: 'PRED', messageId: 'm1', threadId: null });
+    expect(fc.get(x.id)).toMatchObject({ message_id: 'm1', thread_pending: 1 });
+    expect(fc.unpublished(G)).toEqual([]);
+
+    tick(2 * 3_600_000 + 1);
+    expect(fc.closeDue()).toMatchObject([{ id: x.id, status: 'closed' }]);
+    d.fail.edit = true;
+    await syncForecastCards(ctx);
+    expect(d.edits).toEqual([]);
+    expect(fc.pendingCardUpdates()).toEqual([]); // next attempt is backed off
+
+    d.fail.thread = false;
+    d.fail.edit = false;
+    tick(5 * 60_000);
+    await syncForecastCards(ctx);
+    expect(d.sent.filter((s) => s.channel === 'PRED')).toHaveLength(1);
+    expect(d.threads).toHaveLength(1);
+    expect(d.edits).toMatchObject([{ components: [] }]);
+    expect(fc.get(x.id)).toMatchObject({ thread_id: 't1', thread_pending: 0 });
+    expect(fc.pendingCardUpdates()).toEqual([]);
   });
 
   it('defaults to #predictions with threads; posting is staff-only', () => {

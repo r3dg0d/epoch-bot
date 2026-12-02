@@ -142,6 +142,11 @@ export const eventCommand: Command = {
       ...(i.options.getString('description') ? { description: i.options.getString('description')! } : {}),
       reason: `EPOCH /event by ${i.user.tag}`,
     });
+    ctx.db.run(
+      `INSERT INTO community_event_hosts (guild_id, event_id, host_id, event_channel_id, title) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT (guild_id, event_id) DO UPDATE SET host_id = excluded.host_id`,
+      [i.guildId, ev.id, i.user.id, ev.channelId, ev.name],
+    );
     audit(ctx, i.guildId, i.user.id, 'event.create', { id: ev.id });
     return reply(i, ok(ctx, 'Event scheduled', `**${ev.name}** ${relTime(start)} — ${ev.url}`));
   },
@@ -198,7 +203,12 @@ export const profileCommand: Command = {
     .toJSON(),
   async execute(ctx, i) {
     const user = i.options.getUser('member') ?? i.user;
-    const member = await i.guild.members.fetch(user.id).catch(() => null);
+    const self = user.id === i.user.id;
+    let member = self ? i.member : (i.options.getMember('member') ?? i.guild.members.cache.get(user.id));
+    if (!member) {
+      await defer(i, false);
+      member = await i.guild.members.fetch(user.id).catch(() => undefined);
+    }
     const p = ctx.engagement.profile(i.guildId, user.id);
     const interests = member
       ? member.roles.cache
@@ -209,7 +219,7 @@ export const profileCommand: Command = {
     field(e, 'Joined', member?.joinedTimestamp ? relTime(member.joinedTimestamp) : '—', true);
     field(e, 'Messages', String(p?.messages ?? 0), true);
     field(e, 'Interests', interests.join(', ') || 'none selected');
-    return reply(i, e, { ephemeral: user.id === i.user.id });
+    return reply(i, e, { ephemeral: self });
   },
 };
 
@@ -233,6 +243,7 @@ export const feedbackCommand: Command = {
     if (!rl.ok) return replyError(ctx, i, 'Please wait before sending more feedback.');
     const anon = i.options.getBoolean('anonymous') ?? false;
     const cat = i.options.getString('category') ?? 'other';
+    await defer(i);
     const id = ctx.engagement.addFeedback(
       i.guildId,
       anon ? null : i.user.id,
@@ -427,7 +438,14 @@ export const configCommand: Command = {
       case 'forget-member': {
         const id = o.getString('user-id', true);
         if (!/^\d{17,20}$/.test(id)) return replyError(ctx, i, 'Invalid user ID.');
-        const n = ctx.engagement.forgetMember(gid, id) + ctx.forecasts.forget(gid, id);
+        const n = ctx.db.tx(
+          () =>
+            ctx.engagement.forgetMember(gid, id) +
+            ctx.forecasts.forget(gid, id) +
+            ctx.forecastCommunity.forget(gid, id) +
+            ctx.following.forget(gid, id) +
+            ctx.readingClubs.forget(gid, id),
+        );
         audit(ctx, gid, i.user.id, 'config.forget-member', { target: id, rows: n });
         return reply(
           i,
@@ -466,6 +484,7 @@ export const epochCommand: Command = {
             '**Stored:** verification state and events (no answers in plain text), moderation cases, aggregate message counts (never message content), suggestions (anonymous ones store only a keyed hash), research metadata and links.',
             '**Optional:** SI conversation history (off by default; auto-deleted), automod review copies of removed messages (scrubbed after 30 days).',
             '**Never:** passwords, tokens, government ID, biometrics, DMs, or full copyrighted articles.',
+            'Observatory follows, saved research, and weekly DM preferences are private. Forecast proposals and reading-club nominations are stored for review.',
             'Use `/si privacy` to control assistant data. Staff can delete a member’s data with `/config forget-member`.',
           ].join('\n\n'),
         ),

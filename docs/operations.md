@@ -28,6 +28,8 @@ Migrations run on start-up after an automatic database backup.
 | `announcement refresh [--yes]` | Re-render the community-expansion announcement in place |
 | `invite <source…> [--yes]` | Permanent tracked invite per recruitment source, landing in #welcome |
 | `backup` | Consistent database backup now |
+| `restore-drill <snapshot.db>` | Verify and migrate a private temporary copy |
+| `watchdog-work <heartbeat>` | Read per-server stalled-work warnings without connecting to Discord |
 
 Every action is written to the audit log with actor `epoch-admin`.
 
@@ -39,6 +41,22 @@ Every action is written to the audit log with actor `epoch-admin`.
   through the webhook in `/etc/epoch/watchdog.env` (root, 0400) only when the set of problems changes, with a
   reminder every 6 hours while a problem persists, and once more on recovery. It never mentions anyone.
 
+The heartbeat's `work` object contains per-server queue ages and the last successful run of each enabled
+schedule. The watchdog can collect `work.issues[]` with `epoch-admin watchdog-work "$hb"` (one line per
+problem) and add those lines to its existing alert list. Issue labels stay constant while a problem persists.
+The running host's watchdog is configured separately from this repository. In its existing successful
+heartbeat-read branch, add the following for deployments where the watchdog already uses `jq`.
+
+```bash
+while IFS= read -r issue; do
+  problems+=("$issue")
+done < <(jq -r '.work.issues[]?' "$hb")
+```
+
+The scheduler records each occurrence before starting it. Refresh and retention jobs can retry up to three
+attempts. An interrupted message-publishing schedule is recorded for operator review. Shutdown allows up
+to 20 seconds for active work to drain before exiting and relying on persistent recovery.
+
 ## Backups
 
 - **Local:** nightly at 03:30 UTC and before every migration, in `/var/lib/epoch/backups` (newest 14 kept).
@@ -49,6 +67,11 @@ Every action is written to the audit log with actor `epoch-admin`.
 
 **Restore:** stop EPOCH, copy the chosen `.db` from `/mnt/epoch-backup/epoch/db/` to
 `/var/lib/private/epoch/epoch.db` (owner/permissions as the original), start EPOCH.
+
+**Restore drill:** run `epoch-admin restore-drill /path/to/epoch-backup.db` against a standalone backup.
+The command checks SQLite integrity and foreign keys before and after applying migrations to a private
+temporary copy. It compares publication, forecast, and research counts and samples and prints counts only.
+The live database and the original snapshot are left untouched, and the command needs no Discord token.
 
 ## Local models
 
@@ -160,9 +183,20 @@ app's details form. They are published as r/TheNextEpoch wiki pages `epoch-bridg
 
 **Publishing to Reddit:** `/reddit-admin configure publishing:true`. After approval, the review card shows
 **Reddit hand-off code**; a moderator pastes it into r/TheNextEpoch → Mod Tools → **Publish EPOCH draft**.
-Codes are signed, single-use, limited to r/TheNextEpoch and valid for 24 hours; the Bridge reports a receipt and
-EPOCH marks the draft published. Direct publishing would need Devvit's **External Endpoints** (limited access,
-request form in the Devvit docs) plus `REDDIT_BRIDGE_ENDPOINT` / `REDDIT_BRIDGE_TOKEN` in `epoch.env`.
+Each signed code identifies the approved draft version, targets r/TheNextEpoch, and is valid for 24 hours.
+EPOCH records the delivery after receiving a matching receipt. An issued code can still be used after a failed
+attempt, so EPOCH blocks edits and discards while that code remains valid. Direct publishing uses Devvit's
+**External Endpoints** (limited access, request form in the Devvit docs) and the
+`REDDIT_BRIDGE_ENDPOINT` / `REDDIT_BRIDGE_TOKEN` settings in `epoch.env`.
+
+If a publish request ends with an unknown outcome, use the same moderator form. Supply the ID of the Reddit
+post if it exists. The Bridge checks that it matches the approved draft and sends the receipt without
+resubmitting. If the post is absent, wait ten minutes from the attempt, verify Reddit again, and select the
+absence confirmation to retry. Core keeps the platform out of automatic retries until reconciled.
+
+When upgrading from unversioned hand-offs, deploy the Bridge before updating Core. Before updating, resolve
+outstanding unversioned codes for drafts above version 1 and verify their receipts in Core. After the upgrade,
+Core can automatically match legacy receipts only to approved version 1.
 
 **Secret rotation:** `sudo epoch-reddit-bridge-setup --rotate` keeps the old secret as
 `REDDIT_BRIDGE_SECRET_PREVIOUS` (both accepted); set the new one in Devvit, then remove the previous line.
@@ -255,9 +289,14 @@ of installing an unreviewed version. Settings and secrets persist across version
 
 ## Recovery
 
-- **EPOCH restart / host reboot:** on start EPOCH reads Bridge messages left in #bot-status (`backfillBridge`),
-  recovers deliveries interrupted mid-send, and sends queued notifications. Nothing is posted twice (event
-  receipts, notification references, delivery records).
+- **EPOCH restart / host reboot:** on start EPOCH replays up to 500 ingest-channel messages from its saved
+  cursor. Backfill works oldest first within the seven-day acceptance window and resumes on subsequent
+  passes. Logs show the oldest Bridge message age, batch limits, and interrupted page fetches.
+  Authenticated events are committed to a SQLite inbox and retry independently of Discord history.
+  Failed applications back off and stop after eight attempts. Inbox payloads are removed when processing
+  finishes or retries are exhausted.
+- **Forecast cards:** the bot compares posted cards against SQLite every minute. Failed Discord edits and
+  pending discussion threads are retried after five minutes.
 - **Discord unavailable:** notifications wait with exponential back-off (1 → 60 min, at most 8 tries within a
   day); the Bridge queues undelivered events for 24 hours.
 - **Webhook deleted/rotated:** `sudo epoch-reddit-bridge-setup` (prints the current webhook) → set
@@ -277,3 +316,22 @@ of installing an unreviewed version. Settings and secrets persist across version
 - A post re-approved after removal is not re-announced.
 - Devvit logs are only available for 7 days and the Bridge logs only failures and scheduled runs.
 - X publishing is disabled until authorized API access exists; Grivio has no publishing API.
+
+## Community tool jobs
+
+Migration 023 adds the guild feature switches, source watch baselines, link check receipts, community queues,
+and reminder state. The usual pre-migration SQLite backup covers these tables.
+
+- Source watches check up to five due public HTTPS text pages every ten minutes. A successful check moves that
+  watch six hours forward. A starting phrase can narrow the comparison to part of a page. Watch errors and the
+  last successful observation are available through `/research-tools watches`.
+- Saved-link checks run every 15 minutes in batches of four and recheck each URL after seven days. A 404 or 410
+  flags the link as broken. Network errors and access restrictions appear as unavailable in the curator queue.
+  The suggested replacement must respond successfully before a curator can apply it.
+- Community roundups run Mondays at 18:00 UTC in configured channels. A question from another channel appears
+  only when the roundup audience can read its public thread.
+- Message reminders run every minute. The bot rechecks current guild membership, message access, and message
+  existence. If a network failure leaves DM delivery uncertain, the reminder shows that status instead of being
+  resent automatically. Delivery records are retained for up to 90 days after the reminder was due.
+- If partner feed delivery becomes uncertain, receiving staff can reconcile against the original channel using
+  the message ID or allow another attempt after confirming that the original post is absent.

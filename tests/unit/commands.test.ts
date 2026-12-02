@@ -1,6 +1,22 @@
-import { ApplicationCommandOptionType, type APIApplicationCommandOption } from 'discord.js';
-import { describe, expect, it } from 'vitest';
+import {
+  ApplicationCommandOptionType,
+  ApplicationCommandType,
+  Collection,
+  MessageFlags,
+  type Client,
+  type ModalSubmitInteraction,
+  type APIApplicationCommandOption,
+} from 'discord.js';
+import { EventEmitter } from 'node:events';
+import { describe, expect, it, vi } from 'vitest';
+import type { AppContext } from '../../src/context.js';
+import { Look } from '../../src/community/render.js';
+import { registerEvents } from '../../src/events/handlers.js';
+import { WorkDrain } from '../../src/services/drain.js';
+import { nullLogger } from '../../src/services/logger.js';
 import { commandPayload } from '../../src/commands/index.js';
+import { handleModal } from '../../src/components/router.js';
+import { EngagementService } from '../../src/engagement/service.js';
 import { parseCustomId } from '../../src/components/ids.js';
 import { embedSize, LIMITS } from '../../src/services/embeds.js';
 import {
@@ -12,13 +28,17 @@ import {
 } from '../../src/templates/messages.js';
 import { DEFAULT_RULES } from '../../src/templates/content.js';
 import { requiredLevel } from '../../src/security/authz.js';
-import { testConfig } from '../helpers/env.js';
+import { testConfig, testEnv } from '../helpers/env.js';
 import type { EmbedBuilder, ActionRowBuilder } from 'discord.js';
 
 // Validates command definitions against Discord's documented limits — no Discord connection.
 
 describe('slash command definitions', () => {
-  const cmds = commandPayload();
+  const cmds = commandPayload().filter((c) => 'description' in c);
+  it('registers the Remind me message context command exactly once', () => {
+    const menu = commandPayload().filter((c) => c.type === ApplicationCommandType.Message);
+    expect(menu.map((c) => c.name)).toEqual(['Remind me']);
+  });
   it('has unique names within Discord limits', () => {
     const names = cmds.map((c) => c.name);
     expect(new Set(names).size).toBe(names.length);
@@ -220,4 +240,215 @@ describe('EPOCH 2.0 subcommand extension', () => {
     await ext.execute({} as never, fake('old'), {} as never);
     expect(calls).toEqual(['new', 'original']);
   });
+});
+
+it('acknowledges /epoch help privately before rendering and skips a live member lookup', async () => {
+  const emitter = new EventEmitter();
+  const work = new WorkDrain();
+  const fetch = vi.fn().mockRejectedValue(new Error('Discord member API unavailable'));
+  const respond = vi.fn();
+  const render = vi.fn((id: string) => new Look(id));
+  const i = {
+    commandName: 'epoch',
+    guildId: 'guild',
+    options: { getSubcommand: () => 'help' },
+    user: { id: 'member' },
+    guild: { id: 'guild', ownerId: 'owner', members: { fetch } },
+    member: {
+      id: 'member',
+      permissions: { bitfield: 0n },
+      roles: { cache: new Collection(), highest: { position: 0 } },
+    },
+    inCachedGuild: () => true,
+    isAutocomplete: () => false,
+    isChatInputCommand: () => true,
+    isRepliable: () => true,
+    deferred: false,
+    deferReply: vi.fn(() => {
+      i.deferred = true;
+    }),
+    editReply: respond,
+    reply: vi.fn(),
+  };
+  const ctx = {
+    limiter: { hit: () => ({ ok: true }) },
+    log: nullLogger,
+    store: { channelId: () => undefined, roleId: () => undefined },
+    settings: { get: () => ({ community: { commands: { restrict: false, cleanupSeconds: 0 } } }) },
+    community: { look: render },
+  } as unknown as AppContext;
+  registerEvents(ctx, emitter as unknown as Client, work);
+  emitter.emit('interactionCreate', i);
+  await work.stop();
+  expect(i.deferReply).toHaveBeenCalledExactlyOnceWith({ flags: MessageFlags.Ephemeral });
+  expect(i.deferReply).toHaveBeenCalledBefore(render);
+  expect(fetch).not.toHaveBeenCalled();
+  expect(i.reply).not.toHaveBeenCalled();
+  expect(respond).toHaveBeenCalledTimes(1);
+  const payload = respond.mock.calls[0]?.[0] as { embeds: EmbedBuilder[] };
+  expect(payload.embeds[0]?.toJSON().title).toBe('◈ EPOCH · HELP');
+});
+
+describe('member command acknowledgement', () => {
+  function harness(commandName: string, sub: string | null = null) {
+    const emitter = new EventEmitter();
+    const work = new WorkDrain();
+    const fetch = vi.fn().mockRejectedValue(new Error('Discord member API unavailable'));
+    const cfg = testConfig();
+    const user = {
+      id: 'member',
+      displayName: 'Member',
+      displayAvatarURL: () => 'https://example.com/avatar.png',
+    };
+    const guild = { id: 'guild', ownerId: 'owner', members: { fetch } };
+    const initialReply = vi.fn().mockResolvedValue(undefined);
+    const modal = vi.fn().mockResolvedValue(undefined);
+    const i = {
+      commandName,
+      guildId: guild.id,
+      channelId: 'commands',
+      guild,
+      user,
+      options: {
+        getSubcommand: () => sub,
+        getUser: () => null,
+        getString: () => null,
+        getBoolean: () => null,
+      },
+      member: {
+        id: user.id,
+        permissions: { bitfield: 0n },
+        roles: { cache: new Collection(), highest: { position: 0 } },
+      },
+      inCachedGuild: () => true,
+      isAutocomplete: () => false,
+      isChatInputCommand: () => true,
+      isRepliable: () => true,
+      reply: initialReply,
+      showModal: modal,
+    };
+    const ctx = {
+      cfg,
+      limiter: { hit: () => ({ ok: true }) },
+      log: nullLogger,
+      store: {
+        channelId: (guildId: string, key: string) =>
+          guildId === guild.id && key === 'bot-commands' ? 'commands' : undefined,
+        roleId: () => undefined,
+      },
+      settings: { get: () => ({ community: { commands: { restrict: true, cleanupSeconds: 0 } } }) },
+      engagement: {
+        profile: () => ({ messages: 2 }),
+        pickTopic: () => ({ q: 'What should we explore?', c: 'science' }),
+        suggestionsToday: () => 0,
+      },
+      community: {
+        look: () => new Look(guild.id),
+        providers: { seed: vi.fn() },
+        socialModel: () => ({
+          guildId: guild.id,
+          platforms: [],
+          listings: [],
+          logoUrl: null,
+          bannerUrl: null,
+          bumpChannelId: null,
+        }),
+      },
+    } as unknown as AppContext;
+    registerEvents(ctx, emitter as unknown as Client, work);
+    return {
+      i,
+      initialReply,
+      modal,
+      fetch,
+      run: () => {
+        emitter.emit('interactionCreate', i);
+        return work.stop();
+      },
+    };
+  }
+
+  it.each([
+    ['profile', null, 'Member', MessageFlags.Ephemeral],
+    ['topic', 'random', '◈ DISCUSSION', undefined],
+    ['listings', null, '◈ THE NEXT EPOCH · SERVER LISTINGS', MessageFlags.Ephemeral],
+    ['support', null, '◈ SUPPORT THE NEXT EPOCH', MessageFlags.Ephemeral],
+  ] as const)('replies to /%s without a live authorization lookup', async (name, sub, title, flags) => {
+    const h = harness(name, sub);
+    await h.run();
+    expect(h.fetch).not.toHaveBeenCalled();
+    expect(h.initialReply).toHaveBeenCalledTimes(1);
+    const payload = h.initialReply.mock.calls[0]?.[0] as {
+      flags?: number;
+      embeds: (EmbedBuilder | { title: string })[];
+    };
+    const embed = payload.embeds[0]!;
+    expect('toJSON' in embed ? embed.toJSON().title : embed.title).toBe(title);
+    expect(payload.flags).toBe(flags);
+  });
+
+  it('opens the /suggest modal as the initial response', async () => {
+    const h = harness('suggest');
+    await h.run();
+    expect(h.fetch).not.toHaveBeenCalled();
+    expect(h.initialReply).not.toHaveBeenCalled();
+    expect(h.modal).toHaveBeenCalledTimes(1);
+  });
+
+  it('redirects public topic prompts to the commands channel without a live lookup', async () => {
+    const h = harness('topic', 'random');
+    h.i.channelId = 'other';
+    await h.run();
+    expect(h.fetch).not.toHaveBeenCalled();
+    const payload = h.initialReply.mock.calls[0]?.[0] as { flags?: number; content?: string };
+    expect(payload.content).toContain('<#commands>');
+    expect(payload.flags).toBe(MessageFlags.Ephemeral);
+  });
+
+  it('keeps forced member authorization for privileged commands', async () => {
+    const h = harness('topic', 'add');
+    await h.run();
+    expect(h.fetch).toHaveBeenCalledExactlyOnceWith({ user: h.i.user.id, force: true });
+  });
+});
+
+it('acknowledges a suggestion before channel delivery and confirms it is saved if posting fails', async () => {
+  const { cfg, db, log } = testEnv();
+  try {
+    const deliver = vi.fn().mockRejectedValue(new Error('Discord channel unavailable'));
+    const respond = vi.fn().mockResolvedValue(undefined);
+    const i = {
+      customId: 'ep:suggest:modal:1',
+      guildId: 'guild',
+      user: { id: 'member' },
+      fields: { getTextInputValue: () => 'Add more discussion topics.' },
+      guild: { channels: { fetch: deliver } },
+      deferred: false,
+      deferReply: vi.fn(() => {
+        i.deferred = true;
+        return Promise.resolve();
+      }),
+      editReply: respond,
+    };
+    const ctx = {
+      cfg,
+      db,
+      log,
+      engagement: new EngagementService(db),
+      store: { channelId: () => 'suggestions' },
+    } as unknown as AppContext;
+    await handleModal(ctx, i as unknown as ModalSubmitInteraction<'cached'>);
+    expect(i.deferReply).toHaveBeenCalledExactlyOnceWith({ flags: MessageFlags.Ephemeral });
+    expect(i.deferReply).toHaveBeenCalledBefore(deliver);
+    expect(db.get('SELECT content, anonymous, author_id, message_id FROM suggestions')).toEqual({
+      content: 'Add more discussion topics.',
+      anonymous: 1,
+      author_id: null,
+      message_id: null,
+    });
+    const payload = respond.mock.calls[0]?.[0] as { embeds: EmbedBuilder[] };
+    expect(payload.embeds[0]?.toJSON().description).toContain('Your suggestion was saved');
+  } finally {
+    db.close();
+  }
 });

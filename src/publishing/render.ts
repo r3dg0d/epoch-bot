@@ -22,6 +22,7 @@ const DELIVERY: Record<Delivery['status'], string> = {
   sending: 'sending…',
   delivered: '✓ published',
   failed: '✗ failed',
+  unknown: 'Reddit outcome unknown · reconcile before retrying',
   'awaiting-bridge': '… awaiting EPOCH Bridge',
   unsupported: '— not sent',
 };
@@ -31,7 +32,7 @@ export function reviewCard(
   deliveries: Delivery[],
   adapters: Record<Platform, PlatformAdapter>,
 ): Payload {
-  const approved = d.approvedVersion !== null && d.approvedVersion === d.version;
+  const approved = d.status !== 'discarded' && d.approvedVersion === d.version;
   const e = new EmbedBuilder()
     .setColor(d.status === 'published' ? BRAND.champagne : d.status === 'failed' ? 0xb4493c : BRAND.highlight)
     .setTitle(
@@ -86,7 +87,11 @@ export function reviewCard(
         .setLabel('Retry failed')
         .setStyle(ButtonStyle.Primary),
     );
-  if (deliveries.some((x) => x.platform === 'reddit' && x.status === 'awaiting-bridge'))
+  if (
+    deliveries.some(
+      (x) => x.platform === 'reddit' && (x.status === 'awaiting-bridge' || x.status === 'unknown'),
+    )
+  )
     buttons.push(
       new ButtonBuilder()
         .setCustomId(CID.publication('handoff', d.id))

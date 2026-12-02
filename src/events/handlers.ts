@@ -1,6 +1,9 @@
+import { openReminder } from '../commands/personalTools.js';
+import { commandFeature, featureEnabled } from '../features/permissions.js';
 import { FixReplies, fixXLinks } from '../services/linkFixer.js';
 import type { GuildSettings } from '../configuration/guildSettings.js';
 import {
+  GuildScheduledEventStatus,
   MessageFlags,
   PermissionFlagsBits,
   type Client,
@@ -18,29 +21,30 @@ import { redirectFor } from '../community/channelPolicy.js';
 import { scheduleRefresh } from '../initialization/auto.js';
 import { COMMAND_MAP } from '../commands/index.js';
 import { enableLockdown } from '../commands/moderation.js';
-import { freshActor, logTo, ok, replyError, warn } from '../commands/util.js';
+import { actorFrom, freshActor, logTo, ok, replyError, warn } from '../commands/util.js';
 import { handleButton, handleModal, handleSelect } from '../components/router.js';
 import type { AppContext } from '../context.js';
 import { describeFinding } from '../moderation/antispam.js';
 import { recordCase, reviewButtons } from '../moderation/actions.js';
 import { atLeast, requiredLevel } from '../security/authz.js';
+import type { WorkDrain } from '../services/drain.js';
 import { field, relTime, sanitizeInline, truncate } from '../services/embeds.js';
 
-async function onEmojisChanged(ctx: AppContext, guild: Guild) {
+async function onEmojisChanged(ctx: AppContext, guild: Guild, work: WorkDrain) {
   try {
-    if (await syncGuildEmojis(guild)) scheduleRefresh(ctx, guild, null, 'Custom emojis changed');
+    if (await syncGuildEmojis(guild))
+      scheduleRefresh(ctx, guild, null, 'Custom emojis changed', undefined, work);
   } catch (err) {
     ctx.log.warn({ err: (err as Error).message, guildId: guild.id }, 'emoji sync failed');
   }
 }
 
-export function registerEvents(ctx: AppContext, client: Client) {
-  client.on('interactionCreate', (i) => void onInteraction(ctx, i));
-  client.on(
-    'guildMemberAdd',
-    (m) => void onJoin(ctx, m).catch((err: unknown) => ctx.log.error({ err }, 'join handler failed')),
-  );
-  client.on('guildMemberRemove', (m) => void onLeave(ctx, m));
+export function registerEvents(ctx: AppContext, client: Client, work: WorkDrain) {
+  const launch = (task: () => unknown, event: string) =>
+    work.run(task, (err) => ctx.log.warn({ err, event }, 'Discord event handler failed'));
+  client.on('interactionCreate', (i) => launch(() => onInteraction(ctx, i), 'interactionCreate'));
+  client.on('guildMemberAdd', (m) => launch(() => onJoin(ctx, m), 'guildMemberAdd'));
+  client.on('guildMemberRemove', (m) => launch(() => onLeave(ctx, m), 'guildMemberRemove'));
   client.on('guildMemberUpdate', (before, after) => {
     const verified = ctx.store.roleId(after.guild.id, 'verified');
     if (verified && !before.partial && !before.roles.cache.has(verified) && after.roles.cache.has(verified))
@@ -49,10 +53,10 @@ export function registerEvents(ctx: AppContext, client: Client) {
   // Directory bots sometimes defer and then edit their reply: watch edits too (event IDs dedupe).
   client.on('messageUpdate', (_old, m) => {
     if (!m.author?.bot && !m.partial) return;
-    void (async () => {
+    launch(async () => {
       const full = m.partial ? await m.fetch().catch(() => null) : m;
       if (full?.author.bot) await ctx.community.onBotMessage(full);
-    })().catch((err: unknown) => ctx.log.warn({ err }, 'bot message update handler failed'));
+    }, 'messageUpdate');
   });
   const inviteSync = new Map<string, NodeJS.Timeout>();
   const syncInvitesSoon = (g: Guild | null) => {
@@ -60,24 +64,24 @@ export function registerEvents(ctx: AppContext, client: Client) {
     clearTimeout(inviteSync.get(g.id));
     inviteSync.set(
       g.id,
-      setTimeout(() => void ctx.community.syncInvites(g).catch(() => undefined), 3000).unref(),
+      setTimeout(() => {
+        inviteSync.delete(g.id);
+        launch(() => ctx.community.syncInvites(g), 'inviteSync');
+      }, 3000).unref(),
     );
   };
   client.on('inviteCreate', (inv) => syncInvitesSoon(inv.guild && 'members' in inv.guild ? inv.guild : null));
   client.on('inviteDelete', (inv) => syncInvitesSoon(inv.guild && 'members' in inv.guild ? inv.guild : null));
-  client.on(
-    'messageCreate',
-    (m) => void onMessage(ctx, m).catch((err: unknown) => ctx.log.warn({ err }, 'message handler failed')),
-  );
-  client.on('channelCreate', (c) => void onChannelCreate(ctx, c).catch(() => undefined));
+  client.on('messageCreate', (m) => launch(() => onMessage(ctx, m), 'messageCreate'));
+  client.on('channelCreate', (c) => launch(() => onChannelCreate(ctx, c), 'channelCreate'));
   client.on('emojiDelete', (e) => {
     const row = ctx.emoji.registry.markMissingById(e.id);
     if (row)
       ctx.log.info({ guildId: e.guild.id, name: row.name }, 'EPOCH emoji deleted on Discord; marked missing');
-    void onEmojisChanged(ctx, e.guild);
+    launch(() => onEmojisChanged(ctx, e.guild, work), 'emojiChange');
   });
-  client.on('emojiCreate', (e) => void onEmojisChanged(ctx, e.guild));
-  client.on('emojiUpdate', (_o, e) => void onEmojisChanged(ctx, e.guild));
+  client.on('emojiCreate', (e) => launch(() => onEmojisChanged(ctx, e.guild, work), 'emojiChange'));
+  client.on('emojiUpdate', (_o, e) => launch(() => onEmojisChanged(ctx, e.guild, work), 'emojiChange'));
   client.on('messageDelete', (m) => {
     const fixReply = linkReplies.take(m.id);
     if (fixReply)
@@ -91,12 +95,21 @@ export function registerEvents(ctx: AppContext, client: Client) {
       ctx.log.info({ messageId: m.id }, 'managed channel message deleted; /initialize repair restores it');
   });
   const guideChanged = (g: Guild | null) =>
-    g && scheduleRefresh(ctx, g, ['server-guide'], 'Server structure changed', 60_000);
+    g && scheduleRefresh(ctx, g, ['server-guide'], 'Server structure changed', 60_000, work);
   client.on('channelCreate', (c) => guideChanged(c.guild));
   client.on('channelDelete', (c) => guideChanged('guild' in c ? c.guild : null));
   client.on('channelUpdate', (o, c) => {
     if ('guild' in c && 'name' in o && (o.name !== c.name || ('parentId' in o && o.parentId !== c.parentId)))
       guideChanged(c.guild);
+  });
+  client.on('guildScheduledEventUpdate', (_before, event) => {
+    if (event.status !== GuildScheduledEventStatus.Completed || !event.creatorId) return;
+    ctx.db.run(
+      `INSERT INTO community_event_hosts (guild_id, event_id, host_id, event_channel_id, title, completed_at)
+      VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (guild_id, event_id)
+      DO UPDATE SET title = excluded.title, completed_at = COALESCE(community_event_hosts.completed_at, excluded.completed_at)`,
+      [event.guildId, event.id, event.creatorId, event.channelId, event.name, Date.now()],
+    );
   });
   client.on('guildCreate', (g) => ctx.log.info({ guildId: g.id, name: g.name }, 'joined guild'));
   client.on('error', (err) => ctx.log.error({ err }, 'discord client error'));
@@ -113,8 +126,17 @@ async function onInteraction(ctx: AppContext, i: Interaction) {
   }
   const started = Date.now();
   try {
+    if (i.isAutocomplete() || i.isChatInputCommand()) {
+      const feature = commandFeature(i.commandName);
+      if (feature && !featureEnabled(ctx.db, i.guildId, feature)) {
+        if (i.isAutocomplete()) return void (await i.respond([]));
+        return void (await replyError(ctx, i, `The ${feature} feature is paused in this server.`));
+      }
+    }
     if (i.isAutocomplete()) {
-      await COMMAND_MAP.get(i.commandName)?.autocomplete?.(ctx, i);
+      const cmd = COMMAND_MAP.get(i.commandName);
+      if (cmd?.autocomplete) await cmd.autocomplete(ctx, i);
+      else await i.respond([]);
       return;
     }
     if (i.isChatInputCommand()) {
@@ -125,7 +147,15 @@ async function onInteraction(ctx: AppContext, i: Interaction) {
       // Server-side authorisation: Discord's default_member_permissions is only a UI hint.
       const sub = i.options.getSubcommand(false);
       const needed = requiredLevel(i.commandName, sub);
-      const who = await freshActor(ctx, i);
+      const actor = actorFrom(ctx, i.guild, i.member);
+      // These member commands also expose staff-only data or let staff act on another member's entry.
+      const usesStaffAccess =
+        atLeast(actor.level, 'moderator') &&
+        ((i.commandName === 'promotion' && sub === 'listings') ||
+          (i.commandName === 'project' && (sub === 'close' || sub === 'milestone')) ||
+          (i.commandName === 'question-queue' && (sub === 'mark' || sub === 'accept' || sub === 'reopen')) ||
+          (i.commandName === 'event-recap' && sub === 'post'));
+      const who = needed !== 'member' || usesStaffAccess ? await freshActor(ctx, i) : actor;
       if (!atLeast(who.level, needed))
         return void (await replyError(ctx, i, `This requires **${needed}** access.`));
       const community = ctx.settings.get(i.guildId).community;
@@ -152,22 +182,37 @@ async function onInteraction(ctx: AppContext, i: Interaction) {
       ctx.log.debug({ cmd: i.commandName, sub, ms: Date.now() - started }, 'command handled');
       return;
     }
+    if (i.isMessageContextMenuCommand() && i.commandName === 'Remind me') {
+      const rl = ctx.limiter.hit(`reminder-menu:${i.guildId}:${i.user.id}`, 10, 60_000);
+      if (!rl.ok) return void (await replyError(ctx, i, 'You are opening reminders too quickly.'));
+      return void (await openReminder(ctx, i));
+    }
     if (i.isButton()) return void (await handleButton(ctx, i));
     if (i.isStringSelectMenu()) return void (await handleSelect(ctx, i));
     if (i.isModalSubmit()) return void (await handleModal(ctx, i));
   } catch (err) {
-    ctx.log.error(
-      { err, kind: i.type, id: 'customId' in i ? i.customId : (i as { commandName?: string }).commandName },
-      'interaction failed',
-    );
-    if (i.isRepliable())
+    const error =
+      typeof err === 'object' && err !== null
+        ? (err as { name?: string; message?: string; code?: number | string })
+        : { message: String(err) };
+    const expired = error.code === 10062;
+    // Discord REST errors can contain the callback URL with the interaction token and submitted content.
+    const detail = {
+      error: { name: error.name, message: error.message, code: error.code },
+      kind: i.type,
+      id: 'customId' in i ? i.customId : 'commandName' in i ? i.commandName : undefined,
+      ms: Date.now() - started,
+    };
+    if (expired) ctx.log.warn(detail, 'Discord interaction expired before reply');
+    else ctx.log.error(detail, 'interaction failed');
+    if (!expired && i.isRepliable())
       await replyError(ctx, i, 'Something went wrong. The error has been logged.').catch(() => undefined);
   }
 }
 
 /** Optionally delete EPOCH's own public command replies in #bot-commands after a delay (never members'). */
 async function scheduleCleanup(ctx: AppContext, i: ChatInputCommandInteraction<'cached'>, seconds: number) {
-  if (!seconds || (!i.replied && !i.deferred)) return;
+  if (!seconds || i.ephemeral || (!i.replied && !i.deferred)) return;
   if (!ctx.community.isChannel(i.guildId, i.channelId, null, 'bot-commands')) return;
   const msg = await i.fetchReply().catch(() => null);
   if (!msg || msg.flags.has(MessageFlags.Ephemeral) || msg.author.id !== ctx.client.user?.id) return;

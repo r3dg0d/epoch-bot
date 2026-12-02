@@ -10,6 +10,15 @@ Appeal a moderation case issued to you
 |---|---|---|
 | `/appeal` | member | `case` (integer) — Case number |
 
+## /appeal-status
+
+Check your own appeal or mark it under review as staff
+
+| Command | Level | Options |
+|---|---|---|
+| `/appeal-status mine` — Check the private status of your appeal | member | `case` (integer) — Moderation case number |
+| `/appeal-status reviewing` — Mark a received appeal as under review | moderator | `id` (integer) — Appeal number in the staff review item |
+
 ## /ask
 
 Ask EPOCH Intelligence a question
@@ -60,6 +69,14 @@ View or revert a moderation case
 | `/case revert` — Revert a case (false-positive recovery) | moderator | `number` (integer) — Case number |
 | `/case recent` — Recent cases | moderator | — |
 
+## /catch-up
+
+Summarize recent messages in an opted-in channel
+
+| Command | Level | Options |
+|---|---|---|
+| `/catch-up` | member | `hours?` (integer) — Lookback for your first catch-up (default 24) |
+
 ## /community
 
 [Admin] Community growth & utilities control panel
@@ -94,6 +111,14 @@ Steel-man both sides of a proposition
 | Command | Level | Options |
 |---|---|---|
 | `/debate` | member | `proposition` (text) — e.g. “AGI will arrive before 2035” |
+
+## /define
+
+Look up a sourced community glossary term
+
+| Command | Level | Options |
+|---|---|---|
+| `/define` | member | `term` (text) — Glossary term |
 
 ## /emoji
 
@@ -138,6 +163,29 @@ Community events
 | `/event create` — Schedule a server event (debate, paper discussion, talk…) | moderator | `title` (text) — Title<br>`start` (text) — Start time, ISO 8601 (e.g. 2026-12-01T18:00:00Z)<br>`duration-minutes?` (integer) — Duration (default 60)<br>`voice?` (channel) — Voice channel (otherwise an external location)<br>`location?` (text) — Location if no voice channel<br>`description?` (text) — Description |
 | `/event list` — Upcoming events | member | — |
 
+## /event-recap
+
+Publish or find a completed Discord event recap
+
+| Command | Level | Options |
+|---|---|---|
+| `/event-recap template` — Show the event recap template | member | — |
+| `/event-recap find` — Find a recap by Discord event ID | member | `event` (text) — Discord event ID or event link |
+| `/event-recap post` — Post a recap from the event discussion thread | member | `event` (text) — Discord event ID or event link<br>`notes` (text) — What happened and what was decided<br>`resources` (text) — Resources or links for participants<br>`next` (text) — Next steps, owners and dates |
+
+## /exchange
+
+Share selected EPOCH records through a moderated partner feed
+
+| Command | Level | Options |
+|---|---|---|
+| `/exchange configure` — Choose what your server shares and receives from a partner | admin | `partner` (text) — Partner Discord server ID<br>`destination` (channel) — Channel for approved incoming entries<br>`share` (text) — Comma-separated types: reading, forecast, research (or none)<br>`receive` (text) — Comma-separated types: reading, forecast, research (or none) |
+| `/exchange partners` — List your server’s exchange configurations | moderator | — |
+| `/exchange submit` — Send a selected record for the partner moderators to review | moderator | `partner` (text) — Partner Discord server ID<br>`kind` (text: reading \| forecast \| research) — Record type to submit<br>`id` (integer) — Reading club, open forecast, or research item number |
+| `/exchange inbox` — Review the incoming exchange queue | moderator | `id?` (integer) — Preview a particular entry |
+| `/exchange decide` — Post or decline an incoming exchange entry | moderator | `id` (integer) — Exchange entry number<br>`decision` (text: approve \| decline) — Approve for posting or decline |
+| `/exchange reconcile` — Resolve an exchange entry whose delivery could not be confirmed | moderator | `id` (integer) — Exchange entry number<br>`message?` (text) — Matching EPOCH message ID in the original feed<br>`confirmed-absent?` (true/false) — Allow another attempt after checking the original feed |
+
 ## /explain
 
 Explain a concept clearly
@@ -158,6 +206,15 @@ Coordinate emojis, stickers and soundboard sounds
 | `/expressions sync` — Reconcile sticker and sound registries with Discord | admin | — |
 | `/expressions repair` — Re-install missing or outdated EPOCH stickers and sounds | admin | — |
 
+## /features
+
+Inspect or change EPOCH feature switches for this server
+
+| Command | Level | Options |
+|---|---|---|
+| `/features status` — Show enabled features and their prerequisites | admin | — |
+| `/features set` — Enable or pause a server feature | admin | `feature` (text: research \| forecasts \| community) — Feature to switch<br>`enabled` (true/false) — Enable this feature |
+
 ## /feedback
 
 Send feedback about the server or EPOCH to the staff
@@ -173,6 +230,26 @@ Structured forecast with scenarios (clearly labelled as speculation)
 | Command | Level | Options |
 |---|---|---|
 | `/forecast` | member | `question` (text) — What should be forecast? |
+
+## /forecast-practice
+
+Practice on resolved questions with the result hidden
+
+| Command | Level | Options |
+|---|---|---|
+| `/forecast-practice next` — Get a private practice question | member | `question?` (integer) — Optional question number |
+| `/forecast-practice answer` — Submit your probability and reveal the result | member | `question` (integer) — Practice question number<br>`percent` (integer) — Your probability of YES, as a percentage |
+| `/forecast-practice scores` — See your private practice scores | member | — |
+
+## /glossary
+
+Propose or curate sourced community definitions
+
+| Command | Level | Options |
+|---|---|---|
+| `/glossary propose` — Propose a definition and cite a source | member | `term` (text) — Term to define<br>`definition` (text) — Short definition<br>`source` (text) — Public HTTPS source |
+| `/glossary queue` — Review pending definitions and sources | curator | `after?` (integer) — Start after this entry number |
+| `/glossary decide` — Approve or decline a pending definition | curator | `id` (integer) — Entry number<br>`decision` (text: approve \| decline) — Decision for the glossary entry |
 
 ## /growth
 
@@ -246,6 +323,18 @@ EPOCH Intelligence Network
 | `/intelligence review` — Items awaiting staff verification | curator | — |
 | `/intelligence correct` — Flag an archived item as retracted/corrected and update its announcements | curator | `item` (integer) — Item #<br>`kind` (text: retraction \| correction \| contradiction \| clarification) — Type<br>`note` (text) — What changed (shown publicly)<br>`significant?` (true/false) — Publish a visible correction notice |
 
+## /introductions
+
+Opt in to mutual introductions for learning and projects
+
+| Command | Level | Options |
+|---|---|---|
+| `/introductions profile` — Opt in or update your collaboration profile | member | `skills` (text) — What you can help with<br>`learning` (text) — What you’re learning<br>`goal` (text) — What you would like to collaborate on |
+| `/introductions match` — Request an introduction based on shared interests | member | — |
+| `/introductions inbox` — Review your private introduction requests and matches | member | — |
+| `/introductions respond` — Accept or decline a request addressed to you | member | `id` (integer) — Introduction request number<br>`decision` (text: accept \| decline) — Whether to make the introduction |
+| `/introductions leave` — Withdraw from introductions and remove your profile | member | — |
+
 ## /kick
 
 Kick a member
@@ -291,6 +380,29 @@ Server-wide raid lockdown (reversible)
 | `/lockdown disable` — Restore pre-lockdown permissions | admin | — |
 | `/lockdown status` — Show lockdown status | admin | — |
 
+## /my-data
+
+Export your server data or clear your personal preferences
+
+| Command | Level | Options |
+|---|---|---|
+| `/my-data export` — Get a private JSON export of your forecasts and preferences | member | — |
+| `/my-data clear` — Clear saves, follows, subscriptions, reminders and preferences | member | `confirm` (true/false) — Confirm removal of your saved preferences |
+
+## /observatory
+
+EPOCH Observatory: humanity’s technological progress, from sourced research
+
+| Command | Level | Options |
+|---|---|---|
+| `/observatory overview` — Every tracked technology at a glance | member | — |
+| `/observatory technology` — Status, evidence, limitations and forecasts for one technology | member | `technology` (text) — Technology tracker |
+| `/observatory timeline` — Documented developments over time | member | `technology` (text) — Technology tracker |
+| `/observatory follow` — Follow a technology or forecast | member | `technology?` (text) — Technology tracker<br>`question?` (integer) — Forecast question number |
+| `/observatory unfollow` — Unfollow a technology or forecast | member | `technology?` (text) — Technology tracker<br>`question?` (integer) — Forecast question number |
+| `/observatory following` — Your personal feed and updates since your last visit | member | `days?` (integer) — Review this many recent days<br>`page?` (integer) — Page of recent history |
+| `/observatory digest` — Set weekly direct messages for your followed items | member | `enabled` (true/false) — Send a weekly DM |
+
 ## /partnership
 
 Community partnerships of The Next Epoch
@@ -318,6 +430,31 @@ Create a community poll (native Discord poll)
 |---|---|---|
 | `/poll` | member | `question` (text) — Question<br>`options` (text) — Answers separated by | (2–10)<br>`hours?` (integer) — Duration in hours (1–168, default 24)<br>`multiple?` (true/false) — Allow multiple answers |
 
+## /predict
+
+EPOCH Forecasts: predict the future, scored for calibration (no money)
+
+| Command | Level | Options |
+|---|---|---|
+| `/predict list` — Open forecast questions | member | `technology?` (text) — Technology tracker |
+| `/predict view` — One question, with the community forecast | member | `question` (integer) — Question number |
+| `/predict make` — Make or update your prediction | member | `question` (integer) — Question number<br>`probability` (integer) — Your probability of YES, 1–99 % |
+| `/predict leaderboard` — Best-calibrated forecasters (Brier score) | member | — |
+| `/predict mine` — Your forecasts and score | member | — |
+| `/predict create` — [Staff] Create a forecast question (posted in #predictions with a thread) | moderator | `question` (text) — Yes/no question ending in "?"<br>`criteria` (text) — Exactly what counts as YES, and which source decides<br>`closes` (text) — Close date, YYYY-MM-DD (UTC end of day) or YYYY-MM-DD HH:MM<br>`technology?` (text) — Technology tracker<br>`reference?` (text) — Designated HTTPS resolution source |
+| `/predict post` — [Staff] Post an existing question card (in #predictions) | moderator | `question` (integer) — Question number |
+| `/predict resolve` — [Staff] Resolve a question against a cited source | moderator | `question` (integer) — Question number<br>`outcome` (text: yes \| no) — Outcome<br>`source` (text) — https:// link that settles it<br>`note?` (text) — Short explanation |
+| `/predict annul` — [Staff] Void a question that cannot be resolved fairly (unscored) | moderator | `question` (integer) — Question number<br>`reason` (text) — Why |
+| `/predict propose` — Submit a forecast question for staff review | member | `question` (text) — Yes/no question<br>`criteria` (text) — Exactly what counts as YES<br>`source` (text) — Public HTTPS resolution source<br>`closes` (text) — YYYY-MM-DD or YYYY-MM-DD HH:MM (UTC)<br>`technology?` (text) — Technology tracker |
+| `/predict checkup` — Check draft resolution criteria before submitting | member | `criteria` (text) — Draft resolution criteria<br>`closes` (text) — YYYY-MM-DD or YYYY-MM-DD HH:MM (UTC)<br>`source?` (text) — Deciding source |
+| `/predict proposals` — [Staff] List pending forecast proposals | moderator | — |
+| `/predict proposal` — [Staff] Open a forecast proposal review card | moderator | `id` (integer) — Proposal number |
+| `/predict my-proposal` — Review or revise a forecast proposal you submitted | member | `id` (integer) — Proposal number |
+| `/predict evidence` — [Curator] Attach evidence to an open or unresolved forecast | curator | `question` (integer) — Question number<br>`item` (integer) — Research item number<br>`rationale` (text) — How the evidence bears on the criteria |
+| `/predict postmortem` — Review a resolved forecast and its evidence | member | `question` (integer) — Question number |
+| `/predict scorecard` — Your private forecast calibration scorecard | member | — |
+| `/predict inbox` — [Staff] Review forecasts awaiting resolution | moderator | `question?` (integer) — Open one closed forecast<br>`page?` (integer) — Inbox page or evidence page for one question |
+
 ## /profile
 
 Member profile
@@ -325,6 +462,18 @@ Member profile
 | Command | Level | Options |
 |---|---|---|
 | `/profile` | member | `member?` (user) — Member (default: you) |
+
+## /project
+
+Find community projects and share progress
+
+| Command | Level | Options |
+|---|---|---|
+| `/project post` — Add a project to the server board | member | `title` (text) — Project title<br>`description` (text) — What you are building<br>`help` (text) — What kind of help you need |
+| `/project list` — List active projects | member | `after?` (integer) — Start after this project number |
+| `/project show` — Read a project and its latest milestones | member | `id` (integer) — Project number |
+| `/project milestone` — Share progress on a project you own | member | `id` (integer) — Project number<br>`update` (text) — What changed |
+| `/project close` — Archive a project | member | `id` (integer) — Project number |
 
 ## /promotion
 
@@ -373,6 +522,28 @@ Bulk-delete recent messages in this channel
 |---|---|---|
 | `/purge` | moderator | `count` (integer) — Messages to scan (1–100)<br>`member?` (user) — Only delete messages from this member |
 
+## /question-queue
+
+Track unanswered Discord threads and accepted answers
+
+| Command | Level | Options |
+|---|---|---|
+| `/question-queue mark` — Add this thread to the unanswered question queue | member | `title?` (text) — Short question title (defaults to thread name) |
+| `/question-queue status` — See the accepted answer or status for this thread | member | — |
+| `/question-queue open` — List open questions in threads you can read | member | — |
+| `/question-queue accept` — Accept a message in this thread as the answer | member | `message` (text) — Message link or ID from this thread |
+| `/question-queue reopen` — Mark the question in this thread as unanswered again | member | — |
+
+## /reading-club
+
+Nominate research and join guided paper discussions
+
+| Command | Level | Options |
+|---|---|---|
+| `/reading-club nominate` — Nominate a paper from the research library | member | `item` (integer) — Research library item number |
+| `/reading-club list` — See nominations and open reading clubs | member | — |
+| `/reading-club open` — [Curator] Open a discussion for a nomination | curator | `nomination` (integer) — Reading-club nomination number<br>`guide?` (text) — Optional short reading guide |
+
 ## /recruitment
 
 [Staff] Invite links per recruitment source
@@ -407,9 +578,18 @@ The Next Epoch on Reddit: r/TheNextEpoch
 | `/reddit-admin configure` — Integration settings | admin | `enabled?` (true/false) — Accept events from EPOCH Bridge<br>`publishing?` (true/false) — Allow approved drafts to target Reddit<br>`feed-channel?` (text: welcome \| rules \| verification \| server-guide \| roles \| general \| reddit-feed \| introductions \| questions \| suggestions \| memes \| off-topic \| si-discussion \| agi-and-asi \| singularity \| local-models \| si-development \| robotics \| alignment-and-safety \| transhumanism \| longevity \| anti-aging-research \| human-augmentation \| biological-immortality \| brain-computer-interfaces) — Channel for new-post notifications<br>`flairs?` (text) — Only these flairs (comma-separated; "none" = all)<br>`ignore?` (text) — Ignored accounts (comma-separated)<br>`min-interval?` (integer) — Seconds between notifications<br>`breakthrough-flair?` (text) — Existing flair for research posts ("none" to clear) |
 | `/reddit-admin notifications` — Which Reddit events produce notifications | admin | `posts?` (true/false) — New posts (default on)<br>`comments?` (true/false) — New comments (default off — can be noisy)<br>`removals?` (true/false) — Take notifications down when a post is removed |
 | `/reddit-admin test` — Verify the signing secret and preview a notification (nothing is posted) | admin | — |
-| `/reddit-admin diagnostics` — Recent event receipts and rejections | admin | — |
+| `/reddit-admin diagnostics` — Recent event receipts and rejections (no payloads) | admin | `filter?` (text: pending \| processed \| ignored \| rejected \| failed) — Only these receipts |
 | `/reddit-admin refresh` — Read Bridge events that arrived while EPOCH was offline | admin | — |
 | `/reddit-admin draft` — Create a Reddit publication draft for approval | admin | `title` (text) — Post title<br>`body` (text) — Post text (Markdown)<br>`flair?` (text) — Existing post flair |
+
+## /reminders
+
+Manage your private Discord message reminders
+
+| Command | Level | Options |
+|---|---|---|
+| `/reminders list` — List recent reminders and delivery status | member | `after?` (integer) — Start after this reminder number |
+| `/reminders cancel` — Cancel a pending reminder | member | `id` (integer) — Reminder number |
 
 ## /report
 
@@ -433,11 +613,27 @@ Search and explore the research library
 | `/research subscribe` — Opt in to a research notification role | member | `role` (text: notify-research-updates \| notify-si-announcements \| notify-longevity-updates \| notify-weekly-briefing) — Notification |
 | `/research unsubscribe` — Opt out of a research notification role | member | `role` (text: notify-research-updates \| notify-si-announcements \| notify-longevity-updates \| notify-weekly-briefing) — Notification |
 | `/research sources` — Where EPOCH’s research comes from | member | — |
-| `/research saved` — Your saved research library | member | — |
+| `/research saved` — Your saved research library and correction flags | member | `page?` (integer) — Page of saved items |
+| `/research alerts` — Set weekly correction alerts for saved research | member | `enabled` (true/false) — Include saved research corrections in a weekly DM |
 | `/research config` — Admin: research settings (alias of /intelligence config) | admin | `publish-threshold?` (integer) — Minimum score to publish |
 | `/research query` — Search the library and OpenAlex for research (bounded) | member | `text` (text) — What to look for |
 | `/research paper` — Look up a paper or trial by DOI, PMID, arXiv ID or NCT ID | member | `id` (text) — e.g. 10.1038/…, 2401.01234, NCT01234567 |
 | `/research verify` — Check a link or identifier against primary registries (retractions included) | member | `source` (text) — URL, DOI, PMID, arXiv ID or NCT ID |
+
+## /research-tools
+
+Curate source monitoring, archive links and coverage
+
+| Command | Level | Options |
+|---|---|---|
+| `/research-tools watch` — Watch changes to a public HTTPS page | curator | `url` (text) — Page, schedule, or release log<br>`channel` (channel) — Where the before and after alert should be posted<br>`passage?` (text) — Optional exact starting phrase for the passage to watch |
+| `/research-tools watches` — List source watches and their last known status | curator | — |
+| `/research-tools unwatch` — Remove a source watch | curator | `id` (integer) — Watch number |
+| `/research-tools coverage` — Find quiet topics, single sources, and missing primary evidence | curator | `days?` (integer) — Lookback in days (default 30)<br>`after?` (text) — Start after this topic slug<br>`after-tracker?` (text) — Start after this tracker slug |
+| `/research-tools links` — List flagged saved research links and suggested replacements | curator | `after?` (integer) — Start after this item number |
+| `/research-tools check-link` — Check the link for an individual archive item | curator | `item` (integer) — Archive item number |
+| `/research-tools repair-link` — Apply a verified replacement and preserve the original link | curator | `item` (integer) — Archive item number |
+| `/research-tools snapshot` — Export a portable HTML page for selected Observatory records | moderator | `trackers?` (text) — Tracker slugs separated by commas<br>`forecasts?` (text) — Resolved forecast numbers separated by commas |
 
 ## /review
 
@@ -538,6 +734,29 @@ Admin: manage intelligence sources
 | `/source enable` — Enable a source | admin | `id` (integer) — Source ID (see /source list) |
 | `/source disable` — Disable a source | admin | `id` (integer) — Source ID (see /source list) |
 
+## /staff-tools
+
+Check permissions, configure channels and preview planned content
+
+| Command | Level | Options |
+|---|---|---|
+| `/staff-tools channel` — Configure an opt-in channel or roundup destination | admin | `tool` (text: catch-up \| project-roundup \| question-roundup) — Select the tool to configure<br>`channel` (channel) — Exact destination or catch-up channel<br>`enabled` (true/false) — Turn this tool on or off in the channel |
+| `/staff-tools channels` — List opt-in channels and roundup destinations | moderator | — |
+| `/staff-tools doctor` — Diagnose posting, thread, history, or role permissions | moderator | `action` (text: post \| thread \| history \| grant-role) — Action you want EPOCH to perform<br>`channel?` (channel) — Channel for the selected action<br>`role?` (role) — Role to diagnose for grant-role |
+| `/staff-tools preview-layout` — Post the current read-only provisioning plan to a staff channel | admin | — |
+| `/staff-tools preview-announcement` — Render draft announcement text in a staff channel | moderator | `title` (text) — Announcement title<br>`body` (text) — Draft announcement text |
+| `/staff-tools preview-digest` — Preview a scheduled research edition in a staff channel | moderator | `edition` (text: daily \| weekly \| monthly \| annual) — Edition schedule to preview |
+
+## /start-here
+
+Find a first discussion, resource and way to participate
+
+| Command | Level | Options |
+|---|---|---|
+| `/start-here paths` — List the server’s onboarding interests | member | — |
+| `/start-here choose` — Choose an interest and open your path | member | `interest` (text) — Interest listed by /start-here paths |
+| `/start-here set` — Set an onboarding path | moderator | `interest` (text) — Interest name<br>`discussion` (channel) — An active discussion channel<br>`resource` (text) — An approachable resource or URL<br>`participate` (text) — A concrete way to participate |
+
 ## /stats
 
 Community statistics
@@ -600,7 +819,7 @@ Discussion prompts and intelligence topics
 
 | Command | Level | Options |
 |---|---|---|
-| `/topic random` — Post a discussion question | member | — |
+| `/topic random` — Post a discussion question | member | `category?` (text: si \| longevity \| mind \| space \| society \| philosophy \| science \| robotics \| future) — Only questions from this area |
 | `/topic list` — Monitored intelligence topics | member | — |
 | `/topic add` — Admin: add a monitored topic | admin | `slug` (text) — id, e.g. xenobots<br>`name` (text) — Display name<br>`keywords` (text) — Comma-separated keywords<br>`channel` (channel) — Destination channel<br>`family?` (text: si \| robotics \| longevity \| biotech \| neuro \| digital \| space \| quantum \| energy \| philosophy \| economics \| emerging) — Colour family |
 | `/topic remove` — Admin: remove a topic | admin | `slug` (text) — Topic |
@@ -662,6 +881,7 @@ Warn a member
 
 | Control | Where | Who |
 |---|---|---|
+| Remind me | Message Apps context menu. Opens a private delay form. | member with access to the original message |
 | Begin Verification · Read Community Rules · Explore Server Guide | #welcome, #verification | anyone |
 | Rules acknowledgement, challenge buttons, text-challenge modal | verification flow (ephemeral) | the member who started it (challenge IDs are user-bound) |
 | Interest / notification role menus | #roles and after verification | verified members; only template interest/notification roles are honoured |

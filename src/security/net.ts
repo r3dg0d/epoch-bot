@@ -122,7 +122,7 @@ function guardedLookup(allowPrivate: boolean): LookupFunction {
 }
 
 export interface FetchOptions extends UrlPolicy {
-  method?: 'GET' | 'POST';
+  method?: 'GET' | 'HEAD' | 'POST';
   headers?: Record<string, string>;
   body?: string;
   timeoutMs?: number;
@@ -151,7 +151,7 @@ export async function safeFetch(rawUrl: string, opts: FetchOptions = {}): Promis
     if ([301, 302, 303, 307, 308].includes(res.status) && res.headers.location) {
       if (hop >= maxRedirects) throw new HttpError(res.status, 'too many redirects');
       url = validateUrl(new URL(res.headers.location, url).toString(), opts);
-      if (res.status === 303) opts = { ...opts, method: 'GET' };
+      if (res.status === 303 && opts.method !== 'HEAD') opts = { ...opts, method: 'GET' };
       continue;
     }
     return res;
@@ -176,7 +176,7 @@ function requestOnce(url: URL, opts: FetchOptions): Promise<FetchResult> {
       },
       (res) => {
         let stream: Readable = res;
-        const enc = String(res.headers['content-encoding'] ?? '').toLowerCase();
+        const enc = opts.method === 'HEAD' ? '' : String(res.headers['content-encoding'] ?? '').toLowerCase();
         if (enc === 'gzip') stream = res.pipe(createGunzip());
         else if (enc === 'deflate') stream = res.pipe(createInflate());
         else if (enc === 'br') stream = res.pipe(createBrotliDecompress());

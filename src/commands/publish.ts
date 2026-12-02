@@ -10,6 +10,7 @@ import {
   type SlashCommandSubcommandBuilder,
 } from 'discord.js';
 import type { AppContext } from '../context.js';
+import { PUBLISH_WINDOW_MS } from '../reddit/protocol.js';
 import { handoffCode } from '../publishing/adapters.js';
 import { reviewCard } from '../publishing/render.js';
 import type { Link, Platform } from '../publishing/store.js';
@@ -109,33 +110,33 @@ export async function publicationAction(
       return reply(i, ok(ctx, `Draft #${id}: ${r.status}`, summary(r.deliveries)));
     }
     case 'discard': {
-      const done = await pub.discard(id);
-      if (done) audit(ctx, i.guildId, i.user.id, 'publish.discard', { draft: id });
-      return reply(i, done ? ok(ctx, `Draft #${id} discarded`) : warn(ctx, 'Already handled'));
+      try {
+        const done = await pub.discard(id);
+        if (done) audit(ctx, i.guildId, i.user.id, 'publish.discard', { draft: id });
+        return reply(i, done ? ok(ctx, `Draft #${id} discarded`) : warn(ctx, 'Already handled'));
+      } catch (err) {
+        return replyError(ctx, i, (err as Error).message);
+      }
     }
     case 'handoff': {
       const dl = pub.store.delivery(id, 'reddit');
       const secret = secretsFromEnv()[0];
-      if (!dl || dl.status !== 'awaiting-bridge' || !secret)
+      if (!dl || (dl.status !== 'awaiting-bridge' && dl.status !== 'unknown') || !secret)
         return replyError(ctx, i, 'This draft has no Reddit delivery waiting for EPOCH Bridge.');
-      const code = await handoffCode(
-        d,
-        ctx.settings.get(i.guildId).community.reddit.subreddit,
-        secret,
-        Date.now(),
-      );
-      audit(ctx, i.guildId, i.user.id, 'publish.handoff', { draft: id });
+      const now = Date.now();
+      const code = await handoffCode(d, ctx.settings.get(i.guildId).community.reddit.subreddit, secret, now);
+      if (!pub.store.recordRedditHandoff(id, d.version, now + PUBLISH_WINDOW_MS))
+        return replyError(ctx, i, 'This version of the draft is no longer awaiting a Reddit hand-off.');
+      audit(ctx, i.guildId, i.user.id, 'publish.handoff', { draft: id, version: d.version });
       return i.editReply({
         content: [
-          `**Reddit hand-off for draft #${id}** — valid for 24 hours, works once.`,
-          `In r/${ctx.settings.get(i.guildId).community.reddit.subreddit}, open the subreddit menu → **Publish EPOCH draft**, paste the code below and submit. EPOCH Bridge checks the signature, posts it, and reports back here.`,
-          '```',
-          code.length > 1800 ? `${code.slice(0, 1800)}` : code,
-          '```',
-          code.length > 1800 ? '*Code too long for one message: shorten the draft.*' : '',
-        ]
-          .filter(Boolean)
-          .join('\n'),
+          `**Reddit hand-off for draft #${id} · v${d.version}** — valid for 24 hours, works once.`,
+          `In r/${ctx.settings.get(i.guildId).community.reddit.subreddit}, open the subreddit menu → **Publish EPOCH draft**, paste the full code and submit. EPOCH Bridge posts it and reports back here.`,
+          ...(code.length <= 1600 ? ['```', code, '```'] : ['The full code is in the attached file.']),
+        ].join('\n'),
+        ...(code.length > 1600
+          ? { files: [{ attachment: Buffer.from(code), name: `reddit-draft-${id}.txt` }] }
+          : {}),
         embeds: [],
         components: [],
         allowedMentions: { parse: [] },

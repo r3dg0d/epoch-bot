@@ -5,6 +5,7 @@ import type { AppConfig } from '../configuration/schema.js';
 import type { SiGateway } from '../intelligence/gateway.js';
 import type { ResourceStore } from '../provisioning/store.js';
 import { fetchOk, safeFetch, type FetchOptions, type FetchResult } from '../security/net.js';
+import { WorkDrain } from '../services/drain.js';
 import type { Scheduler } from '../services/scheduler.js';
 import { Briefings } from './briefings.js';
 import { classify } from './classify.js';
@@ -25,6 +26,9 @@ export class IntelligenceService {
   readonly corrections: Corrections;
   private pollTimer: NodeJS.Timeout | null = null;
   private workTimer: NodeJS.Timeout | null = null;
+  private initialPoll: NodeJS.Timeout | null = null;
+  private background = new WorkDrain();
+  private stopping = false;
   private readonly startedAt = Date.now();
   private busy = { poll: false, work: false };
 
@@ -108,8 +112,13 @@ export class IntelligenceService {
             this.settings.intelligenceEnabled(s.guild_id) &&
             !this.settings.get(s.guild_id).intelligence.paused,
         );
-      for (const src of due) await this.pipeline.pollSource(src);
-      return due.length;
+      let polled = 0;
+      for (const src of due) {
+        if (this.stopping) break;
+        await this.pipeline.pollSource(src);
+        polled++;
+      }
+      return polled;
     } finally {
       this.busy.poll = false;
     }
@@ -119,31 +128,40 @@ export class IntelligenceService {
     if (this.busy.work) return 0;
     this.busy.work = true;
     try {
-      return await this.pipeline.runReady(this.cfg.intelligence.workerConcurrency * 5);
+      return await this.pipeline.runReady(this.cfg.intelligence.workerConcurrency * 5, () => !this.stopping);
     } finally {
       this.busy.work = false;
     }
   }
 
   start(): void {
+    if (this.pollTimer) return;
+    this.background = new WorkDrain();
+    this.stopping = false;
     const recovered = this.pipeline.recoverStale(0);
     if (recovered) this.log.info({ recovered }, 'recovered interrupted pipeline jobs');
-    this.pollTimer = setInterval(
-      () => void this.pollDue().catch((e: unknown) => this.log.error({ err: e }, 'poll loop error')),
-      60_000,
-    );
-    this.workTimer = setInterval(
-      () => void this.work().catch((e: unknown) => this.log.error({ err: e }, 'worker loop error')),
-      15_000,
-    );
-    this.pollTimer.unref();
-    this.workTimer.unref();
-    setTimeout(() => void this.pollDue().catch(() => undefined), 10_000).unref();
+    const poll = () =>
+      this.background.run(
+        () => this.pollDue(),
+        (err) => this.log.error({ err }, 'poll loop error'),
+      );
+    const work = () =>
+      this.background.run(
+        () => this.work(),
+        (err) => this.log.error({ err }, 'worker loop error'),
+      );
+    this.pollTimer = setInterval(poll, 60_000).unref();
+    this.workTimer = setInterval(work, 15_000).unref();
+    this.initialPoll = setTimeout(poll, 10_000).unref();
   }
 
-  stop(): void {
+  stop(): Promise<unknown> {
+    this.stopping = true;
     if (this.pollTimer) clearInterval(this.pollTimer);
     if (this.workTimer) clearInterval(this.workTimer);
+    if (this.initialPoll) clearTimeout(this.initialPoll);
+    this.pollTimer = this.workTimer = this.initialPoll = null;
+    return this.background.stop();
   }
 
   /** Manual scan: poll one or all sources now and process what was found. */

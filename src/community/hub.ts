@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 /**
  * CommunityHub: the Discord side of the community system. Owns the services and does every Discord
  * call for them through official bot APIs: sending/editing EPOCH's own messages, assigning the opt-in
@@ -7,6 +8,7 @@ import {
   ChannelType,
   InteractionType,
   PermissionFlagsBits,
+  SnowflakeUtil,
   type Client,
   type Guild,
   type GuildMember,
@@ -41,9 +43,15 @@ import { announcementDraft, breakthroughDraft, milestoneDraft } from '../publish
 import { reviewCard } from '../publishing/render.js';
 import { PublishingService } from '../publishing/service.js';
 import { PublicationStore, type Draft, type DraftInput, type Platform } from '../publishing/store.js';
-import { EVENT_PREFIX } from '../reddit/protocol.js';
+import { EVENT_PREFIX, parsePublishKey } from '../reddit/protocol.js';
 import { postNotification, safeThumbnail } from '../reddit/render.js';
-import { RedditService, safePermalink, secretsFromEnv, type RedditConfig } from '../reddit/service.js';
+import {
+  MAX_BACKLOG_MS,
+  RedditService,
+  safePermalink,
+  secretsFromEnv,
+  type RedditConfig,
+} from '../reddit/service.js';
 import type { Evidence } from '../research/evidence.js';
 import {
   EXPANSION_KIND,
@@ -193,7 +201,7 @@ export class CommunityHub {
   async send(
     guildId: string,
     channelKey: string,
-    payload: Payload,
+    payload: Payload & { nonce?: string; enforceNonce?: boolean },
   ): Promise<{ channelId: string; messageId: string } | null> {
     const id = this.store.channelId(guildId, channelKey);
     if (!id) return null;
@@ -760,8 +768,8 @@ export class CommunityHub {
       );
   }
 
-  async socialModel(guildId: string): Promise<SocialModel> {
-    const guild = await this.client.guilds.fetch(guildId);
+  socialModel(guild: Guild): SocialModel {
+    const guildId = guild.id;
     return {
       guildId,
       platforms: this.socials.all(guildId, { enabledOnly: true }),
@@ -787,7 +795,11 @@ export class CommunityHub {
   }
 
   async expansionPayload(guildId: string, publishedAt: number): Promise<Payload> {
-    return expansionAnnouncement(this.look(guildId), await this.socialModel(guildId), publishedAt);
+    return expansionAnnouncement(
+      this.look(guildId),
+      this.socialModel(await this.client.guilds.fetch(guildId)),
+      publishedAt,
+    );
   }
 
   private async messageAlive(guildId: string, channelId: string, messageId: string): Promise<boolean> {
@@ -1040,32 +1052,72 @@ export class CommunityHub {
       cfg,
       m.postedAt !== undefined ? { postedAt: m.postedAt } : {},
     );
-    if (!cfg.enabled) {
-      // Verify and record (as contact evidence) but never act while the integration is off, and do not leave
-      // raw signed messages lying in the staff channel: they would only expire there.
-      if (r.status === 'processed') this.reddit.mark(r.event.id, 'ignored', 'integration disabled');
-      await m.delete?.().catch(() => undefined);
-      return 'disabled';
-    }
-    let result: string = r.status;
     if (r.status === 'rejected') {
-      // Another installation of the app (e.g. the private playtest subreddit) shares the global secrets:
-      // its events are correctly rejected and recorded, but not worth a warning every 30 minutes.
       if (r.reason.startsWith('wrong subreddit'))
         this.log.debug({ reason: r.reason }, 'reddit bridge event rejected');
       else this.log.warn({ reason: r.reason }, 'reddit bridge event rejected');
     }
-    if (r.status === 'processed') {
-      try {
-        result = await this.applyBridgeEvent(m.guildId, r.event);
-      } catch (err) {
-        this.reddit.mark(r.event.id, 'failed', (err as Error).message.slice(0, 200));
-        this.log.warn({ err, type: r.event.type }, 'reddit bridge event failed');
-        result = 'failed';
-      }
-    }
+    // Receipt and validated payload are already committed. Discord history can now be cleared safely.
+    const result = r.status === 'queued' ? await this.processBridgeEvent(m.guildId, r.event.id) : r.status;
     await m.delete?.().catch(() => undefined);
-    return result;
+    return cfg.enabled ? result : 'disabled';
+  }
+
+  async drainBridgeInbox(guildId: string): Promise<void> {
+    for (const id of this.reddit.dueEvents(guildId)) await this.processBridgeEvent(guildId, id);
+  }
+
+  private async processBridgeEvent(guildId: string, eventId: string): Promise<string> {
+    return this.mutex.run(`reddit-event:${guildId}:${eventId}`, async () => {
+      const ev = this.reddit.queuedEvent(guildId, eventId);
+      if (!ev) return 'ignored';
+      const cfg = this.redditConfig(guildId);
+      if (this.clock() - ev.ts > MAX_BACKLOG_MS) {
+        this.reddit.finishEvent(guildId, eventId, 'failed', 'event expired before application');
+        return 'failed';
+      }
+      const why = !cfg.enabled ? 'integration disabled' : this.reddit.filter(ev, cfg);
+      if (why) {
+        this.reddit.finishEvent(guildId, eventId, 'ignored', why);
+        return 'ignored';
+      }
+      let result: string;
+      try {
+        result = await this.applyBridgeEvent(guildId, ev);
+        this.reddit.finishEvent(guildId, eventId, result === 'ignored' ? 'ignored' : 'processed');
+      } catch (err) {
+        this.reddit.retryEvent(guildId, eventId);
+        this.log.warn(
+          { err, type: ev.type, guildId, eventId },
+          'reddit bridge event retry scheduled or exhausted',
+        );
+        return 'pending';
+      }
+      // Posts have their own durable, rate-limited Discord delivery queue.
+      if (result === 'post' && ev.object)
+        await this.flushRedditNotifications(guildId, { [ev.object]: ev }).catch((err: unknown) =>
+          this.log.warn({ err, guildId }, 'reddit notification flush failed'),
+        );
+      return result;
+    });
+  }
+
+  /** Treat an already-deleted Discord message as success and retry transient deletion failures. */
+  private async removeRedditNotification(
+    guildId: string,
+    channelId: string,
+    messageId: string,
+  ): Promise<void> {
+    try {
+      const guild = await this.client.guilds.fetch(guildId);
+      const channel = await guild.channels.fetch(channelId);
+      if (!channel?.isTextBased()) return;
+      const m = await channel.messages.fetch(messageId);
+      if (m.author.id === this.client.user?.id) await m.delete();
+    } catch (err) {
+      const { code } = err as { code?: number };
+      if (code !== 10008 && code !== 10003) throw err;
+    }
   }
 
   private async applyBridgeEvent(
@@ -1084,22 +1136,21 @@ export class CommunityHub {
         return 'heartbeat';
       case 'reddit.community.snapshot':
         if (typeof ev.data.subscribers === 'number')
-          this.reddit.recordMetric(guildId, 'reddit', 'subscribers', ev.data.subscribers, 'epoch-bridge');
+          this.reddit.recordBridgeSnapshot(guildId, ev.data.subscribers, ev.ts);
         return 'snapshot';
       case 'reddit.post.created': {
         const cached = this.reddit.cachePost(guildId, ev, cfg.subreddit);
         if (!cached) {
-          this.reddit.mark(ev.id, 'ignored', 'unsafe permalink');
+          this.reddit.mark(guildId, ev.id, 'ignored', 'unsafe permalink');
           return 'ignored';
         }
-        await this.flushRedditNotifications(guildId, { [cached.post_id]: ev });
         return 'post';
       }
       case 'reddit.post.removed': {
         if (!ev.object) return 'ignored';
         const n = this.reddit.markRemoved(guildId, ev.object);
         // Quietly take the notification down; moderation details are never posted publicly.
-        if (n) await this.deleteOwn(guildId, n.channelId, n.messageId);
+        if (n) await this.removeRedditNotification(guildId, n.channelId, n.messageId);
         return 'removed';
       }
       case 'reddit.comment.created': {
@@ -1108,26 +1159,29 @@ export class CommunityHub {
         const parent = this.reddit.post(guildId, String(ev.data.postId));
         const url = safePermalink(String(ev.data.permalink), cfg.subreddit);
         if (!parent || parent.removed || !parent.title || !url) {
-          this.reddit.mark(ev.id, 'ignored', 'unknown or removed post');
+          this.reddit.mark(guildId, ev.id, 'ignored', 'unknown or removed post');
           return 'ignored';
         }
         if (!this.reddit.recordComment(guildId, ev.object, parent.post_id)) {
-          this.reddit.mark(ev.id, 'ignored', 'already seen or removed');
+          this.reddit.mark(guildId, ev.id, 'ignored', 'already seen or removed');
           return 'ignored';
         }
         if (this.reddit.commentNotificationsSince(guildId, this.clock() - 10 * 60_000) >= COMMENT_BURST) {
-          this.reddit.mark(ev.id, 'ignored', 'comment rate limit');
+          this.reddit.mark(guildId, ev.id, 'ignored', 'comment rate limit');
           return 'ignored';
         }
         const author =
           typeof ev.data.author === 'string' ? ev.data.author.replace(/[^A-Za-z0-9_-]/g, '') : '';
         const sent = await this.send(guildId, cfg.feedChannel, {
+          nonce: createHash('sha256').update(`${guildId}:${ev.id}`).digest('hex').slice(0, 24),
+          enforceNonce: true,
           content: `💬 New reply${author ? ` from **u/${author}**` : ''} in **${parent.title.replace(/[*_`~|>[\]()@<#:]/g, '').slice(0, 120)}**`,
           embeds: [],
           components: [{ type: 1, components: [{ type: 2, style: 5, label: 'View Comment', url }] }],
           allowedMentions: { parse: [] },
         });
-        if (sent) this.reddit.setCommentNotified(guildId, ev.object, sent.channelId, sent.messageId);
+        if (!sent) throw new Error('Reddit feed channel unavailable');
+        this.reddit.setCommentNotified(guildId, ev.object, sent.channelId, sent.messageId);
         return 'comment';
       }
       case 'reddit.comment.removed': {
@@ -1137,26 +1191,33 @@ export class CommunityHub {
           ev.object,
           typeof ev.data.postId === 'string' ? ev.data.postId : null,
         );
-        if (n) await this.deleteOwn(guildId, n.channelId, n.messageId);
+        if (n) await this.removeRedditNotification(guildId, n.channelId, n.messageId);
         return 'comment-removed';
       }
       case 'reddit.publication.receipt':
       case 'reddit.publication.failed': {
-        const [, draftId, createdAt] = String(ev.data.key).split(':');
-        const d = this.publishing.store.get(Number(draftId));
-        if (!d || String(d.createdAt) !== createdAt || d.guildId !== guildId) return 'ignored';
+        const key = parsePublishKey(String(ev.data.key));
+        if (!key || key.guildId !== guildId) return 'ignored';
+        const d = this.publishing.store.get(key.draftId);
+        if (!d || d.createdAt !== key.createdAt || d.guildId !== guildId) return 'ignored';
         const link =
           ev.type === 'reddit.publication.receipt'
             ? safePermalink(String(ev.data.permalink), cfg.subreddit)
             : null;
-        await this.publishing.receipt(
+        if (ev.type === 'reddit.publication.receipt' && (!link || !ev.object)) return 'ignored';
+        const accepted = await this.publishing.receipt(
           d.id,
-          'reddit',
+          key.version,
           ev.type === 'reddit.publication.receipt' && link && ev.object
             ? { ok: true, externalId: ev.object, externalUrl: link }
-            : { ok: false, error: String(ev.data.error ?? 'EPOCH Bridge could not publish the post') },
+            : {
+                ok: false,
+                error: String(ev.data.error ?? 'EPOCH Bridge could not publish the post'),
+                outcomeUnknown: ev.data.outcomeUnknown === true,
+              },
         );
-        return 'receipt';
+        if (!accepted) this.reddit.mark(guildId, ev.id, 'ignored', 'no matching approved Reddit delivery');
+        return accepted ? 'receipt' : 'ignored';
       }
     }
     return 'ignored';
@@ -1167,12 +1228,22 @@ export class CommunityHub {
     guildId: string,
     fresh: Record<string, Parameters<RedditService['filter']>[0]> = {},
   ): Promise<number> {
+    return this.mutex.run(`reddit-notify:${guildId}`, () =>
+      this.sendPendingRedditNotifications(guildId, fresh),
+    );
+  }
+
+  private async sendPendingRedditNotifications(
+    guildId: string,
+    fresh: Record<string, Parameters<RedditService['filter']>[0]>,
+  ): Promise<number> {
     const cfg = this.redditConfig(guildId);
     if (!cfg.enabled || !cfg.events.posts) return 0;
     const channelId = this.store.channelId(guildId, cfg.feedChannel);
     if (!channelId) return 0;
     let sent = 0;
     for (const p of this.reddit.pendingNotifications(guildId)) {
+      if (this.reddit.post(guildId, p.post_id)?.removed) continue;
       if (this.clock() - this.reddit.lastNotifiedAt(guildId) < cfg.minIntervalSeconds * 1000) break;
       const ev = fresh[p.post_id];
       const url = safePermalink(p.permalink, cfg.subreddit);
@@ -1204,42 +1275,68 @@ export class CommunityHub {
         break;
       }
       this.reddit.setNotified(guildId, p.post_id, out.channelId, out.messageId);
+      // A removal can set the tombstone while send() is waiting for Discord.
+      if (this.reddit.post(guildId, p.post_id)?.removed)
+        await this.deleteOwn(guildId, out.channelId, out.messageId);
       sent++;
     }
     return sent;
   }
 
-  /**
-   * Read Bridge messages that arrived while EPOCH could not see them (restart, host asleep, gateway loss).
-   * Oldest first, up to `max` messages back; idempotent (event ids) and each processed message is deleted.
-   */
+  /** Replay a bounded slice of the ingest channel, oldest first, from the last completed message. */
   async backfillBridge(guildId: string, max = 500): Promise<number> {
-    const id = this.store.channelId(guildId, this.redditConfig(guildId).ingestChannel);
-    if (!id) return 0;
-    const ch = await this.textChannel(guildId, id);
-    if (!ch) return 0;
-    const found: Message[] = [];
-    let before: string | undefined;
-    for (let scanned = 0; scanned < max; scanned += 100) {
-      const page = await ch.messages.fetch({ limit: 100, ...(before ? { before } : {}) }).catch(() => null);
-      if (!page?.size) break;
-      for (const m of page.values()) if (this.isBridgeMessage(m)) found.push(m);
-      before = page.last()?.id;
-      if (page.size < 100) break;
-    }
-    let n = 0;
-    for (const m of found.sort((a, b) => a.createdTimestamp - b.createdTimestamp)) {
-      await this.onBridgeMessage({
-        guildId,
-        channelId: m.channelId,
-        id: m.id,
-        content: m.content,
-        postedAt: m.createdTimestamp,
-        delete: () => m.delete(),
-      });
-      n++;
-    }
-    return n;
+    return this.mutex.run(`reddit-backfill:${guildId}`, async () => {
+      const id = this.store.channelId(guildId, this.redditConfig(guildId).ingestChannel);
+      if (!id || max < 1) return 0;
+      const timestamp = Math.max(Number(SnowflakeUtil.epoch), this.clock() - MAX_BACKLOG_MS - 1);
+      const floor = SnowflakeUtil.generate({ timestamp, workerId: 0n, processId: 0n, increment: 0n });
+      const saved = BigInt(this.reddit.backfillCursor(guildId, id) ?? floor);
+      let cursor = String(saved > floor ? saved : floor);
+      let count = 0;
+      let scanned = 0;
+      let oldestAgeMs: number | undefined;
+      try {
+        const guild = await this.client.guilds.fetch(guildId);
+        const ch = await guild.channels.fetch(id);
+        if (!ch?.isSendable()) throw new Error('Bridge ingest channel is unavailable');
+        while (scanned < max) {
+          const limit = Math.min(100, max - scanned);
+          const page = await ch.messages.fetch({ after: cursor, limit, cache: false });
+          // Discord returns results newest first. Compare snowflakes to order messages sent in the same ms.
+          const ordered = [...page.values()].sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
+          for (const m of ordered) {
+            if (this.isBridgeMessage(m)) {
+              oldestAgeMs ??= Math.max(0, this.clock() - m.createdTimestamp);
+              await this.onBridgeMessage({
+                guildId,
+                channelId: m.channelId,
+                id: m.id,
+                content: m.content,
+                postedAt: m.createdTimestamp,
+                delete: () => m.delete(),
+              });
+              count++;
+            }
+            this.reddit.advanceBackfillCursor(guildId, id, m.id);
+            cursor = m.id;
+            scanned++;
+          }
+          if (page.size < limit) break;
+        }
+      } catch (err) {
+        this.log.warn(
+          { err, guildId, channelId: id, cursor, scanned, oldestAgeMs },
+          'Bridge backfill interrupted',
+        );
+        throw err;
+      }
+      if (count || scanned === max)
+        this.log.info(
+          { guildId, channelId: id, count, scanned, oldestAgeMs, batchLimitReached: scanned === max },
+          'Bridge backlog scanned',
+        );
+      return count;
+    });
   }
 
   /** Integration health for the heartbeat file (read by the external watchdog). No secrets. */

@@ -30,6 +30,11 @@ export function runRetention(db: Database, cfg: AppConfig, now = Date.now()): Re
     now - 180 * DAY,
   ]);
   del('si_analysis_cache', 'DELETE FROM si_analysis_cache WHERE created_at < ?', [now - 90 * DAY]);
+  del(
+    'schedule_runs',
+    "DELETE FROM schedule_runs WHERE status NOT IN ('running', 'retry') AND finished_at < ?",
+    [now - 90 * DAY],
+  );
   del('ein_jobs', "DELETE FROM ein_jobs WHERE status IN ('done', 'dead') AND updated_at < ?", [
     now - 14 * DAY,
   ]);

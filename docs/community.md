@@ -329,3 +329,81 @@ exports; official Discord APIs only.
 6. Create recruitment invites per source (`/recruitment create`) and use them on each platform.
 7. Decide whether honorary contribution roles comply with the directories' policies before
    `/promotion configure milestone-roles:true`.
+
+
+## Observatory and research participation
+
+- Use `/observatory follow` to follow a technology or forecast question. Open `/observatory following` for updates
+  since your last visit, or add `days:7 page:2` to browse recent history. The **Follow** button on an open forecast
+  adds that question to your feed. Weekly DMs are off until you enable `/observatory digest enabled:true`.
+- Use `/predict propose` to suggest a yes/no question with a closing date, criteria, and public resolution source.
+  Moderators can refine, approve, or decline its review card. If the staff channel is unavailable, moderators
+  can retrieve the proposal with `/predict proposals` and `/predict proposal`.
+- Curators can use **Add evidence** or `/predict evidence` to attach a library item to an open question. Its
+  discussion thread receives the source link, evidence label, and the curator's explanation when the thread is
+  available. EPOCH also links selected published sources when they share a tracker and specific resolution
+  criteria terms. Automated links are capped at one per question per day and explain the match.
+- Moderators use `/predict inbox` to review closed questions oldest first. Select a question for the original
+  criteria, designated source, and evidence linked before or after close. Curators can add evidence while a
+  ruling is pending. Moderators record the ruling with `/predict resolve` or `/predict annul`.
+- Use `/predict postmortem` after resolution to see the outcome, deciding source, changes in the community median,
+  and linked evidence. `/predict scorecard` shows your private calibration once you have at least three resolved
+  forecasts.
+- Nominate a paper with `/reading-club nominate`. Curators can select it with `/reading-club open`, which starts
+  a discussion in the managed **research-papers** channel or forum and includes the source, a reading guide,
+  and prompts. See active discussions and nominations with `/reading-club list`.
+- **Related items** and `/research related` rank available library items by shared events, trackers, title
+  terms, and topics. Each result identifies the reason it appears. `/research saved` shows correction and
+  retraction flags, and `/research alerts enabled:true` adds those updates to the weekly DM.
+
+## Research and forecast tools
+
+| Task | Commands |
+| --- | --- |
+| Check forecast criteria for measurable thresholds, conflicting deadlines, and unstable sources | Run `/predict checkup` before submitting. `/predict propose` shows the author the suggested clarifications and adds the same checks to the moderator review card. Use `/predict my-proposal` to revise a pending proposal. |
+| Monitor a project page, schedule, or release log | Curators use `/research-tools watch` to choose a public HTTPS page, alert channel, and optional starting phrase. The first successful fetch records a baseline. Alerts include the changed text and both observation times. Use `watches` to check status and `unwatch` to remove it. |
+| Share a public Observatory snapshot | Moderators use `/research-tools snapshot` with tracker slugs, resolved forecast IDs, or both. Review the private HTML attachment, then share the file or host it as a static page. |
+| Try archived forecasts | Use `/forecast-practice next`, then `/forecast-practice answer` to reveal the outcome, deciding source, and your Brier score. `/forecast-practice scores` shows your practice average. |
+| Prioritize research coverage | Curators use `/research-tools coverage` to see quiet topics and trackers, single-source topics, and items without identified primary evidence. Use the topic and tracker cursors to continue through the results. |
+| Repair saved research links | EPOCH checks saved archive links weekly. Curators can run `/research-tools check-link` or inspect `/research-tools links`. `/research-tools repair-link` applies a verified DOI or registry URL and records the original. |
+
+## Member tools
+
+- `/catch-up` privately highlights likely decisions, questions, and shared links from the latest 100 messages in
+  the opted-in channel. It uses the time of your previous catch-up or a lookback you can set on the first run.
+  An admin opts a channel in through `/staff-tools channel` with the **catch-up** tool.
+- `/project post`, `list`, `show`, `milestone`, and `close` manage the project board. Projects are visible to
+  server members. The project owner or a moderator can add milestones or archive it.
+- Run `/event-recap template` for a structure. After the scheduled Discord event ends, its host or a moderator
+  uses `/event-recap post` inside the discussion thread. Members with access to the thread can find the post
+  through `/event-recap find` and the event ID or link.
+- Staff configure interest paths with `/start-here set`. After verification, members can choose a path with
+  `/start-here paths` and `/start-here choose`.
+- Thread owners and moderators can use `/question-queue mark`, `accept`, or `reopen` in a discussion thread.
+  Members use `/question-queue open` for threads they can access and `/question-queue status` to find an accepted answer.
+  Admins can opt into either the **project-roundup** or **question-roundup** with `/staff-tools channel`.
+- Use `/introductions profile` to opt in and `/introductions match` to request a match. Requests appear in
+  `/introductions inbox`. The other member must accept before either identity appears. Use `/introductions leave`
+  to withdraw.
+- Propose a sourced definition with `/glossary propose`. Curators review it with `/glossary queue` and
+  `/glossary decide`. Members can look up approved definitions with `/define`.
+- Check an appeal with `/appeal-status mine`. Staff can mark a received appeal under review with
+  `/appeal-status reviewing` and use the existing moderation review queue for decisions.
+- Open **Apps → Remind me** on a Discord message and enter a delay such as `30m` or `4h`. EPOCH checks your
+  message access again at delivery. `/reminders list` shows delivery status, and `/reminders cancel` cancels a
+  pending reminder.
+- `/my-data export` returns your personal JSON for this server. `/my-data clear` with confirmation clears your
+  saves, subscriptions, follows, introduction profile, reminders, and other preferences. Submitted forecasts and
+  scores are retained.
+
+## Staff controls
+
+- Use `/staff-tools doctor` to check posting, public thread creation, channel history, or role assignment.
+  Run `/staff-tools preview-layout`, `preview-announcement`, or `preview-digest` in a staff channel to see the
+  draft there before publishing.
+- Both partner servers use `/exchange configure` to select what they share and receive. A moderator submits a
+  selected reading-club pick, open forecast, or research item with `/exchange submit`. The receiving moderators
+  review the saved preview in `/exchange inbox` and approve or decline with `/exchange decide`. If Discord leaves delivery uncertain, use `/exchange reconcile` after checking the original feed.
+- Use `/features status` for channel and permission prerequisites and `/features set` to pause or resume
+  research, forecasts, and the community tools listed above. Existing servers start with all three switches
+  enabled. Watchers, catch-up channels, roundups, exchange partners, and member DMs still require setup or opt-in.

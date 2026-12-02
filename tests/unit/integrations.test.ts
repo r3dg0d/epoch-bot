@@ -211,7 +211,7 @@ describe('Reddit event ingestion', () => {
   it('accepts a valid event once and records duplicates without re-processing', async () => {
     const { r, env } = svc();
     const e = await envelope(event());
-    expect((await r.ingest(G, e, redditCfg)).status).toBe('processed');
+    expect((await r.ingest(G, e, redditCfg)).status).toBe('queued');
     expect(await r.ingest(G, e, redditCfg)).toMatchObject({ status: 'ignored', reason: 'duplicate' });
     expect(
       env.db.get<{ attempts: number }>('SELECT attempts FROM reddit_events WHERE event_id = ?', [event().id])!
@@ -356,6 +356,7 @@ function harness(opts: { bluesky?: () => BlueskyClient | null } = {}) {
   const channel = (id: string) => ({
     id,
     isSendable: () => true,
+    isTextBased: () => true,
     send: (payload: unknown) => {
       const mid = `msg-${sent.length + 1}`;
       sent.push({ channelId: id, payload, id: mid });
@@ -402,6 +403,7 @@ function harness(opts: { bluesky?: () => BlueskyClient | null } = {}) {
     client as never,
     nullLogger,
     new KeyedMutex(),
+    () => T0,
   );
   if (opts.bluesky) hub.blueskyClient = opts.bluesky;
   hub.seed(G);
@@ -417,7 +419,7 @@ describe('EPOCH Bridge → Discord (mocked client)', () => {
     guildId: G,
     channelId: 'BOT-STATUS',
     id: `m-${e.id}`,
-    content: await envelope({ ...e, ts: Date.now() }, SECRET, Date.now()),
+    content: await envelope(e),
     delete: () => {
       del.push(`m-${e.id}`);
       return Promise.resolve();
@@ -656,14 +658,14 @@ describe('cross-platform publishing', () => {
     if (!('draft' in r)) throw new Error('expected draft');
     expect((await svc.approve(r.draft.id, 1, ADMIN)).status).toBe('partial');
     expect(
-      await svc.receipt(r.draft.id, 'reddit', {
+      await svc.receipt(r.draft.id, r.draft.version, {
         ok: true,
         externalId: 't3_q',
         externalUrl: 'https://www.reddit.com/r/x',
       }),
     ).toBe(true);
     expect(
-      await svc.receipt(r.draft.id, 'reddit', {
+      await svc.receipt(r.draft.id, r.draft.version, {
         ok: true,
         externalId: 't3_q2',
         externalUrl: 'https://www.reddit.com/r/y',
@@ -799,6 +801,7 @@ describe('Reddit adapter', () => {
   it('is off unless enabled and configured, hands off to a moderator without an endpoint, and signs requests', async () => {
     const d = {
       id: 9,
+      version: 1,
       guildId: G,
       createdAt: T0,
       title: 'Title',

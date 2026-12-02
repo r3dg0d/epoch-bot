@@ -182,6 +182,7 @@ export const redditAdminCommand: Command = {
             .setName('filter')
             .setDescription('Only these receipts')
             .addChoices(
+              { name: 'pending', value: 'pending' },
               { name: 'processed', value: 'processed' },
               { name: 'ignored (incl. duplicates)', value: 'ignored' },
               { name: 'rejected', value: 'rejected' },
@@ -334,7 +335,7 @@ export const redditAdminCommand: Command = {
     field(
       e,
       'Events (24 h)',
-      `processed ${k.processed} · ignored ${k.ignored} · duplicates ${k.duplicates} · rejected ${k.rejected} · failed ${k.failed}${h.lastRejection ? `\nLast rejection: ${sanitizeInline(h.lastRejection.reason)} ${relTime(h.lastRejection.at)}` : ''}`,
+      `pending ${k.pending} · processed ${k.processed} · ignored ${k.ignored} · duplicates ${k.duplicates} · rejected ${k.rejected} · failed ${k.failed}${h.lastRejection ? `\nLast rejection: ${sanitizeInline(h.lastRejection.reason)} ${relTime(h.lastRejection.at)}` : ''}`,
     );
     return reply(i, e);
   },
@@ -362,7 +363,7 @@ async function test(ctx: AppContext, i: I) {
     now,
   );
   const r = await ctx.community.reddit.ingest(gid, env, { ...c, enabled: true });
-  ctx.db.run("DELETE FROM reddit_events WHERE event_id LIKE 'test.event:%'");
+  ctx.db.run('DELETE FROM reddit_events WHERE guild_id = ? AND event_id = ?', [gid, `test.event:${now}`]);
   const sample = postNotification({
     subreddit: c.subreddit,
     title: 'Example: a new discussion in the subreddit',
@@ -376,7 +377,7 @@ async function test(ctx: AppContext, i: I) {
     nsfw: false,
   });
   return i.reply({
-    content: `Signature round-trip: **${r.status === 'processed' ? 'ok' : `failed (${r.reason})`}**. Preview of a notification (not posted):`,
+    content: `Signature round-trip: **${r.status === 'queued' ? 'ok' : `failed (${r.reason})`}**. Preview of a notification (not posted):`,
     embeds: sample.embeds,
     components: sample.components,
     flags: MessageFlags.Ephemeral,

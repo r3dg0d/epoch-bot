@@ -1,3 +1,4 @@
+import { forecastCheckup } from '../features/forecastTools.js';
 /**
  * /observatory — the EPOCH Observatory: a front end over the Intelligence Network's research trackers
  * (status from sourced developments, evidence mix, limitations) and the community forecasts tied to them.
@@ -21,13 +22,25 @@ import {
   technology,
   timeline,
 } from '../forecast/observatory.js';
+import { parseCloseDate } from '../forecast/community.js';
+import {
+  attachForecastEvidence,
+  evidenceLine,
+  followingView,
+  postmortem,
+  proposalCard,
+  scorecard,
+  sourceAddress,
+  updateProposalReview,
+} from '../forecast/communityViews.js';
+import { reviewResolution, showResolutionInbox } from '../forecast/resolutionInbox.js';
 import { leaderboardView } from '../forecast/render.js';
 import { UNINFORMED_BRIER } from '../forecast/scoring.js';
 import { validateUrl } from '../community/socials.js';
 import { atLeast } from '../security/authz.js';
 import { relTime, sanitizeInline, truncate } from '../services/embeds.js';
 import type { Command } from './types.js';
-import { audit, ok, reply, replyError } from './util.js';
+import { audit, defer, ok, reply, replyError } from './util.js';
 
 const trackerOpt = (required: boolean) => (o: SlashCommandStringOption) =>
   o.setName('technology').setDescription('Technology tracker').setRequired(required).setAutocomplete(true);
@@ -44,6 +57,11 @@ async function trackerChoices(ctx: AppContext, i: AutocompleteInteraction<'cache
       .map((t) => ({ name: t.name, value: t.slug })),
   );
 }
+
+const followOptions = (s: SlashCommandSubcommandBuilder) =>
+  s
+    .addStringOption(trackerOpt(false))
+    .addIntegerOption((o) => o.setName('question').setDescription('Forecast question number').setMinValue(1));
 
 export const observatoryCommand: Command = {
   data: new SlashCommandBuilder()
@@ -63,10 +81,84 @@ export const observatoryCommand: Command = {
         .setDescription('Documented developments over time')
         .addStringOption(trackerOpt(true)),
     )
+    .addSubcommand((s) =>
+      followOptions(s.setName('follow').setDescription('Follow a technology or forecast')),
+    )
+    .addSubcommand((s) =>
+      followOptions(s.setName('unfollow').setDescription('Unfollow a technology or forecast')),
+    )
+    .addSubcommand((s) =>
+      s
+        .setName('following')
+        .setDescription('Your personal feed and updates since your last visit')
+        .addIntegerOption((o) =>
+          o.setName('days').setDescription('Review this many recent days').setMinValue(1).setMaxValue(30),
+        )
+        .addIntegerOption((o) =>
+          o.setName('page').setDescription('Page of recent history').setMinValue(1).setMaxValue(50),
+        ),
+    )
+    .addSubcommand((s) =>
+      s
+        .setName('digest')
+        .setDescription('Set weekly direct messages for your followed items')
+        .addBooleanOption((o) => o.setName('enabled').setDescription('Send a weekly DM').setRequired(true)),
+    )
     .toJSON(),
   autocomplete: trackerChoices,
   async execute(ctx, i) {
     const sub = i.options.getSubcommand();
+    if (sub === 'following') {
+      const through = Date.now();
+      const page = i.options.getInteger('page') ?? 1;
+      const days = i.options.getInteger('days') ?? (page > 1 ? 7 : undefined);
+      await reply(i, followingView(ctx, i.guildId, i.user.id, through, days, page));
+      if (!days) ctx.following.markViewed(i.guildId, i.user.id, through);
+      return;
+    }
+    if (sub === 'digest') {
+      const enabled = i.options.getBoolean('enabled', true);
+      ctx.following.setDigest(i.guildId, i.user.id, 'follow', enabled);
+      return reply(
+        i,
+        ok(
+          ctx,
+          'Weekly Observatory digest',
+          enabled ? 'On. Updates arrive by DM on weeks with activity.' : 'Off.',
+        ),
+      );
+    }
+    if (sub === 'follow' || sub === 'unfollow') {
+      const technology = i.options.getString('technology');
+      const question = i.options.getInteger('question');
+      if (!!technology === !!question)
+        return replyError(ctx, i, 'Choose one technology or one forecast question.');
+      const kind = technology ? 'technology' : 'question';
+      const subject = technology ?? String(question);
+      try {
+        if (sub === 'follow' && technology) ctx.intelligence.pipeline.trackers.ensure(i.guildId);
+        const changed =
+          sub === 'follow'
+            ? ctx.following.follow(i.guildId, i.user.id, kind, subject)
+            : ctx.following.unfollow(i.guildId, i.user.id, kind, subject);
+        return reply(
+          i,
+          ok(
+            ctx,
+            sub === 'follow'
+              ? changed
+                ? 'Following'
+                : 'Already following'
+              : changed
+                ? 'Unfollowed'
+                : 'Follow already removed',
+            'Use `/observatory following` to see your feed.',
+          ),
+        );
+      } catch (err) {
+        return replyError(ctx, i, (err as Error).message);
+      }
+    }
     const v =
       sub === 'overview'
         ? overview(ctx, i.guildId)
@@ -80,14 +172,7 @@ export const observatoryCommand: Command = {
 
 // ── /predict ─────────────────────────────────────────────────────────────────
 
-/** "2030-01-01" or "2030-01-01 18:00" → epoch ms (UTC). */
-export function parseCloseDate(raw: string): number | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?$/.exec(raw.trim());
-  if (!m) return null;
-  const t = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4] ?? 23), Number(m[5] ?? 59));
-  const d = new Date(t);
-  return d.getUTCMonth() === Number(m[2]) - 1 && d.getUTCDate() === Number(m[3]) ? t : null;
-}
+export { parseCloseDate } from '../forecast/community.js';
 
 const qid = (s: SlashCommandSubcommandBuilder) =>
   s.addIntegerOption((o) =>
@@ -143,7 +228,10 @@ export const predictCommand: Command = {
             .setDescription('Close date, YYYY-MM-DD (UTC end of day) or YYYY-MM-DD HH:MM')
             .setRequired(true),
         )
-        .addStringOption(trackerOpt(false)),
+        .addStringOption(trackerOpt(false))
+        .addStringOption((o) =>
+          o.setName('reference').setDescription('Designated HTTPS resolution source').setMaxLength(512),
+        ),
     )
     .addSubcommand((s) =>
       qid(s.setName('post').setDescription('[Staff] Post an existing question card (in #predictions)')),
@@ -173,6 +261,106 @@ export const predictCommand: Command = {
           .setDescription('[Staff] Void a question that cannot be resolved fairly (unscored)'),
       ).addStringOption((o) => o.setName('reason').setDescription('Why').setRequired(true).setMaxLength(300)),
     )
+    .addSubcommand((s) =>
+      s
+        .setName('propose')
+        .setDescription('Submit a forecast question for staff review')
+        .addStringOption((o) =>
+          o
+            .setName('question')
+            .setDescription('Yes/no question')
+            .setRequired(true)
+            .setMinLength(10)
+            .setMaxLength(200),
+        )
+        .addStringOption((o) =>
+          o
+            .setName('criteria')
+            .setDescription('Exactly what counts as YES')
+            .setRequired(true)
+            .setMinLength(20)
+            .setMaxLength(1000),
+        )
+        .addStringOption((o) =>
+          o
+            .setName('source')
+            .setDescription('Public HTTPS resolution source')
+            .setRequired(true)
+            .setMaxLength(512),
+        )
+        .addStringOption((o) =>
+          o.setName('closes').setDescription('YYYY-MM-DD or YYYY-MM-DD HH:MM (UTC)').setRequired(true),
+        )
+        .addStringOption(trackerOpt(false)),
+    )
+    .addSubcommand((s) =>
+      s
+        .setName('checkup')
+        .setDescription('Check draft resolution criteria before submitting')
+        .addStringOption((o) =>
+          o
+            .setName('criteria')
+            .setDescription('Draft resolution criteria')
+            .setRequired(true)
+            .setMaxLength(1000),
+        )
+        .addStringOption((o) =>
+          o.setName('closes').setDescription('YYYY-MM-DD or YYYY-MM-DD HH:MM (UTC)').setRequired(true),
+        )
+        .addStringOption((o) => o.setName('source').setDescription('Deciding source').setMaxLength(512)),
+    )
+    .addSubcommand((s) => s.setName('proposals').setDescription('[Staff] List pending forecast proposals'))
+    .addSubcommand((s) =>
+      s
+        .setName('proposal')
+        .setDescription('[Staff] Open a forecast proposal review card')
+        .addIntegerOption((o) =>
+          o.setName('id').setDescription('Proposal number').setMinValue(1).setRequired(true),
+        ),
+    )
+    .addSubcommand((s) =>
+      s
+        .setName('my-proposal')
+        .setDescription('Review or revise a forecast proposal you submitted')
+        .addIntegerOption((o) =>
+          o.setName('id').setDescription('Proposal number').setMinValue(1).setRequired(true),
+        ),
+    )
+    .addSubcommand((s) =>
+      qid(s.setName('evidence').setDescription('[Curator] Attach evidence to an open or unresolved forecast'))
+        .addIntegerOption((o) =>
+          o.setName('item').setDescription('Research item number').setMinValue(1).setRequired(true),
+        )
+        .addStringOption((o) =>
+          o
+            .setName('rationale')
+            .setDescription('How the evidence bears on the criteria')
+            .setMinLength(10)
+            .setMaxLength(360)
+            .setRequired(true),
+        ),
+    )
+    .addSubcommand((s) =>
+      qid(s.setName('postmortem').setDescription('Review a resolved forecast and its evidence')),
+    )
+    .addSubcommand((s) =>
+      s.setName('scorecard').setDescription('Your private forecast calibration scorecard'),
+    )
+    .addSubcommand((s) =>
+      s
+        .setName('inbox')
+        .setDescription('[Staff] Review forecasts awaiting resolution')
+        .addIntegerOption((o) =>
+          o.setName('question').setDescription('Open one closed forecast').setMinValue(1),
+        )
+        .addIntegerOption((o) =>
+          o
+            .setName('page')
+            .setDescription('Inbox page or evidence page for one question')
+            .setMinValue(1)
+            .setMaxValue(1000),
+        ),
+    )
     .toJSON(),
   autocomplete: trackerChoices,
   async execute(ctx, i, who) {
@@ -186,6 +374,98 @@ export const predictCommand: Command = {
     };
     try {
       switch (sub) {
+        case 'inbox': {
+          if (!atLeast(who.level, 'moderator'))
+            return replyError(ctx, i, 'Only moderators can open the resolution inbox.');
+          const id = i.options.getInteger('question');
+          const page = i.options.getInteger('page') ?? 1;
+          return id === null ? showResolutionInbox(ctx, i, page) : reviewResolution(ctx, i, id, page);
+        }
+        case 'scorecard':
+          return reply(i, scorecard(ctx, gid, i.user.id));
+        case 'postmortem': {
+          const q = getQ();
+          if (!q || q.status !== 'resolved') return replyError(ctx, i, 'Choose a resolved forecast.');
+          return reply(i, postmortem(ctx, q));
+        }
+        case 'evidence':
+          if (!atLeast(who.level, 'curator')) return replyError(ctx, i, 'Only curators can add evidence.');
+          return attachForecastEvidence(
+            ctx,
+            i,
+            i.options.getInteger('question', true),
+            i.options.getInteger('item', true),
+            i.options.getString('rationale', true),
+          );
+        case 'checkup': {
+          const closeAt = parseCloseDate(i.options.getString('closes', true));
+          if (closeAt === null) return replyError(ctx, i, 'Use YYYY-MM-DD or YYYY-MM-DD HH:MM (UTC).');
+          const findings = forecastCheckup(
+            i.options.getString('criteria', true),
+            closeAt,
+            i.options.getString('source'),
+          );
+          return reply(
+            i,
+            ok(
+              ctx,
+              'Forecast criteria checkup',
+              findings.map((r) => `• ${sanitizeInline(r)}`).join('\n') ||
+                'The automatic checks found no obvious issues. Staff will still review the criteria.',
+            ),
+          );
+        }
+        case 'propose': {
+          const closeAt = parseCloseDate(i.options.getString('closes', true));
+          if (closeAt === null) return replyError(ctx, i, 'Use YYYY-MM-DD or YYYY-MM-DD HH:MM (UTC).');
+          await defer(i);
+          const p = ctx.forecastCommunity.propose(gid, i.user.id, {
+            title: sanitizeInline(i.options.getString('question', true)),
+            criteria: sanitizeInline(i.options.getString('criteria', true)),
+            source: i.options.getString('source', true),
+            closeAt,
+            tracker: i.options.getString('technology'),
+          });
+          const posted = await updateProposalReview(ctx, p);
+          const checks = forecastCheckup(p.criteria, p.close_at, p.source);
+          return reply(
+            i,
+            ok(
+              ctx,
+              `Proposal #${p.id} submitted`,
+              (posted ? 'Staff received the review card.' : 'Staff can find it with `/predict proposals`.') +
+                (checks.length
+                  ? '\n\n**Clarifications to consider**\n' +
+                    checks.map((r) => `• ${sanitizeInline(r)}`).join('\n')
+                  : '') +
+                '\n\nUse `/predict my-proposal` to review or revise your pending proposal.',
+            ),
+          );
+        }
+        case 'proposals':
+          if (!atLeast(who.level, 'moderator'))
+            return replyError(ctx, i, 'Only moderators can review proposals.');
+          return reply(
+            i,
+            ok(
+              ctx,
+              'Pending forecast proposals',
+              ctx.forecastCommunity
+                .proposals(gid)
+                .map((p) => `**#${p.id}** · ${truncate(sanitizeInline(p.title), 150)}`)
+                .join('\n') || 'No proposals awaiting review.',
+            ).setFooter({ text: 'Open a review card with /predict proposal.' }),
+          );
+        case 'my-proposal':
+        case 'proposal': {
+          const staff = sub === 'proposal' && atLeast(who.level, 'moderator');
+          if (sub === 'proposal' && !staff)
+            return replyError(ctx, i, 'Only moderators can review proposals.');
+          const p = ctx.forecastCommunity.proposal(gid, i.options.getInteger('id', true));
+          if (!p || (!staff && p.proposed_by !== i.user.id)) return replyError(ctx, i, 'Unknown proposal.');
+          const { embed, controls } = proposalCard(ctx, p, staff);
+          return reply(i, embed, { components: controls });
+        }
         case 'list': {
           const tracker = i.options.getString('technology');
           const qs = fc.list(gid, { status: ['open'], ...(tracker ? { tracker } : {}), limit: 15 });
@@ -208,7 +488,28 @@ export const predictCommand: Command = {
         case 'view': {
           const q = getQ();
           if (!q) return replyError(ctx, i, 'Unknown question.');
-          return i.reply({ ...card(ctx, q), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+          const view = card(ctx, q);
+          const evidence = ctx.forecastCommunity.evidence(gid, q.id, 3);
+          const related = evidence.length
+            ? [
+                ok(
+                  ctx,
+                  'Evidence linked to this question',
+                  evidence
+                    .map(
+                      (ev) =>
+                        `${evidenceLine(ev)}\n${sourceAddress(ev.url)}\n${sanitizeInline(ev.rationale)}`,
+                    )
+                    .join('\n'),
+                ).toJSON(),
+              ]
+            : [];
+          return i.reply({
+            ...view,
+            embeds: [...view.embeds, ...related],
+            flags: MessageFlags.Ephemeral,
+            allowedMentions: { parse: [] },
+          });
         }
         case 'make': {
           const q = getQ();
@@ -219,6 +520,7 @@ export const predictCommand: Command = {
           const p = i.options.getInteger('probability', true) / 100;
           const r = fc.predict(q.id, i.user.id, p);
           if (!r.ok) return replyError(ctx, i, r.reason);
+          await i.deferReply({ flags: MessageFlags.Ephemeral });
           await refreshCard(ctx, q);
           return reply(
             i,
@@ -272,12 +574,14 @@ export const predictCommand: Command = {
         const tracker = i.options.getString('technology');
         if (tracker && !ctx.intelligence.pipeline.trackers.get(gid, tracker))
           return replyError(ctx, i, 'Unknown technology.');
+        const reference = i.options.getString('reference');
         const q = fc.create(gid, {
           title: sanitizeInline(i.options.getString('question', true)),
           criteria: sanitizeInline(i.options.getString('criteria', true)),
           closeAt,
           trackerSlug: tracker,
           createdBy: i.user.id,
+          ...(reference ? { criteriaSource: validateUrl(reference) } : {}),
         });
         audit(ctx, gid, i.user.id, 'forecast.create', { question: q.id, tracker });
         await i.deferReply({ flags: MessageFlags.Ephemeral });
@@ -297,6 +601,7 @@ export const predictCommand: Command = {
       if (!q) return replyError(ctx, i, 'Unknown question.');
       if (sub === 'post') {
         if (q.status !== 'open') return replyError(ctx, i, 'Only open questions can be posted.');
+        await i.deferReply({ flags: MessageFlags.Ephemeral });
         if (
           q.channel_id &&
           q.message_id &&
@@ -307,7 +612,6 @@ export const predictCommand: Command = {
             i,
             `Already posted: https://discord.com/channels/${gid}/${q.channel_id}/${q.message_id}`,
           );
-        await i.deferReply({ flags: MessageFlags.Ephemeral });
         const posted = await publishQuestion(ctx, q, i.channelId);
         if (!posted) return replyError(ctx, i, 'No channel was available to post it in.');
         audit(ctx, gid, i.user.id, 'forecast.post', { question: q.id });
@@ -332,11 +636,13 @@ export const predictCommand: Command = {
         );
         if (!r.ok) return replyError(ctx, i, r.reason);
         audit(ctx, gid, i.user.id, 'forecast.resolve', { question: q.id, outcome, source });
+        await i.deferReply({ flags: MessageFlags.Ephemeral });
         await refreshCard(ctx, q);
         await notifyThread(
           ctx,
           q,
-          `**Resolved: ${outcome ? 'YES' : 'NO'}** — source: <${source}>. ${r.scored} forecaster(s) scored; see \`/predict leaderboard\`.`,
+          `**Resolved: ${outcome ? 'YES' : 'NO'}** · ${r.scored} forecaster(s) scored.`,
+          postmortem(ctx, fc.get(q.id)!),
         );
         return reply(
           i,
@@ -351,6 +657,7 @@ export const predictCommand: Command = {
         if (!fc.annul(q.id, i.user.id, sanitizeInline(i.options.getString('reason', true))))
           return replyError(ctx, i, 'This question is already settled.');
         audit(ctx, gid, i.user.id, 'forecast.annul', { question: q.id });
+        await i.deferReply({ flags: MessageFlags.Ephemeral });
         await refreshCard(ctx, q);
         await notifyThread(
           ctx,

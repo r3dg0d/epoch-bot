@@ -182,8 +182,25 @@ export const COMMAND_LEVELS: Record<string, Level> = {
   // Forecasts: members predict; staff create/resolve/annul (re-checked in the command)
   'predict.create': 'moderator',
   'predict.resolve': 'moderator',
+  'predict.inbox': 'moderator',
   'predict.annul': 'moderator',
   'predict.post': 'moderator',
+  'predict.proposals': 'moderator',
+  'predict.proposal': 'moderator',
+  'predict.evidence': 'curator',
+  'reading-club.open': 'curator',
+  'research-tools': 'curator',
+  'research-tools.snapshot': 'moderator',
+  'staff-tools': 'moderator',
+  'staff-tools.channel': 'admin',
+  'staff-tools.preview-layout': 'admin',
+  'start-here.set': 'moderator',
+  'glossary.queue': 'curator',
+  'glossary.decide': 'curator',
+  'appeal-status.reviewing': 'moderator',
+  features: 'admin',
+  exchange: 'moderator',
+  'exchange.configure': 'admin',
 };
 
 export function requiredLevel(command: string, sub?: string | null): Level {
