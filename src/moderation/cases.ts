@@ -63,7 +63,12 @@ const toCase = (r: CaseRow): ModCase => ({
 export type EscalationDecision =
   | { action: 'none' }
   | { action: 'timeout'; durationMinutes: number; warnings: number }
-  | { action: 'review'; warnings: number };
+  | { action: 'review'; warnings: number }
+  /** A heavier step EPOCH never applies on its own: staff confirm it from the review queue. */
+  | { action: 'propose'; proposed: ProposedAction; warnings: number };
+
+export type ProposedAction = 'detain' | 'kick' | 'ban';
+export type EscalationStep = AppConfig['moderation']['escalation'][number];
 
 /** Persistent, per-guild numbered moderation cases. */
 export class CaseStore {
@@ -165,7 +170,55 @@ export function escalationFor(
   if (!step) return { action: 'none' };
   if (step.action === 'timeout')
     return { action: 'timeout', durationMinutes: step.durationMinutes ?? 60, warnings };
-  return { action: 'review', warnings };
+  if (step.action === 'review') return { action: 'review', warnings };
+  return { action: 'propose', proposed: step.action, warnings };
+}
+
+const STEP_ACTIONS = ['timeout', 'review', 'detain', 'kick', 'ban'] as const;
+
+/**
+ * Parse a ladder like "3:timeout:60, 5:detain, 8:ban" (warnings:action[:minutes]).
+ * Returns the steps sorted by warning count, or an error message.
+ */
+export function parseLadder(input: string): EscalationStep[] | string {
+  const steps: EscalationStep[] = [];
+  for (const raw of input
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)) {
+    const [w, a, m] = raw.split(':').map((s) => s.trim().toLowerCase());
+    const warnings = Number(w);
+    if (!Number.isInteger(warnings) || warnings < 1 || warnings > 100)
+      return `“${raw}”: the warning count must be a whole number from 1 to 100.`;
+    const action = STEP_ACTIONS.find((x) => x === a);
+    if (!action) return `“${raw}”: the action must be one of ${STEP_ACTIONS.join(', ')}.`;
+    if (steps.some((s) => s.warnings === warnings)) return `Two steps use ${warnings} warnings.`;
+    if (action === 'timeout') {
+      const minutes = m === undefined ? 60 : Number(m);
+      if (!Number.isInteger(minutes) || minutes < 1 || minutes > 40_320)
+        return `“${raw}”: timeout minutes must be from 1 to 40320 (28 days).`;
+      steps.push({ warnings, action, durationMinutes: minutes });
+    } else {
+      if (m !== undefined) return `“${raw}”: only timeouts take a duration.`;
+      steps.push({ warnings, action });
+    }
+  }
+  if (!steps.length) return 'Give at least one step, e.g. `3:timeout:60, 5:detain`.';
+  if (steps.length > 10) return 'At most 10 steps.';
+  return steps.sort((a, b) => a.warnings - b.warnings);
+}
+
+export function describeLadder(steps: readonly EscalationStep[]): string {
+  return [...steps]
+    .sort((a, b) => a.warnings - b.warnings)
+    .map((s) =>
+      s.action === 'timeout'
+        ? `${s.warnings} → ${formatDuration((s.durationMinutes ?? 60) * 60_000)} timeout (automatic)`
+        : s.action === 'review'
+          ? `${s.warnings} → staff review`
+          : `${s.warnings} → ${s.action} (staff confirm)`,
+    )
+    .join('\n');
 }
 
 /** Parse "10m", "2h", "3d", "1w" (and combinations like "1h30m") into milliseconds. */

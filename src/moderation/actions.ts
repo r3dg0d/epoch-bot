@@ -7,9 +7,21 @@ import { DiscordChannelPerms } from '../discord/ops.js';
 import { kindOf, overwritesOf } from '../discord/guildGateway.js';
 import { findChannel } from '../templates/architecture.js';
 import { LockdownService, type LockableChannel } from './lockdown.js';
-import { escalationFor, formatDuration, type CaseAction, type ModCase } from './cases.js';
-import { detentionForCase, releaseMember } from './detention.js';
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
+import {
+  escalationFor,
+  formatDuration,
+  type CaseAction,
+  type ModCase,
+  type ProposedAction,
+} from './cases.js';
+import {
+  activeDetention,
+  detainMember,
+  detentionBlocker,
+  detentionForCase,
+  releaseMember,
+} from './detention.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits as P } from 'discord.js';
 import { field } from '../services/embeds.js';
 import { logTo, ok, warn } from '../commands/util.js';
 
@@ -86,8 +98,9 @@ export async function recordCase(
 
 /** Apply configured escalation after a warning. Only reversible timeouts are automatic. */
 export async function escalate(ctx: AppContext, guild: Guild, targetId: string): Promise<string | null> {
-  const warnings = ctx.cases.activeWarnings(guild.id, targetId, Date.now() - 90 * 864e5);
-  const decision = escalationFor(warnings, ctx.cfg.moderation.escalation);
+  const ladder = ctx.settings.escalation(guild.id);
+  const warnings = ctx.cases.activeWarnings(guild.id, targetId, Date.now() - ladder.windowDays * 864e5);
+  const decision = escalationFor(warnings, ladder.steps);
   if (decision.action === 'none') return null;
   if (decision.action === 'timeout') {
     const member = await guild.members.fetch(targetId).catch(() => null);
@@ -109,12 +122,13 @@ export async function escalate(ctx: AppContext, guild: Guild, targetId: string):
     );
     return `Escalation: automatic ${decision.durationMinutes}-minute timeout (${warnings} warnings).`;
   }
+  const proposed = decision.action === 'propose' ? decision.proposed : null;
   const id = ctx.reviews.add(
     guild.id,
     'escalation',
     targetId,
-    `<@${targetId}> reached ${warnings} active warnings — staff decision needed.`,
-    { warnings },
+    `<@${targetId}> reached ${warnings} active warnings — ${proposed ? `proposed: ${proposed}` : 'staff decision needed'}.`,
+    { warnings, proposed },
   );
   await logTo(
     ctx,
@@ -123,10 +137,83 @@ export async function escalate(ctx: AppContext, guild: Guild, targetId: string):
     warn(
       ctx,
       `Review #${id}: escalation`,
-      `<@${targetId}> has ${warnings} active warnings. EPOCH does not apply heavier punishments automatically.`,
+      proposed
+        ? `<@${targetId}> has ${warnings} active warnings. The ladder proposes **${proposed}**. Confirm to apply it, or dismiss.`
+        : `<@${targetId}> has ${warnings} active warnings. EPOCH does not apply heavier punishments automatically.`,
     ),
+    proposed ? reviewButtons(id, `Confirm ${proposed}`, 'Dismiss') : reviewButtons(id),
   );
-  return `Escalation: queued for staff review (#${id}).`;
+  return proposed
+    ? `Escalation: ${proposed} proposed for staff to confirm (review #${id}).`
+    : `Escalation: queued for staff review (#${id}).`;
+}
+
+export const ESCALATION_PERMISSION: Record<ProposedAction, bigint> = {
+  detain: P.ModerateMembers,
+  kick: P.KickMembers,
+  ban: P.BanMembers,
+};
+
+/**
+ * Apply a proposed escalation step once a moderator confirms it. The confirming moderator's own
+ * permissions and role position are checked, as if they had run the command themselves.
+ */
+export async function applyEscalation(
+  ctx: AppContext,
+  guild: Guild,
+  targetId: string,
+  proposed: ProposedAction,
+  actor: Actor,
+  actorPermissions: { has(p: bigint): boolean },
+  warnings: number,
+): Promise<string> {
+  if (!actorPermissions.has(ESCALATION_PERMISSION[proposed]))
+    return `You need the permission to ${proposed} members to confirm this.`;
+  const { check, member } = await hierarchyCheck(guild, actor, targetId);
+  if (!check.ok) return check.reason;
+  const reason = `Escalation after ${warnings} warnings, confirmed by ${actor.userId}`;
+  if (proposed === 'ban') {
+    await guild.members.ban(targetId, { reason });
+    const c = await recordCase(
+      ctx,
+      guild,
+      { action: 'ban', targetId, moderatorId: actor.userId, reason },
+      true,
+    );
+    return `Banned. Case #${c.caseNumber}.`;
+  }
+  if (!member) return 'The member has left the server, so nothing was applied.';
+  if (proposed === 'kick') {
+    if (!member.kickable) return 'EPOCH cannot kick this member (role position).';
+    const c = await recordCase(
+      ctx,
+      guild,
+      { action: 'kick', targetId, moderatorId: actor.userId, reason },
+      true,
+    );
+    await member.kick(reason);
+    return `Kicked. Case #${c.caseNumber}.`;
+  }
+  if (activeDetention(ctx.db, guild.id, targetId)) return 'That member is already detained.';
+  const blocker = detentionBlocker(member);
+  if (blocker) return blocker;
+  const c = await recordCase(
+    ctx,
+    guild,
+    { action: 'detain', targetId, moderatorId: actor.userId, reason },
+    true,
+  );
+  try {
+    const d = await detainMember(ctx, guild, member, {
+      caseNumber: c.caseNumber,
+      moderatorId: actor.userId,
+      reason,
+    });
+    return `Detained. Case #${c.caseNumber}.${d.threadId ? ` Thread: <#${d.threadId}>.` : ''}`;
+  } catch (err) {
+    ctx.cases.markReverted(guild.id, c.caseNumber, ctx.client.user!.id);
+    return `Detention failed (${(err as Error).message}). The case was voided.`;
+  }
 }
 
 /** Undo a case where Discord allows it. */
@@ -232,17 +319,17 @@ export function lockTargets(ctx: AppContext, guild: Guild): string[] {
   ].filter((x): x is string => !!x);
 }
 
-export function reviewButtons(id: number) {
+export function reviewButtons(id: number, approveLabel = 'Approve', rejectLabel = 'Reject') {
   return [
     new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder()
         .setCustomId(CID.review('approve', id))
         .setStyle(ButtonStyle.Success)
-        .setLabel('Approve'),
+        .setLabel(approveLabel),
       new ButtonBuilder()
         .setCustomId(CID.review('reject', id))
         .setStyle(ButtonStyle.Danger)
-        .setLabel('Reject'),
+        .setLabel(rejectLabel),
     ),
   ];
 }

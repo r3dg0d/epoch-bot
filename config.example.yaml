@@ -36,7 +36,8 @@ verification:
 moderation:
   escalation: # only reversible timeouts are automatic
     - { warnings: 3, action: timeout, durationMinutes: 60 }
-    - { warnings: 5, action: review }
+    - { warnings: 5, action: review } # or detain | kick | ban: staff confirm with a button
+  escalationWindowDays: 90
   antiSpam:
     enabled: true
     windowSeconds: 8
