@@ -65,7 +65,10 @@ async function checkRobots(ctx: AdapterContext, url: URL): Promise<boolean> {
 }
 
 function meta(html: string, name: string): string | undefined {
-  const re = new RegExp(`<meta[^>]+(?:name|property)=["']${name.replace(/[.:]/g, '\\$&')}["'][^>]*>`, 'i');
+  const re = new RegExp(
+    `<meta[^>]+(?:name|property)=["']${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["'][^>]*>`,
+    'i',
+  );
   const tag = re.exec(html)?.[0];
   const content = tag && /content=["']([^"']*)["']/i.exec(tag)?.[1];
   return content ? decodeEntities(content).trim() : undefined;

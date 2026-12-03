@@ -121,7 +121,7 @@ export async function grantBadgeRole(ctx: AppContext, guild: Guild, userId: stri
   if (!b.roleName) return;
   try {
     const key = `explore-badge:${b.key}`;
-    let roleId = ctx.store.roleId(guild.id, key);
+    const roleId = ctx.store.roleId(guild.id, key);
     let role = roleId ? await guild.roles.fetch(roleId).catch(() => null) : null;
     if (!role) {
       role = await guild.roles.create({
@@ -131,7 +131,6 @@ export async function grantBadgeRole(ctx: AppContext, guild: Guild, userId: stri
         reason: 'EPOCH: explore completion badge',
       });
       ctx.store.set(guild.id, `role:${key}`, 'role', role.id);
-      roleId = role.id;
     }
     const member = await guild.members.fetch(userId);
     if (!member.roles.cache.has(role.id)) await member.roles.add(role, `EPOCH: earned ${b.title}`);
