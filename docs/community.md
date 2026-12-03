@@ -352,6 +352,9 @@ exports; official Discord APIs only.
 - Nominate a paper with `/reading-club nominate`. Curators can select it with `/reading-club open`, which starts
   a discussion in the managed **research-papers** channel or forum and includes the source, a reading guide,
   and prompts. See active discussions and nominations with `/reading-club list`.
+- `/reading-club join` adds you to a club's discussion thread (now, or when it opens); `/reading-club leave` removes
+  you. Curators schedule a meeting with `/reading-club schedule when:"2026-12-10 18:00"` (UTC) or `when:3d`: EPOCH
+  creates a Discord event linked to the thread, so members get Discord's own reminder by marking it Interested.
 - **Related items** and `/research related` rank available library items by shared events, trackers, title
   terms, and topics. Each result identifies the reason it appears. `/research saved` shows correction and
   retraction flags, and `/research alerts enabled:true` adds those updates to the weekly DM.

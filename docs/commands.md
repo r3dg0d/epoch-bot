@@ -98,7 +98,7 @@ Admin: EPOCH configuration for this server
 |---|---|---|
 | `/config view` — Show effective configuration (secrets are never shown) | admin | — |
 | `/config si` — SI assistant settings | admin | `enabled?` (true/false) — Enable the assistant here<br>`allow-channel?` (channel) — Add a channel to the allowlist (empty list = everywhere)<br>`clear-allowlist?` (true/false) — Remove all allowlisted channels<br>`history?` (true/false) — Keep short per-user conversation history |
-| `/config moderation` — Moderation settings | admin | `anti-spam?` (true/false) — Heuristic anti-spam<br>`allow-domain?` (text) — Never flag links to this domain |
+| `/config moderation` — Moderation settings | admin | `anti-spam?` (true/false) — Heuristic anti-spam<br>`allow-domain?` (text) — Never flag links to this domain<br>`escalation?` (text) — Warnings ladder, e.g. "3:timeout:60, 5:detain, 8:ban" (detain/kick/ban need staff confirm)<br>`escalation-window?` (integer) — Count warnings from the last N days (default 90)<br>`reset-escalation?` (true/false) — Go back to the default ladder and window<br>`staff-summary?` (true/false) — Post a weekly moderation summary in #staff-chat |
 | `/config links` — X/Twitter link fixer (embeds with video, likes and reposts) | admin | `fix-twitter?` (true/false) — Reply to x.com links with a working embed<br>`service?` (text: fxtwitter \| fixupx \| vxtwitter) — Embed service |
 | `/config engagement` — Engagement settings | admin | `daily-topic?` (true/false) — Post a daily discussion question in #general<br>`milestones?` (true/false) — Announce message milestones (no pings) |
 | `/config rules` — Replace the community rules (one rule per line via modal is not supported; use | separators) | admin | `rules?` (text) — Rules separated by |  (empty = reset to defaults) |
@@ -582,6 +582,9 @@ Nominate research and join guided paper discussions
 |---|---|---|
 | `/reading-club nominate` — Nominate a paper from the research library | member | `item` (integer) — Research library item number |
 | `/reading-club list` — See nominations and open reading clubs | member | — |
+| `/reading-club join` — Join a reading club: you are added to its discussion thread | member | `nomination` (integer) — Reading-club number |
+| `/reading-club leave` — Leave a reading club | member | `nomination` (integer) — Reading-club number |
+| `/reading-club schedule` — [Curator] Schedule a discussion as a Discord event | curator | `nomination` (integer) — Reading-club number<br>`when` (text) — UTC time like "2026-12-10 18:00", or a delay like "3d" |
 | `/reading-club open` — [Curator] Open a discussion for a nomination | curator | `nomination` (integer) — Reading-club nomination number<br>`guide?` (text) — Optional short reading guide |
 
 ## /recruitment
