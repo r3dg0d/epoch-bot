@@ -273,7 +273,10 @@ Flow: join → **Unverified** role (only `#welcome`, `#rules`, `#verification` v
 
 All privileged commands are authorised **server-side** (Discord's default permissions are only a UI hint), from fresh member data, with role-hierarchy checks against both the moderator and EPOCH. Every action becomes a numbered case in `#moderation-logs`.
 
-- **Escalation** (configurable): 3 active warnings → 60-minute timeout; 5 → staff review. EPOCH never kicks or bans automatically.
+- **Escalation** (configurable per server with `/config moderation escalation:"3:timeout:60, 5:detain, 8:ban"` and
+  `escalation-window:`): by default 3 warnings in 90 days → 60-minute timeout; 5 → staff review. Only timeouts are
+  automatic. Detain, kick and ban steps are posted to #member-reports with a Confirm button, and the confirming
+  moderator's own permissions and role position are checked. EPOCH never kicks or bans on its own.
 - **Anti-spam** (heuristic, in memory): bursts, cross-channel duplicates, mention spam, phishing links (homoglyph brands, masked links, raw IPs, risky TLD + lure). Messages are removed, short timeouts applied, and everything lands in `#security-alerts` with **Approve / Reject** — *Reject* reverts the timeout and restores the message (false-positive recovery).
 - **Lockdown:** `/lockdown enable` snapshots every community channel's overwrites, then denies posting for members (and pauses verification). `/lockdown disable` restores exactly the snapshot for the affected roles, preserving any staff edits made meanwhile. Partial failures are retryable; a crash mid-lockdown is recoverable.
 - `/appeal case:<n>` lets members contest their own cases; accepted appeals revert the case where Discord allows it.

@@ -15,6 +15,7 @@ import { CID } from '../components/ids.js';
 import { field, relTime, sanitizeInline } from '../services/embeds.js';
 import type { Command } from './types.js';
 import { audit, defer, logTo, ok, reply, replyError } from './util.js';
+import { describeLadder, parseLadder } from '../moderation/cases.js';
 
 const g = (name: string, desc: string) =>
   new SlashCommandBuilder().setName(name).setDescription(desc).setContexts(InteractionContextType.Guild);
@@ -302,6 +303,24 @@ export const configCommand: Command = {
         .addBooleanOption((o) => o.setName('anti-spam').setDescription('Heuristic anti-spam'))
         .addStringOption((o) =>
           o.setName('allow-domain').setDescription('Never flag links to this domain').setMaxLength(100),
+        )
+        .addStringOption((o) =>
+          o
+            .setName('escalation')
+            .setDescription(
+              'Warnings ladder, e.g. "3:timeout:60, 5:detain, 8:ban" (detain/kick/ban need staff confirm)',
+            )
+            .setMaxLength(200),
+        )
+        .addIntegerOption((o) =>
+          o
+            .setName('escalation-window')
+            .setDescription('Count warnings from the last N days (default 90)')
+            .setMinValue(1)
+            .setMaxValue(365),
+        )
+        .addBooleanOption((o) =>
+          o.setName('reset-escalation').setDescription('Go back to the default ladder and window'),
         ),
     )
     .addSubcommand((s) =>
@@ -382,8 +401,18 @@ export const configCommand: Command = {
           if (ch && !s.si.channelAllowlist.includes(ch.id)) s.si.channelAllowlist.push(ch.id);
         });
         break;
-      case 'moderation':
+      case 'moderation': {
+        const ladderText = o.getString('escalation');
+        const ladder = ladderText ? parseLadder(ladderText) : null;
+        if (typeof ladder === 'string') return replyError(ctx, i, ladder);
         ctx.settings.update(gid, (s) => {
+          if (o.getBoolean('reset-escalation')) {
+            delete s.moderation.escalation;
+            delete s.moderation.escalationWindowDays;
+          }
+          if (ladder) s.moderation.escalation = ladder;
+          const days = o.getInteger('escalation-window');
+          if (days !== null) s.moderation.escalationWindowDays = days;
           if (o.getBoolean('anti-spam') !== null) s.moderation.antiSpam = o.getBoolean('anti-spam')!;
           const d = o
             .getString('allow-domain')
@@ -393,7 +422,19 @@ export const configCommand: Command = {
           if (d && /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d))
             s.moderation.allowedLinkDomains = [...new Set([...(s.moderation.allowedLinkDomains ?? []), d])];
         });
+        if (ladder || o.getInteger('escalation-window') !== null || o.getBoolean('reset-escalation')) {
+          const eff = ctx.settings.escalation(gid);
+          return reply(
+            i,
+            ok(
+              ctx,
+              'Escalation ladder',
+              `Warnings from the last **${eff.windowDays} days** count.\n${describeLadder(eff.steps)}`,
+            ),
+          );
+        }
         break;
+      }
       case 'links':
         ctx.settings.update(gid, (s) => {
           if (o.getBoolean('fix-twitter') !== null) s.links.fixTwitter = o.getBoolean('fix-twitter')!;

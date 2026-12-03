@@ -30,7 +30,7 @@ import { selectResolutionQuestion } from '../forecast/resolutionInbox.js';
 import { refreshCard, technology } from '../forecast/observatory.js';
 import { parseProbability } from '../forecast/scoring.js';
 import { publicationAction } from '../commands/publish.js';
-import { revertCase } from '../moderation/actions.js';
+import { applyEscalation, ESCALATION_PERMISSION, revertCase } from '../moderation/actions.js';
 import { atLeast } from '../security/authz.js';
 import { ROLES } from '../templates/architecture.js';
 import {
@@ -261,6 +261,14 @@ async function handleReview(
   const who = await freshActor(ctx, i);
   const needed = item.kind === 'intelligence' ? 'curator' : 'moderator';
   if (!atLeast(who.level, needed)) return replyError(ctx, i, `This requires **${needed}** access.`);
+  const proposal = item.payload.proposed;
+  if (
+    item.kind === 'escalation' &&
+    decision === 'approve' &&
+    (proposal === 'detain' || proposal === 'kick' || proposal === 'ban') &&
+    !i.memberPermissions.has(ESCALATION_PERMISSION[proposal])
+  )
+    return replyError(ctx, i, `You need the permission to ${proposal} members to confirm this.`);
   if (!ctx.reviews.resolve(i.guildId, id, decision === 'approve' ? 'approved' : 'rejected', i.user.id))
     return replyError(ctx, i, 'Already resolved by another staff member.');
   let outcome = decision === 'approve' ? 'Approved.' : 'Rejected.';
@@ -315,6 +323,21 @@ async function handleReview(
         const c = ctx.cases.get(i.guildId, appeal.case_number);
         if (c && !c.revertedAt) outcome = `Appeal accepted. ${await revertCase(ctx, i.guild, c, i.user.id)}`;
       }
+      break;
+    }
+    case 'escalation': {
+      const proposed = item.payload.proposed;
+      if (decision === 'approve' && (proposed === 'detain' || proposed === 'kick' || proposed === 'ban'))
+        outcome = await applyEscalation(
+          ctx,
+          i.guild,
+          item.subjectId,
+          proposed,
+          who.actor,
+          i.memberPermissions,
+          Number(item.payload.warnings) || 0,
+        );
+      else if (decision === 'reject') outcome = 'Dismissed. No action taken.';
       break;
     }
     case 'automod': {

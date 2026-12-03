@@ -210,6 +210,18 @@ export const guildSettingsSchema = z.object({
     .object({
       antiSpam: z.boolean().optional(),
       allowedLinkDomains: z.array(z.string()).max(200).optional(),
+      /** Per-server escalation ladder; overrides the operator default when set. */
+      escalation: z
+        .array(
+          z.object({
+            warnings: z.number().int().min(1).max(100),
+            action: z.enum(['timeout', 'review', 'detain', 'kick', 'ban']),
+            durationMinutes: z.number().int().min(1).max(40_320).optional(),
+          }),
+        )
+        .max(10)
+        .optional(),
+      escalationWindowDays: z.number().int().min(1).max(365).optional(),
     })
     .default({}),
   links: z
@@ -303,6 +315,15 @@ export class GuildSettingsStore {
         windowSeconds: g.raidWindowSeconds ?? base.raid.windowSeconds,
         autoLockdown: g.raidAutoLockdown ?? base.raid.autoLockdown,
       },
+    };
+  }
+
+  /** Effective escalation ladder and window (guild overrides, else operator defaults). */
+  escalation(guildId: string) {
+    const g = this.get(guildId).moderation;
+    return {
+      steps: g.escalation ?? this.cfg.moderation.escalation,
+      windowDays: g.escalationWindowDays ?? this.cfg.moderation.escalationWindowDays,
     };
   }
 

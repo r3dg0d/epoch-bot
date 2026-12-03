@@ -78,7 +78,7 @@ const verificationSchema = z.object({
 
 const escalationStep = z.object({
   warnings: intish(1, 100),
-  action: z.enum(['timeout', 'review']),
+  action: z.enum(['timeout', 'review', 'detain', 'kick', 'ban']),
   durationMinutes: intish(1, 40_320).optional(),
 });
 
@@ -87,6 +87,8 @@ const moderationSchema = z.object({
     { warnings: 3, action: 'timeout', durationMinutes: 60 },
     { warnings: 5, action: 'review' },
   ]),
+  /** Only warnings from the last N days count toward escalation. */
+  escalationWindowDays: intish(1, 365).default(90),
   antiSpam: z
     .object({
       enabled: boolish.default(true),
