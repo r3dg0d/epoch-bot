@@ -15,6 +15,7 @@ import { CID } from '../components/ids.js';
 import { field, relTime, sanitizeInline } from '../services/embeds.js';
 import type { Command } from './types.js';
 import { audit, defer, logTo, ok, reply, replyError } from './util.js';
+import { badgeSummary, earnedBadges } from '../explore/badges.js';
 import { describeLadder, parseLadder } from '../moderation/cases.js';
 
 const g = (name: string, desc: string) =>
@@ -220,6 +221,14 @@ export const profileCommand: Command = {
     field(e, 'Joined', member?.joinedTimestamp ? relTime(member.joinedTimestamp) : '—', true);
     field(e, 'Messages', String(p?.messages ?? 0), true);
     field(e, 'Interests', interests.join(', ') || 'none selected');
+    // Explore badges are private progress: shown only on your own profile.
+    if (self) {
+      try {
+        field(e, 'Explore badges', badgeSummary(earnedBadges(ctx.db, i.guildId, i.user.id)));
+      } catch {
+        // Badges are decoration; the profile still shows without them.
+      }
+    }
     return reply(i, e, { ephemeral: self });
   },
 };

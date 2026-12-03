@@ -440,6 +440,13 @@ order. Progress is included in `/my-data export` and removed by `/my-data clear`
 The welcome message has a **Try one thing** button. It opens a private warm-up case or a scenario for whoever
 clicks it, so a newcomer has something to do in their first minute, even before verifying.
 
+### Badges
+
+Finishing a whole Evidence Detective skill track, museum gallery or Lineage collection earns a badge. Finishing an
+entire experience earns a badge plus a cosmetic role (Evidence Detective, Futures Curator, Lineage Tracer, Fork
+Navigator), created on first use with no permissions. There are no streaks or timers. Badges are private: they
+appear on the page where you earn them and on your own `/profile`, and `/my-data` exports and clears them.
+
 After a Future Fork ending, EPOCH points to a related real-world forecast: an open `/predict` question whose title
 matches the scenario, or a suggested question to submit with `/predict propose`.
 
