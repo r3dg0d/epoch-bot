@@ -222,6 +222,8 @@ export const guildSettingsSchema = z.object({
         .max(10)
         .optional(),
       escalationWindowDays: z.number().int().min(1).max(365).optional(),
+      /** Weekly staff summary in #staff-chat (default on). */
+      staffSummary: z.boolean().optional(),
     })
     .default({}),
   links: z

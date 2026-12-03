@@ -330,6 +330,9 @@ export const configCommand: Command = {
         )
         .addBooleanOption((o) =>
           o.setName('reset-escalation').setDescription('Go back to the default ladder and window'),
+        )
+        .addBooleanOption((o) =>
+          o.setName('staff-summary').setDescription('Post a weekly moderation summary in #staff-chat'),
         ),
     )
     .addSubcommand((s) =>
@@ -420,6 +423,8 @@ export const configCommand: Command = {
             delete s.moderation.escalationWindowDays;
           }
           if (ladder) s.moderation.escalation = ladder;
+          if (o.getBoolean('staff-summary') !== null)
+            s.moderation.staffSummary = o.getBoolean('staff-summary')!;
           const days = o.getInteger('escalation-window');
           if (days !== null) s.moderation.escalationWindowDays = days;
           if (o.getBoolean('anti-spam') !== null) s.moderation.antiSpam = o.getBoolean('anti-spam')!;

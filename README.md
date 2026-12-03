@@ -277,6 +277,8 @@ All privileged commands are authorised **server-side** (Discord's default permis
   `escalation-window:`): by default 3 warnings in 90 days → 60-minute timeout; 5 → staff review. Only timeouts are
   automatic. Detain, kick and ban steps are posted to #member-reports with a Confirm button, and the confirming
   moderator's own permissions and role position are checked. EPOCH never kicks or bans on its own.
+- **Weekly staff summary** (Mondays 15:00 UTC, in #staff-chat or #moderation-logs): cases per moderator and by
+  action, open detentions, appeals and review items. Counts only. Turn off with `/config moderation staff-summary:false`.
 - **Anti-spam** (heuristic, in memory): bursts, cross-channel duplicates, mention spam, phishing links (homoglyph brands, masked links, raw IPs, risky TLD + lure). Messages are removed, short timeouts applied, and everything lands in `#security-alerts` with **Approve / Reject** — *Reject* reverts the timeout and restores the message (false-positive recovery).
 - **Lockdown:** `/lockdown enable` snapshots every community channel's overwrites, then denies posting for members (and pauses verification). `/lockdown disable` restores exactly the snapshot for the affected roles, preserving any staff edits made meanwhile. Partial failures are retryable; a crash mid-lockdown is recoverable.
 - `/appeal case:<n>` lets members contest their own cases; accepted appeals revert the case where Discord allows it.
