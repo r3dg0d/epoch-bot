@@ -1,5 +1,6 @@
 import {
   ChannelType,
+  Collection,
   OverwriteType,
   PermissionFlagsBits as P,
   type Guild,
@@ -28,6 +29,7 @@ import { ResourceStore } from '../../src/provisioning/store.js';
 import { requiredLevel } from '../../src/security/authz.js';
 import { VerificationService, type MemberRoleOps } from '../../src/verification/service.js';
 import { testEnv } from '../helpers/env.js';
+import { transcriptForCase } from '../../src/moderation/transcripts.js';
 
 const G = '100000000000000001';
 const U = '200000000000000002';
@@ -180,6 +182,24 @@ describe('detention keeps detainees out of the channel itself', () => {
     const deletes: string[] = [];
     const makeThread = (id: string) => ({
       id,
+      name: `detention-${id}`,
+      messages: {
+        fetch: vi.fn().mockResolvedValue(
+          new Collection([
+            [
+              'M1',
+              {
+                id: 'M1',
+                createdTimestamp: 1,
+                author: { id: U, username: 'tester', bot: false },
+                content: 'please let me out',
+                attachments: new Collection(),
+                embeds: [],
+              },
+            ],
+          ]),
+        ),
+      },
       archived: false,
       members: { add: vi.fn().mockResolvedValue(undefined), cache: new Map<string, unknown>() },
       send: vi.fn().mockResolvedValue(undefined),
@@ -273,6 +293,10 @@ describe('detention keeps detainees out of the channel itself', () => {
     expect(d.savedRoles).toEqual(['R_VER']);
     await releaseMember(f.ctx, f.guild, d, 'MOD', null);
     expect(f.deletes).toEqual([U]);
+    // The thread is saved before it is archived.
+    const t = transcriptForCase(f.env.db, G, 1);
+    expect(t?.messageCount).toBe(1);
+    expect(t?.content).toContain('please let me out');
   });
 
   it('adds the moderator and staff to the new thread and to open older ones', async () => {
