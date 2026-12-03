@@ -3,12 +3,13 @@ import type { GuildSettingsStore } from '../configuration/guildSettings.js';
 import type { Database } from '../database/db.js';
 import { BudgetExceededError, SiDisabledError, type SiGateway } from './gateway.js';
 import { ASSISTANT_PERSONA, MODE_INSTRUCTIONS, wrapUntrusted } from './prompts.js';
-import { ProviderError, type ChatTurn } from './providers/types.js';
+import { ProviderError, type ChatTurn, type Effort } from './providers/types.js';
+import { citedSources, EMPTY_RETRIEVAL, type Retrieved, type Source } from './retrieval.js';
 
 export type AssistantMode = keyof typeof MODE_INSTRUCTIONS;
 
 export type AssistantResult =
-  | { ok: true; text: string; model: string }
+  | { ok: true; text: string; model: string; sources: Source[]; used: Retrieved['used']; cutOff: boolean }
   | {
       ok: false;
       reason: 'disabled' | 'channel' | 'rate-limited' | 'budget' | 'unavailable' | 'too-long' | 'opted-out';
@@ -16,6 +17,9 @@ export type AssistantResult =
     };
 
 const HOUR = 3_600_000;
+/** Long answers are split across messages; this only guards against runaway output. */
+export const MAX_ANSWER_CHARS = 12_000;
+const CONTINUE = 'Continue exactly where you stopped. Do not repeat anything or restart the answer.';
 
 /** Strip anything that could ping or impersonate, regardless of what the model produced. */
 export function sanitizeOutput(text: string): string {
@@ -23,7 +27,7 @@ export function sanitizeOutput(text: string): string {
     .replace(/@(everyone|here)/gi, '@\u200b$1')
     .replace(/<@[!&]?\d+>/g, '[mention removed]')
     .replace(/<#\d+>/g, '[channel]')
-    .slice(0, 1990);
+    .slice(0, MAX_ANSWER_CHARS);
 }
 
 /**
@@ -65,6 +69,7 @@ export class Assistant {
     userId: string,
     input: string,
     context?: string,
+    retrieved: Retrieved = EMPTY_RETRIEVAL,
   ): Promise<AssistantResult> {
     if (!this.settings.siEnabled(guildId) || !this.gateway.available)
       return { ok: false, reason: 'disabled' };
@@ -95,15 +100,45 @@ export class Assistant {
       wrapUntrusted('member-request', input).block,
     ];
     if (context) parts.push(wrapUntrusted('supplied-context', context).block);
+    // Retrieved context has its own budget, separate from the member's input limit.
+    let room = this.cfg.si.retrievalChars;
+    for (const b of retrieved.blocks) {
+      if (room <= 200) break;
+      const text = b.text.slice(0, room);
+      parts.push(wrapUntrusted(b.label, text, room).block);
+      room -= text.length;
+    }
 
     try {
-      const res = await this.gateway.complete('assistant', guildId, userId, {
+      const effort: Effort = mode === 'forecast' || mode === 'debate' ? 'medium' : 'low';
+      const request = {
         system: ASSISTANT_PERSONA,
-        messages: [...history, { role: 'user', content: parts.join('\n\n') }],
+        messages: [...history, { role: 'user' as const, content: parts.join('\n\n') }],
         maxTokens: this.cfg.si.maxOutputTokens,
-        effort: mode === 'forecast' || mode === 'debate' ? 'medium' : 'low',
-      });
-      const text = sanitizeOutput(res.text.trim() || 'I could not produce an answer to that.');
+        effort,
+      };
+      const res = await this.gateway.complete('assistant', guildId, userId, request);
+      let raw = res.text.trim();
+      let cutOff = !!res.truncated;
+      // One continuation when the model ran out of tokens mid-answer.
+      if (cutOff && raw) {
+        const more = await this.gateway
+          .complete('assistant', guildId, userId, {
+            ...request,
+            messages: [
+              ...request.messages,
+              { role: 'assistant', content: raw },
+              { role: 'user', content: CONTINUE },
+            ],
+          })
+          .catch(() => null);
+        if (more?.text.trim()) {
+          raw = `${raw}${/\s$/.test(raw) || /^[\s.,;:!?)]/.test(more.text) ? '' : ' '}${more.text.trim()}`;
+          cutOff = !!more.truncated;
+        }
+      }
+      const body = sanitizeOutput(raw || 'I could not produce an answer to that.');
+      const text = cutOff ? `${body}\n\n*(This answer reached the length limit and was cut off.)*` : body;
       if (useHistory) {
         const t = Date.now();
         this.db.run(
@@ -115,7 +150,14 @@ export class Assistant {
           [guildId, userId, channelId, 'assistant', text, t],
         );
       }
-      return { ok: true, text, model: res.model };
+      return {
+        ok: true,
+        text,
+        model: res.model,
+        sources: citedSources(text, retrieved.sources),
+        used: retrieved.used,
+        cutOff,
+      };
     } catch (err) {
       if (err instanceof BudgetExceededError) return { ok: false, reason: 'budget', detail: err.message };
       if (err instanceof SiDisabledError) return { ok: false, reason: 'disabled' };

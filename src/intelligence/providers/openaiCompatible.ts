@@ -126,6 +126,7 @@ export class OpenAICompatibleProvider implements LlmProvider {
       completionTokens: parsed.data.usage?.completion_tokens ?? 0,
       model: parsed.data.model ?? req.model,
       provider: this.kind,
+      truncated: choice.finish_reason === 'length',
     };
     if (req.schema) {
       const value = req.schema.safeParse(extractJson(text));

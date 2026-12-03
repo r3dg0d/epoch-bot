@@ -367,6 +367,19 @@ export const configCommand: Command = {
         )
         .addBooleanOption((o) =>
           o.setName('history').setDescription('Keep short per-user conversation history'),
+        )
+        .addBooleanOption((o) =>
+          o
+            .setName('channel-context')
+            .setDescription('Let the assistant read recent messages in the channel'),
+        )
+        .addBooleanOption((o) =>
+          o
+            .setName('web-search')
+            .setDescription('Search the web before answering /ask, /explain, /debate, /forecast'),
+        )
+        .addBooleanOption((o) =>
+          o.setName('knowledge').setDescription('Use the community knowledge base (/knowledge)'),
         ),
     )
     .addSubcommand((s) =>
@@ -472,6 +485,10 @@ export const configCommand: Command = {
         ctx.settings.update(gid, (s) => {
           if (o.getBoolean('enabled') !== null) s.si.enabled = o.getBoolean('enabled')!;
           if (o.getBoolean('history') !== null) s.si.historyEnabled = o.getBoolean('history')!;
+          if (o.getBoolean('channel-context') !== null)
+            s.si.channelContext = o.getBoolean('channel-context')!;
+          if (o.getBoolean('web-search') !== null) s.si.webSearch = o.getBoolean('web-search')!;
+          if (o.getBoolean('knowledge') !== null) s.si.knowledge = o.getBoolean('knowledge')!;
           if (o.getBoolean('clear-allowlist')) s.si.channelAllowlist = [];
           const ch = o.getChannel('allow-channel');
           if (ch && !s.si.channelAllowlist.includes(ch.id)) s.si.channelAllowlist.push(ch.id);

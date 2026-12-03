@@ -238,6 +238,12 @@ export const guildSettingsSchema = z.object({
       enabled: z.boolean().optional(),
       channelAllowlist: z.array(z.string()).max(100).default([]),
       historyEnabled: z.boolean().optional(),
+      /** Include recent messages from the channel (default on). */
+      channelContext: z.boolean().optional(),
+      /** Search the web for /ask, /explain, /debate, /forecast (default on). */
+      webSearch: z.boolean().optional(),
+      /** Use the community knowledge base (default on). */
+      knowledge: z.boolean().optional(),
     })
     .default({ channelAllowlist: [] }),
   intelligence: z

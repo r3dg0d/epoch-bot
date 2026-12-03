@@ -177,14 +177,25 @@ const siSchema = z.object({
     .default([]),
   perUserPerHour: intish(1, 1000).default(12),
   maxInputChars: intish(200, 32_000).default(4000),
-  maxOutputTokens: intish(64, 8192).default(900),
+  maxOutputTokens: intish(64, 8192).default(2500),
   dailyBudgetUsd: numish(0, 100_000).default(1),
   monthlyBudgetUsd: numish(0, 1_000_000).default(20),
   pricing: z
     .object({ inputPerMTokUsd: numish(0, 1000).default(0), outputPerMTokUsd: numish(0, 1000).default(0) })
     .default({ inputPerMTokUsd: 0, outputPerMTokUsd: 0 }),
-  historyEnabled: boolish.default(false),
+  historyEnabled: boolish.default(true),
   historyTurns: intish(0, 20).default(6),
+  /** Characters of retrieved context (chat, knowledge base, archive, web) added to a request. */
+  retrievalChars: intish(0, 40_000).default(10_000),
+  webSearch: z
+    .object({
+      /** wikipedia needs no key; brave needs braveApiKey; searxng needs searxngUrl; none disables. */
+      provider: z.enum(['wikipedia', 'brave', 'searxng', 'none']).default('wikipedia'),
+      braveApiKey: z.string().optional(),
+      searxngUrl: z.string().url().optional(),
+      results: intish(1, 8).default(4),
+    })
+    .default({ provider: 'wikipedia', results: 4 }),
   timeoutMs: intish(1000, 600_000).default(60_000),
 });
 

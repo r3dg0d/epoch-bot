@@ -53,6 +53,7 @@ import { buildProvisionedMessage } from './templates/messages.js';
 import { VerificationService } from './verification/service.js';
 import { ok } from './commands/util.js';
 import { postWeekly, revealDueWeekly } from './explore/weekly.js';
+import { KnowledgeBase } from './intelligence/knowledge.js';
 import { postStaffSummary } from './moderation/staffSummary.js';
 import { syncScheduledEvents } from './features/scheduledEvents.js';
 
@@ -236,6 +237,7 @@ async function main() {
     forecastCommunity,
     following: new Following(db),
     readingClubs: new ReadingClubs(db),
+    knowledge: new KnowledgeBase(db),
     startedAt: Date.now(),
   };
 

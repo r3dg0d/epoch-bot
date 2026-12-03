@@ -1,4 +1,14 @@
-import { InteractionContextType, SlashCommandBuilder } from 'discord.js';
+import {
+  InteractionContextType,
+  SlashCommandBuilder,
+  type ChatInputCommandInteraction,
+  type EmbedBuilder,
+} from 'discord.js';
+import type { AppContext } from '../context.js';
+import type { AssistantResult } from '../intelligence/assistant.js';
+import { gather, sourcesList } from '../intelligence/retrieval.js';
+import { splitMessage } from '../intelligence/split.js';
+import { field, truncate } from '../services/embeds.js';
 import type { AssistantMode } from '../intelligence/assistant.js';
 import { ADMISSION_MESSAGES } from '../community/assistantGuard.js';
 import type { Command } from './types.js';
@@ -14,6 +24,46 @@ const REASONS: Record<string, string> = {
   'too-long': 'That input is too long.',
   'opted-out': 'You have opted out of the SI assistant. Use `/si privacy opt-in` to re-enable it.',
 };
+
+const USED_LABELS = {
+  chat: 'recent chat',
+  web: 'web search',
+  knowledge: 'knowledge base',
+  archive: 'research archive',
+};
+
+/** Post an answer as one or more embeds (4,000 characters each), with cited sources at the end. */
+async function sendAnswer(
+  ctx: AppContext,
+  i: ChatInputCommandInteraction<'cached'>,
+  title: string,
+  res: Extract<AssistantResult, { ok: true }>,
+) {
+  const pieces = splitMessage(res.text, 4000);
+  const used = res.used.map((u) => USED_LABELS[u]).join(', ');
+  const footer = `EPOCH Intelligence · ${res.model}${used ? ` · used ${used}` : ''} · SI can be wrong — verify important claims`;
+  const embeds = pieces.map((p, n) => ok(ctx, n === 0 ? title : `${title} (continued)`, p));
+  const last = embeds.at(-1)!;
+  if (res.sources.length) field(last, 'Sources', truncate(sourcesList(res.sources), 1024));
+  last.setFooter({ text: truncate(footer, 2000) });
+  // Up to 6,000 characters fit in one message; send the rest as follow-ups.
+  const batches: EmbedBuilder[][] = [];
+  let size = 0;
+  for (const e of embeds) {
+    const len = (e.data.description?.length ?? 0) + (e.data.title?.length ?? 0) + 1100;
+    if (!batches.length || size + len > 5800) {
+      batches.push([]);
+      size = 0;
+    }
+    batches.at(-1)!.push(e);
+    size += len;
+  }
+  await reply(i, batches[0]!, { ephemeral: false });
+  for (const b of batches.slice(1))
+    await i
+      .followUp({ embeds: b, allowedMentions: { parse: [] } })
+      .catch((err: unknown) => ctx.log.warn({ err: (err as Error).message }, 'answer follow-up failed'));
+}
 
 function make(
   name: AssistantMode,
@@ -37,21 +87,28 @@ function make(
       await defer(i, false);
       const input = i.options.getString(optName, true);
       const context = extra ? (i.options.getString(extra.name) ?? undefined) : undefined;
+      // Recent messages in this channel, so EPOCH knows what the conversation is about.
+      const recent =
+        name === 'summarize' || !i.channel
+          ? undefined
+          : await i.channel.messages.fetch({ limit: 25 }).catch(() => undefined);
       const queued = await ctx.community.guard
         .queue(i.guildId)
-        .run(guardCfg.maxConcurrent, guardCfg.maxQueue, () =>
-          ctx.assistant.run(name, i.guildId, i.channelId, i.user.id, input, context),
+        .run(guardCfg.maxConcurrent, guardCfg.maxQueue, async () =>
+          ctx.assistant.run(
+            name,
+            i.guildId,
+            i.channelId,
+            i.user.id,
+            input,
+            context,
+            await gather(ctx, { guildId: i.guildId, userId: i.user.id, question: input, mode: name, recent }),
+          ),
         );
       if (!queued) return replyError(ctx, i, ADMISSION_MESSAGES['queue-full']);
       const res = queued.value;
       if (!res.ok) return replyError(ctx, i, REASONS[res.reason] ?? 'Unavailable.');
-      return reply(
-        i,
-        ok(ctx, `◈ ${name.toUpperCase()}`, res.text).setFooter({
-          text: `EPOCH Intelligence · ${res.model} · SI output can be wrong — verify important claims`,
-        }),
-        { ephemeral: false },
-      );
+      return sendAnswer(ctx, i, `◈ ${name.toUpperCase()}`, res);
     },
   };
 }
@@ -84,7 +141,7 @@ export const assistantCommands: Command[] = [
           .addSubcommand((s) =>
             s
               .setName('opt-out')
-              .setDescription('Stop the assistant from processing your requests and delete your history'),
+              .setDescription('Stop the assistant using your requests or messages, and delete your history'),
           )
           .addSubcommand((s) => s.setName('opt-in').setDescription('Allow the assistant again'))
           .addSubcommand((s) =>

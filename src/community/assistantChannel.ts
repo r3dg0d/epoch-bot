@@ -9,6 +9,8 @@
 import type { Message } from 'discord.js';
 import type { AppContext } from '../context.js';
 import type { ItemRow } from '../research/repository.js';
+import { gather, sourcesList } from '../intelligence/retrieval.js';
+import { splitMessage } from '../intelligence/split.js';
 import { truncate } from '../services/embeds.js';
 import { ADMISSION_MESSAGES } from './assistantGuard.js';
 import { CommunityHub } from './hub.js';
@@ -107,19 +109,24 @@ export async function onAssistantMessage(ctx: AppContext, m: Message<true>): Pro
     if (prev?.author.id === botId && prev.content)
       contexts.push(`Your previous reply in this conversation:\n${truncate(prev.content, 1500)}`);
   }
-  if (cfg.archiveContext) {
-    const items = archiveLookup(ctx, m.guildId, question);
-    if (items.length)
-      contexts.push(`EPOCH Intelligence Network archive records (public):\n${archiveContext(items)}`);
-  }
+  // Archive records, the knowledge base, web results and recent chat come from gather() below.
   // Stay inside the assistant's input budget (question first; context is trimmed).
   const budget = Math.max(0, ctx.cfg.si.maxInputChars - question.length - 50);
   const context = contexts.join('\n\n').slice(0, budget);
   await m.channel.sendTyping().catch(() => undefined);
+  const recent = await m.channel.messages.fetch({ limit: 25, before: m.id }).catch(() => undefined);
   const queued = await ctx.community.guard
     .queue(m.guildId)
-    .run(cfg.maxConcurrent, cfg.maxQueue, () =>
-      ctx.assistant.run('assistant', m.guildId, m.channelId, m.author.id, question, context || undefined),
+    .run(cfg.maxConcurrent, cfg.maxQueue, async () =>
+      ctx.assistant.run(
+        'assistant',
+        m.guildId,
+        m.channelId,
+        m.author.id,
+        question,
+        context || undefined,
+        await gather(ctx, { guildId: m.guildId, userId: m.author.id, question, mode: 'assistant', recent }),
+      ),
     );
   if (!queued) {
     await m
@@ -131,11 +138,33 @@ export async function onAssistantMessage(ctx: AppContext, m: Message<true>): Pro
     return true;
   }
   const res = queued.value;
-  const text = res.ok
-    ? `${truncate(res.text, 1900)}\n-# EPOCH · ${res.model} · SI can be wrong — verify important claims`
-    : (REASONS[res.reason] ?? 'Unavailable right now.');
-  await m
-    .reply({ content: text, allowedMentions: { parse: [], repliedUser: false } })
-    .catch((err: unknown) => ctx.log.warn({ err: (err as Error).message }, 'assistant reply failed'));
+  if (!res.ok) {
+    await m
+      .reply({
+        content: REASONS[res.reason] ?? 'Unavailable right now.',
+        allowedMentions: { parse: [], repliedUser: false },
+      })
+      .catch(() => undefined);
+    return true;
+  }
+  const tail = [
+    res.sources.length ? `**Sources**\n${sourcesList(res.sources)}` : '',
+    `-# EPOCH · ${res.model} · SI can be wrong — verify important claims`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+  // Plain messages hold 2,000 characters: split long answers into consecutive replies.
+  const pieces = splitMessage(`${res.text}\n${tail}`, 1950);
+  let anchor: Message<true> = m;
+  for (const piece of pieces) {
+    const sent = await anchor
+      .reply({ content: piece, allowedMentions: { parse: [], repliedUser: false } })
+      .catch((err: unknown) => {
+        ctx.log.warn({ err: (err as Error).message }, 'assistant reply failed');
+        return null;
+      });
+    if (!sent) break;
+    anchor = sent;
+  }
   return true;
 }

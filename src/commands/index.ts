@@ -15,6 +15,7 @@ import { EPOCH2_SUBS, extend, intelCommand } from './epoch2.js';
 import { briefingCommand, intelligenceCommands, researchCommand, sourceCommand } from './intelligence.js';
 import { moderationCommands } from './moderation.js';
 import { readingClubCommand } from './readingClub.js';
+import { knowledgeCommand } from './knowledge.js';
 import { setupCommand } from './setup.js';
 import { communityCommand, epochHelpSub } from './community.js';
 import { growthCommand, recruitmentCommand } from './growth.js';
@@ -63,6 +64,7 @@ export const COMMANDS: Command[] = [
   observatoryCommand,
   predictCommand,
   readingClubCommand,
+  knowledgeCommand,
   researchToolsCommand,
   forecastPracticeCommand,
   projectCommand,
