@@ -59,6 +59,7 @@ export class AnthropicProvider implements LlmProvider {
         completionTokens: response.usage.output_tokens,
         model: response.model,
         provider: 'anthropic',
+        truncated: response.stop_reason === 'max_tokens',
       };
       if (req.schema) {
         const value = req.schema.safeParse(extractJson(text));

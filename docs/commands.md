@@ -97,7 +97,7 @@ Admin: EPOCH configuration for this server
 | Command | Level | Options |
 |---|---|---|
 | `/config view` — Show effective configuration (secrets are never shown) | admin | — |
-| `/config si` — SI assistant settings | admin | `enabled?` (true/false) — Enable the assistant here<br>`allow-channel?` (channel) — Add a channel to the allowlist (empty list = everywhere)<br>`clear-allowlist?` (true/false) — Remove all allowlisted channels<br>`history?` (true/false) — Keep short per-user conversation history |
+| `/config si` — SI assistant settings | admin | `enabled?` (true/false) — Enable the assistant here<br>`allow-channel?` (channel) — Add a channel to the allowlist (empty list = everywhere)<br>`clear-allowlist?` (true/false) — Remove all allowlisted channels<br>`history?` (true/false) — Keep short per-user conversation history<br>`channel-context?` (true/false) — Let the assistant read recent messages in the channel<br>`web-search?` (true/false) — Search the web before answering /ask, /explain, /debate, /forecast<br>`knowledge?` (true/false) — Use the community knowledge base (/knowledge) |
 | `/config moderation` — Moderation settings | admin | `anti-spam?` (true/false) — Heuristic anti-spam<br>`allow-domain?` (text) — Never flag links to this domain<br>`escalation?` (text) — Warnings ladder, e.g. "3:timeout:60, 5:detain, 8:ban" (detain/kick/ban need staff confirm)<br>`escalation-window?` (integer) — Count warnings from the last N days (default 90)<br>`reset-escalation?` (true/false) — Go back to the default ladder and window<br>`staff-summary?` (true/false) — Post a weekly moderation summary in #staff-chat |
 | `/config links` — X/Twitter link fixer (embeds with video, likes and reposts) | admin | `fix-twitter?` (true/false) — Reply to x.com links with a working embed<br>`service?` (text: fxtwitter \| fixupx \| vxtwitter) — Embed service |
 | `/config engagement` — Engagement settings | admin | `daily-topic?` (true/false) — Post a daily discussion question in #general<br>`milestones?` (true/false) — Announce message milestones (no pings) |
@@ -374,6 +374,17 @@ Kick a member
 | Command | Level | Options |
 |---|---|---|
 | `/kick` | moderator | `member` (user) — Member<br>`reason` (text) — Reason (recorded in the case)<br>`notify?` (true/false) — Send the member a DM about this action (default: yes) |
+
+## /knowledge
+
+The community knowledge base EPOCH Intelligence cites in its answers
+
+| Command | Level | Options |
+|---|---|---|
+| `/knowledge add` — Add an article, paper page or notes (give a link, text or a .txt/.md file) | member | `url?` (text) — https:// link to a web page<br>`text?` (text) — Or paste text<br>`file?` (file) — Or a .txt or .md file (up to 300 KB)<br>`title?` (text) — Title (required for pasted text) |
+| `/knowledge search` — Search the knowledge base | member | `query` (text) — What to look for |
+| `/knowledge list` — Recently added entries | member | — |
+| `/knowledge remove` — Remove an entry you added (curators can remove any) | member | `id` (integer) — Entry number |
 
 ## /lineage
 
@@ -711,7 +722,7 @@ Your EPOCH Intelligence privacy controls
 
 | Command | Level | Options |
 |---|---|---|
-| `/si privacy opt-out` — Stop the assistant from processing your requests and delete your history | member | — |
+| `/si privacy opt-out` — Stop the assistant using your requests or messages, and delete your history | member | — |
 | `/si privacy opt-in` — Allow the assistant again | member | — |
 | `/si privacy clear-history` — Delete your stored conversation history | member | — |
 

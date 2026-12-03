@@ -30,6 +30,8 @@ export interface CompletionResult<T = unknown> {
   completionTokens: number;
   model: string;
   provider: SiProviderKind;
+  /** The provider stopped because it hit maxTokens, so the text ends mid-answer. */
+  truncated?: boolean;
 }
 
 export class ProviderError extends Error {

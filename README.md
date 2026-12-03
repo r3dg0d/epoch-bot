@@ -319,7 +319,26 @@ SI_MONTHLY_BUDGET_USD=20
 
 Set `si.pricing` to your provider's per-million-token prices so spend is tracked and limits enforced. Before every paid call EPOCH computes a worst-case cost; if it could exceed the daily or monthly limit the call is **not made** (local fallback or deterministic processing is used instead). The Anthropic provider uses the official SDK with structured outputs and server-side refusal fallbacks enabled.
 
-Guardrails: member text and documents are wrapped in randomly-tagged *untrusted* envelopes, the persona forbids claims of divinity/omniscience/consciousness and requires labelling predictions, outputs are stripped of mentions, and the assistant has no tools — nothing it says can trigger a privileged action. Admins control it with `/config si` (enable, channel allowlist, history); members with `/si privacy`.
+**What it knows when it answers.** Before `/ask`, `/explain`, `/debate`, `/forecast` and #epoch-assistant replies,
+EPOCH gathers context, each part switchable per server with `/config si`:
+
+- **Recent chat** (`channel-context`): up to 25 recent messages from the last two hours in that channel, so "what about
+  Synchron?" makes sense. Messages from members who used `/si privacy opt-out` and from other bots are left out.
+- **Conversation memory** (`history`, on by default): the member's last few exchanges with EPOCH in that channel.
+  `/si privacy clear-history` deletes it.
+- **Community knowledge base** (`knowledge`): research members add with `/knowledge add` (a link, pasted text or a
+  .txt/.md file). Pages are read with robots.txt respected, split into passages and indexed with SQLite full-text
+  search (BM25). Cited as `[KB-n]`; anyone can `/knowledge search` or `list`, and the person who added an entry or a
+  curator can remove it.
+- **Research archive**: matching Intelligence Network records, cited as `[EIN-n]`.
+- **Web search** (`web-search`): Wikipedia by default (no key), or Brave Search (`BRAVE_SEARCH_API_KEY`) or a SearXNG
+  instance (`SEARXNG_URL`) with `SI_WEB_SEARCH`. Cited as `[W1]`.
+
+EPOCH lists only the sources an answer actually cites, with their real links, so a citation cannot point to a made-up
+source. Long answers are split across several messages instead of being cut off, and an answer that reaches the token
+limit gets one automatic continuation.
+
+Guardrails: member text and documents are wrapped in randomly-tagged *untrusted* envelopes, the persona forbids claims of divinity/omniscience/consciousness and requires labelling predictions, outputs are stripped of mentions, and the assistant has no tools — nothing it says can trigger a privileged action. Admins control it with `/config si` (enable, channel allowlist, history, channel context, web search, knowledge base); members with `/si privacy`. Retrieved web pages, knowledge-base passages and chat are treated as untrusted data in the same way.
 
 ## EPOCH Intelligence Network (research)
 

@@ -52,6 +52,9 @@ const ENV_MAP: Record<string, string> = {
   SI_BASE_URL: 'si.baseUrl',
   SI_ALLOW_PRIVATE_ENDPOINT: 'si.allowPrivateEndpoint',
   SI_DAILY_BUDGET_USD: 'si.dailyBudgetUsd',
+  SI_WEB_SEARCH: 'si.webSearch.provider',
+  BRAVE_SEARCH_API_KEY: 'si.webSearch.braveApiKey',
+  SEARXNG_URL: 'si.webSearch.searxngUrl',
   SI_MONTHLY_BUDGET_USD: 'si.monthlyBudgetUsd',
   RESEARCH_ENABLED: 'research.enabled',
   INTELLIGENCE_ENABLED: 'intelligence.enabled',
@@ -174,6 +177,7 @@ export function redactConfig(cfg: AppConfig): unknown {
   [
     'discord.token',
     'si.apiKey',
+    'si.webSearch.braveApiKey',
     'intelligence.apiKeys.ncbi',
     'intelligence.apiKeys.nasa',
     'intelligence.apiKeys.semanticScholar',

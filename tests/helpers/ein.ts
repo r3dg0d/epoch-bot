@@ -74,11 +74,16 @@ export class FakePublisher implements Publisher {
 export class StubProvider implements LlmProvider {
   readonly kind = 'openrouter' as const;
   calls: CompletionRequest[] = [];
-  constructor(public respond: (req: CompletionRequest) => string | Error = () => '{}') {}
+  constructor(
+    public respond: (req: CompletionRequest) => string | Error | { text: string; truncated: boolean } = () =>
+      '{}',
+  ) {}
   complete<T>(req: CompletionRequest<T>): Promise<CompletionResult<T>> {
     this.calls.push(req);
-    const out = this.respond(req);
-    if (out instanceof Error) return Promise.reject(out);
+    const raw = this.respond(req);
+    if (raw instanceof Error) return Promise.reject(raw);
+    const out = typeof raw === 'string' ? raw : raw.text;
+    const truncated = typeof raw === 'string' ? undefined : raw.truncated;
     const chars = req.system.length + req.messages.reduce((a, m) => a + m.content.length, 0);
     const res: CompletionResult<T> = {
       text: out,
@@ -86,6 +91,7 @@ export class StubProvider implements LlmProvider {
       completionTokens: Math.min(req.maxTokens, Math.ceil(out.length / 4) + 50),
       model: req.model,
       provider: 'openrouter',
+      ...(truncated ? { truncated } : {}),
     };
     if (req.schema) {
       let parsed: unknown;

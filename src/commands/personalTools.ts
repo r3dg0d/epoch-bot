@@ -202,6 +202,10 @@ export function personalExport(db: Database, guild: string, user: string) {
       'SELECT id, skill, headline, url, status, posted_at, created_at FROM explore_case_submissions WHERE guild_id = ? AND user_id = ? ORDER BY created_at',
       byUser,
     ),
+    knowledgeEntries: db.all(
+      'SELECT id, title, url, created_at FROM si_knowledge WHERE guild_id = ? AND added_by = ? ORDER BY created_at',
+      byUser,
+    ),
     exploreBadges: db.all(
       'SELECT badge, earned_at FROM explore_badges WHERE guild_id = ? AND user_id = ? ORDER BY earned_at',
       byUser,
@@ -232,6 +236,11 @@ export function clearPreferences(db: Database, guild: string, user: string) {
     ]) {
       total += db.run(`DELETE FROM ${table} WHERE guild_id = ? AND user_id = ?`, byUser).changes;
     }
+    // Knowledge-base entries are shared research: keep them, but drop the member's name.
+    total += db.run(
+      'UPDATE si_knowledge SET added_by = NULL WHERE guild_id = ? AND added_by = ?',
+      byUser,
+    ).changes;
     return total;
   });
 }

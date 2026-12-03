@@ -1,3 +1,4 @@
+import type { KnowledgeBase } from './intelligence/knowledge.js';
 import type { Client } from 'discord.js';
 import type { Logger } from 'pino';
 import type { GuildSettingsStore } from './configuration/guildSettings.js';
@@ -56,6 +57,7 @@ export interface AppContext {
   forecastCommunity: ForecastCommunity;
   following: Following;
   readingClubs: ReadingClubs;
+  knowledge: KnowledgeBase;
   mutex: KeyedMutex;
   startedAt: number;
 }

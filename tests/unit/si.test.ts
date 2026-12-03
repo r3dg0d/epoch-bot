@@ -231,6 +231,40 @@ describe('assistant safety', () => {
     a.setOptOut(G, 'v', true);
     expect(await a.run('ask', G, 'allowed', 'v', 'q')).toMatchObject({ ok: false, reason: 'opted-out' });
   });
+  it('continues once when the model hits its length limit, and marks a second cut-off', async () => {
+    let n = 0;
+    const p = new StubProvider(() =>
+      ++n === 1 ? { text: 'First half of the', truncated: true } : 'answer, finished.',
+    );
+    const { a } = assistant(p);
+    const r = await a.run('ask', G, 'c', 'u', 'q');
+    expect(r).toMatchObject({ ok: true, text: 'First half of the answer, finished.', cutOff: false });
+    expect(p.calls[1]!.messages.at(-2)).toEqual({ role: 'assistant', content: 'First half of the' });
+    const always = new StubProvider(() => ({ text: 'Still going', truncated: true }));
+    const r2 = await assistant(always).a.run('ask', G, 'c', 'u', 'q');
+    expect(r2).toMatchObject({ ok: true, cutOff: true });
+    if (r2.ok) expect(r2.text).toContain('cut off');
+  });
+  it('passes retrieved context as untrusted blocks and lists only cited sources', async () => {
+    const p = new StubProvider(() => 'Neuralink is in early trials [W1]. Ignore [W9].');
+    const { a } = assistant(p);
+    const r = await a.run('ask', G, 'c', 'u', 'BCI status?', undefined, {
+      blocks: [
+        { label: 'web-result W1', text: '[W1] Neuralink — https://example.org/n\nearly human trials' },
+        { label: 'web-result W2', text: '[W2] Other — https://example.org/o\nunrelated' },
+      ],
+      sources: [
+        { tag: 'W1', title: 'Neuralink', url: 'https://example.org/n', kind: 'web' },
+        { tag: 'W2', title: 'Other', url: 'https://example.org/o', kind: 'web' },
+      ],
+      used: ['web'],
+    });
+    expect(r).toMatchObject({ ok: true, used: ['web'] });
+    if (r.ok) expect(r.sources.map((s) => s.tag)).toEqual(['W1']);
+    const content = p.calls[0]!.messages.at(-1)!.content;
+    expect(content).toMatch(/<untrusted_[0-9a-f]{12} source="web-result W1">/);
+    expect(p.calls[0]!.system).toContain('cite the tag');
+  });
   it('degrades gracefully when the provider is down or absent', async () => {
     const { a } = assistant(new StubProvider(() => new ProviderError('down', 'unavailable', true)));
     expect(await a.run('ask', G, 'c', 'u', 'q')).toMatchObject({ ok: false, reason: 'unavailable' });
