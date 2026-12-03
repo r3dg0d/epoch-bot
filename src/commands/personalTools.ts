@@ -198,6 +198,10 @@ export function personalExport(db: Database, guild: string, user: string) {
       'SELECT kind, entry_key, detail, updated_at FROM explore_progress WHERE guild_id = ? AND user_id = ? ORDER BY updated_at',
       byUser,
     ),
+    exploreBadges: db.all(
+      'SELECT badge, earned_at FROM explore_badges WHERE guild_id = ? AND user_id = ? ORDER BY earned_at',
+      byUser,
+    ),
     sharedInterestsOptIn:
       db.get('SELECT opted_in_at FROM shared_interest_optin WHERE guild_id = ? AND user_id = ?', byUser) ??
       null,
@@ -219,6 +223,7 @@ export function clearPreferences(db: Database, guild: string, user: string) {
       'channel_catchup',
       'followup_reminders',
       'explore_progress',
+      'explore_badges',
       'shared_interest_optin',
     ]) {
       total += db.run(`DELETE FROM ${table} WHERE guild_id = ? AND user_id = ?`, byUser).changes;

@@ -25,6 +25,7 @@ import { lineageCatalog, lineagePage } from './lineage.js';
 import { museumCatalog, museumPage } from './museum.js';
 import { forecastField } from './forecastLink.js';
 import type { Field, Page } from './page.js';
+import { awardBadges, grantBadgeRole, type Badge } from './badges.js';
 import { continueTarget, loadProgress, progressSummary, recordProgress, type Progress } from './progress.js';
 
 export const CATALOGS: readonly Catalog[] = [forkCatalog, evidenceCatalog, lineageCatalog, museumCatalog];
@@ -192,16 +193,29 @@ async function navigate(
   try {
     // `attachments: []` removes the previous card's image when the next page has none or a different one.
     // Progress is a convenience: a failed write must never block navigation.
+    let fresh: Badge[] = [];
     try {
-      if (recordProgress(ctx.db, i.guildId, owner, destination))
+      if (recordProgress(ctx.db, i.guildId, owner, destination)) {
         progress = loadProgress(ctx.db, i.guildId, owner);
+        fresh = awardBadges(ctx.db, i.guildId, owner, progress);
+      }
     } catch (err) {
       ctx.log?.warn({ err: (err as Error).message }, 'explore progress not saved');
     }
     const personal: Personal = progress ? personalFor(progress, destination) : {};
+    if (fresh.length) {
+      personal.fields = [
+        ...(personal.fields ?? []),
+        {
+          name: fresh.length === 1 ? 'Badge earned' : 'Badges earned',
+          value: `${fresh.map((b) => `🏅 **${b.title}**`).join('\n')}\nSee all your badges with \`/profile\`.`,
+        },
+      ];
+      for (const b of fresh) void grantBadgeRole(ctx, i.guild, owner, b);
+    }
     try {
       const link = forecastField(ctx.db, i.guildId, destination);
-      if (link) personal.fields = [link];
+      if (link) personal.fields = [link, ...(personal.fields ?? [])];
     } catch {
       // The forecast hint is optional decoration.
     }

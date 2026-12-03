@@ -397,7 +397,14 @@ export function plan(input: PlanInput): Plan {
     ...desired.automod.map((a) => automodKey(a.key)),
   ]);
   const orphaned = [...managed.values()]
-    .filter((m) => !desiredKeys.has(m.key) && m.key !== 'role:epoch' && !m.key.startsWith('moderation:'))
+    .filter(
+      (m) =>
+        !desiredKeys.has(m.key) &&
+        m.key !== 'role:epoch' &&
+        !m.key.startsWith('moderation:') &&
+        // Explore badge roles are created on demand, outside the server template.
+        !m.key.startsWith('role:explore-badge:'),
+    )
     .map((m) => ({ key: m.key, kind: m.kind, discordId: m.discordId }));
 
   if (snapshot.botRoleId === null) {
