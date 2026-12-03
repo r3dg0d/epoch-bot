@@ -14,9 +14,15 @@ export interface ReadingClub {
   channel_id: string | null;
   message_id: string | null;
   thread_id: string | null;
+  event_id: string | null;
+  meets_at: number | null;
+  members: number;
 }
 
-const SELECT = `SELECT c.*, i.title, i.url, COALESCE(i.source_class, i.evidence) AS evidence, i.verification, i.flagged
+const MAX_MEMBERS = 200;
+
+const SELECT = `SELECT c.*, (SELECT COUNT(*) FROM research_reading_club_members m
+    WHERE m.guild_id = c.guild_id AND m.club_id = c.id) AS members, i.title, i.url, COALESCE(i.source_class, i.evidence) AS evidence, i.verification, i.flagged
   FROM research_reading_clubs c JOIN ein_items i ON i.id = c.item_id AND i.guild_id = c.guild_id`;
 
 export class ReadingClubs {
@@ -83,6 +89,44 @@ export class ReadingClubs {
     return this.get(guild, id)!;
   }
 
+  /** Join a club; returns false if already a member. */
+  join(guild: string, id: number, user: string): boolean {
+    const club = this.get(guild, id);
+    if (!club) throw new Error('Unknown reading-club nomination.');
+    if (club.members >= MAX_MEMBERS) throw new Error('This reading club is full.');
+    return (
+      this.db.run(
+        'INSERT OR IGNORE INTO research_reading_club_members (guild_id, club_id, user_id, joined_at) VALUES (?, ?, ?, ?)',
+        [guild, id, user, this.clock()],
+      ).changes > 0
+    );
+  }
+
+  leave(guild: string, id: number, user: string): boolean {
+    return (
+      this.db.run(
+        'DELETE FROM research_reading_club_members WHERE guild_id = ? AND club_id = ? AND user_id = ?',
+        [guild, id, user],
+      ).changes > 0
+    );
+  }
+
+  members(guild: string, id: number): string[] {
+    return this.db
+      .all<{ user_id: string }>(
+        'SELECT user_id FROM research_reading_club_members WHERE guild_id = ? AND club_id = ? ORDER BY joined_at',
+        [guild, id],
+      )
+      .map((r) => r.user_id);
+  }
+
+  rememberMeeting(guild: string, id: number, eventId: string, at: number): void {
+    this.db.run(
+      'UPDATE research_reading_clubs SET event_id = ?, meets_at = ? WHERE guild_id = ? AND id = ?',
+      [eventId, at, guild, id],
+    );
+  }
+
   rememberPost(
     guild: string,
     id: number,
@@ -107,7 +151,41 @@ export class ReadingClubs {
         this.db.run(
           'UPDATE research_reading_clubs SET selected_by = NULL WHERE guild_id = ? AND selected_by = ?',
           [guild, user],
-        ).changes,
+        ).changes +
+        this.db.run('DELETE FROM research_reading_club_members WHERE guild_id = ? AND user_id = ?', [
+          guild,
+          user,
+        ]).changes,
     );
   }
+}
+
+const MAX_AHEAD_MS = 60 * 86_400_000;
+
+/**
+ * A meeting time: "2026-12-10 18:00" (UTC) or relative like "3d" / "2h30m". Returns epoch ms or an error.
+ * Must be at least 10 minutes and at most 60 days ahead.
+ */
+export function parseMeetingTime(
+  input: string,
+  now: number,
+  relative: (s: string) => number | null,
+): number | string {
+  const text = input.trim();
+  const abs = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?:\s*UTC|Z)?$/i.exec(text);
+  let at: number;
+  if (abs) {
+    const [, y, mo, d, h, mi] = abs.map(Number) as [number, number, number, number, number, number];
+    at = Date.UTC(y, mo - 1, d, h, mi);
+    const check = new Date(at);
+    if (check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d || h > 23 || mi > 59)
+      return 'That date does not exist.';
+  } else {
+    const ms = relative(text);
+    if (ms === null) return 'Use a UTC time like `2026-12-10 18:00`, or a delay like `3d` or `2h30m`.';
+    at = now + ms;
+  }
+  if (at < now + 10 * 60_000) return 'The meeting must be at least 10 minutes from now.';
+  if (at > now + MAX_AHEAD_MS) return 'The meeting must be within 60 days.';
+  return at;
 }

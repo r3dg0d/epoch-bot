@@ -191,6 +191,7 @@ export const COMMAND_LEVELS: Record<string, Level> = {
   'predict.proposal': 'moderator',
   'predict.evidence': 'curator',
   'reading-club.open': 'curator',
+  'reading-club.schedule': 'curator',
   'research-tools': 'curator',
   'research-tools.snapshot': 'moderator',
   'staff-tools': 'moderator',

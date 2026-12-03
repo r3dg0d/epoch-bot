@@ -1,8 +1,17 @@
-import { ChannelFlagsBitField, ChannelType, InteractionContextType, SlashCommandBuilder } from 'discord.js';
+import {
+  ChannelFlagsBitField,
+  ChannelType,
+  GuildScheduledEventEntityType,
+  GuildScheduledEventPrivacyLevel,
+  InteractionContextType,
+  SlashCommandBuilder,
+  type ThreadChannel,
+} from 'discord.js';
+import { parseDuration } from '../moderation/cases.js';
 import type { AppContext } from '../context.js';
 import { sourceAddress } from '../forecast/communityViews.js';
 import { label } from '../research/editorial.js';
-import type { ReadingClub } from '../research/readingClub.js';
+import { parseMeetingTime, type ReadingClub } from '../research/readingClub.js';
 import { atLeast } from '../security/authz.js';
 import { field, sanitizeInline, truncate } from '../services/embeds.js';
 import type { Command } from './types.js';
@@ -43,6 +52,18 @@ export function readingClubEmbed(ctx: AppContext, c: ReadingClub) {
   return e;
 }
 
+/** Add joined members to the discussion thread so it shows in their sidebar. Best-effort. */
+async function addMembers(ctx: AppContext, guildId: string, id: number, thread: ThreadChannel) {
+  for (const user of ctx.readingClubs.members(guildId, id).slice(0, 100))
+    await thread.members.add(user).catch(() => undefined);
+}
+
+async function clubThread(ctx: AppContext, guildId: string, threadId: string): Promise<ThreadChannel | null> {
+  const guild = await ctx.client.guilds.fetch(guildId);
+  const t = await guild.channels.fetch(threadId).catch(() => null);
+  return t?.isThread() ? t : null;
+}
+
 async function openClub(
   ctx: AppContext,
   guildId: string,
@@ -80,6 +101,7 @@ async function openClub(
           ...(tag ? { appliedTags: [tag.id] } : {}),
         }));
       ctx.readingClubs.rememberPost(guildId, id, ch.id, thread.id, thread.id);
+      await addMembers(ctx, guildId, id, thread);
       return thread.url;
     }
     if (!ch?.isSendable() || !('threads' in ch))
@@ -95,6 +117,7 @@ async function openClub(
       ? existing
       : await message.startThread({ name, autoArchiveDuration: 10080 });
     ctx.readingClubs.rememberPost(guildId, id, ch.id, message.id, thread.id);
+    await addMembers(ctx, guildId, id, thread);
     return thread.url;
   });
 }
@@ -113,6 +136,37 @@ export const readingClubCommand: Command = {
         ),
     )
     .addSubcommand((s) => s.setName('list').setDescription('See nominations and open reading clubs'))
+    .addSubcommand((s) =>
+      s
+        .setName('join')
+        .setDescription('Join a reading club: you are added to its discussion thread')
+        .addIntegerOption((o) =>
+          o.setName('nomination').setDescription('Reading-club number').setMinValue(1).setRequired(true),
+        ),
+    )
+    .addSubcommand((s) =>
+      s
+        .setName('leave')
+        .setDescription('Leave a reading club')
+        .addIntegerOption((o) =>
+          o.setName('nomination').setDescription('Reading-club number').setMinValue(1).setRequired(true),
+        ),
+    )
+    .addSubcommand((s) =>
+      s
+        .setName('schedule')
+        .setDescription('[Curator] Schedule a discussion as a Discord event')
+        .addIntegerOption((o) =>
+          o.setName('nomination').setDescription('Reading-club number').setMinValue(1).setRequired(true),
+        )
+        .addStringOption((o) =>
+          o
+            .setName('when')
+            .setDescription('UTC time like "2026-12-10 18:00", or a delay like "3d"')
+            .setMaxLength(30)
+            .setRequired(true),
+        ),
+    )
     .addSubcommand((s) =>
       s
         .setName('open')
@@ -146,7 +200,11 @@ export const readingClubCommand: Command = {
             rows
               .map(
                 (r) =>
-                  `**#${r.id}** · ${truncate(sanitizeInline(r.title), 140)} · ${
+                  `**#${r.id}** · ${truncate(sanitizeInline(r.title), 140)} · ${r.members} member${r.members === 1 ? '' : 's'}${
+                    r.meets_at && r.meets_at > Date.now()
+                      ? ` · meets <t:${Math.floor(r.meets_at / 1000)}:R>`
+                      : ''
+                  } · ${
                     r.thread_id
                       ? `[Join discussion](https://discord.com/channels/${i.guildId}/${r.thread_id})`
                       : r.selected_by
@@ -155,11 +213,97 @@ export const readingClubCommand: Command = {
                   }`,
               )
               .join('\n') || 'Nominate a paper with `/reading-club nominate`.',
+          ).setFooter({ text: 'Join one with /reading-club join to be added to its discussion thread.' }),
+        );
+      }
+      if (sub === 'join' || sub === 'leave') {
+        const id = i.options.getInteger('nomination', true);
+        const club = ctx.readingClubs.get(i.guildId, id);
+        if (!club) return replyError(ctx, i, 'Unknown reading-club nomination.');
+        if (sub === 'leave') {
+          const left = ctx.readingClubs.leave(i.guildId, id, i.user.id);
+          if (club.thread_id)
+            await (
+              await clubThread(ctx, i.guildId, club.thread_id)
+            )?.members
+              .remove(i.user.id)
+              .catch(() => undefined);
+          return reply(
+            i,
+            ok(ctx, `Reading club #${id}`, left ? 'You left this reading club.' : 'You were not a member.'),
+          );
+        }
+        const joined = ctx.readingClubs.join(i.guildId, id, i.user.id);
+        if (club.thread_id)
+          await (
+            await clubThread(ctx, i.guildId, club.thread_id)
+          )?.members
+            .add(i.user.id)
+            .catch(() => undefined);
+        const where = club.thread_id
+          ? `You were added to the [discussion](https://discord.com/channels/${i.guildId}/${club.thread_id}).`
+          : 'You will be added to the discussion thread when a curator opens it.';
+        const when = club.meets_at
+          ? `\nMeeting: <t:${Math.floor(club.meets_at / 1000)}:F>. Mark yourself Interested on the event to get Discord’s reminder.`
+          : '';
+        return reply(
+          i,
+          ok(
+            ctx,
+            `Reading club #${id}`,
+            `${joined ? 'Joined.' : 'You are already a member.'} ${where}${when}`,
           ),
         );
       }
       if (!atLeast(actor.level, 'curator'))
-        return replyError(ctx, i, 'Only curators can open a reading club.');
+        return replyError(ctx, i, 'Only curators can open or schedule a reading club.');
+      if (sub === 'schedule') {
+        const id = i.options.getInteger('nomination', true);
+        const club = ctx.readingClubs.get(i.guildId, id);
+        if (!club) return replyError(ctx, i, 'Unknown reading-club nomination.');
+        if (!club.thread_id)
+          return replyError(ctx, i, `Open the club first with \`/reading-club open nomination:${id}\`.`);
+        const at = parseMeetingTime(i.options.getString('when', true), Date.now(), parseDuration);
+        if (typeof at === 'string') return replyError(ctx, i, at);
+        await defer(i);
+        const name = truncate(`Reading Club #${id}: ${sanitizeInline(club.title)}`, 100);
+        const location = `https://discord.com/channels/${i.guildId}/${club.thread_id}`;
+        const existing = club.event_id
+          ? await i.guild.scheduledEvents.fetch(club.event_id).catch(() => null)
+          : null;
+        const event = existing
+          ? await existing.edit({ scheduledStartTime: at, scheduledEndTime: at + 3_600_000 })
+          : await i.guild.scheduledEvents.create({
+              name,
+              description: truncate(
+                `Discussion of “${sanitizeInline(club.title)}”. Read it first, then join the thread.`,
+                900,
+              ),
+              scheduledStartTime: at,
+              scheduledEndTime: at + 3_600_000,
+              privacyLevel: GuildScheduledEventPrivacyLevel.GuildOnly,
+              entityType: GuildScheduledEventEntityType.External,
+              entityMetadata: { location },
+              reason: `EPOCH: reading club #${id} scheduled by ${i.user.id}`,
+            });
+        ctx.readingClubs.rememberMeeting(i.guildId, id, event.id, at);
+        const thread = await clubThread(ctx, i.guildId, club.thread_id);
+        await thread
+          ?.send({
+            content: `📅 Discussion scheduled for <t:${Math.floor(at / 1000)}:F> (<t:${Math.floor(at / 1000)}:R>). Mark yourself Interested on the [event](${event.url}) for a reminder.`,
+            allowedMentions: { parse: [] },
+          })
+          .catch(() => undefined);
+        audit(ctx, i.guildId, i.user.id, 'research.reading-club.schedule', { nomination: id, at });
+        return reply(
+          i,
+          ok(
+            ctx,
+            `Reading club #${id}`,
+            `Scheduled for <t:${Math.floor(at / 1000)}:F>. [Event](${event.url})`,
+          ),
+        );
+      }
       const id = i.options.getInteger('nomination', true);
       const guide = i.options.getString('guide');
       await defer(i);
