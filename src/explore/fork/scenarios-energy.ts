@@ -337,9 +337,7 @@ export const heatIsland: Scenario = {
       vulnerable:
         now > later
           ? 'The first summers are the dangerous ones: most of your protection is still growing.'
-          : later >= now
-            ? 'Your protection does not grow, and parts of it wear out. The city is no safer in a decade.'
-            : 'Eastfield still carries the largest share of the risk.',
+          : 'Your protection does not grow, and parts of it wear out. The city is no safer in a decade.',
       driver: has(plan, 'trees')
         ? 'Trees are the strongest long-term measure here and the weakest short-term one. The test year decides whether they look good.'
         : has(plan, 'roofs')

@@ -7,7 +7,16 @@
  * Bluesky (a session is created; nothing is posted) and the signed-in account must match <handle>. Only
  * then is the env file rewritten atomically with its original mode, keeping every other variable.
  */
-import { chmodSync, chownSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  fchmodSync,
+  fchownSync,
+  fstatSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
 import type { BlueskyError } from '../src/integrations/bluesky.js';
 import { BlueskyClient, mergeEnv } from '../src/integrations/bluesky.js';
 
@@ -41,14 +50,20 @@ try {
   process.exit(1);
 }
 
-const st = statSync(envFile);
+// Read the file and its owner/mode through one descriptor, then write a new file created exclusively
+// ('wx': fails if anything, including a symlink, already sits at the temporary path) and swap it in.
+const src = openSync(envFile, 'r');
+const st = fstatSync(src);
+const current = readFileSync(src, 'utf8');
+closeSync(src);
 const tmp = `${envFile}.tmp-${process.pid}`;
-writeFileSync(
-  tmp,
-  mergeEnv(readFileSync(envFile, 'utf8'), { BLUESKY_HANDLE: handle, BLUESKY_APP_PASSWORD: password }),
-  { mode: 0o600 },
-);
-chownSync(tmp, st.uid, st.gid);
-chmodSync(tmp, st.mode & 0o777);
+const out = openSync(tmp, 'wx', 0o600);
+try {
+  writeFileSync(out, mergeEnv(current, { BLUESKY_HANDLE: handle, BLUESKY_APP_PASSWORD: password }));
+  fchownSync(out, st.uid, st.gid);
+  fchmodSync(out, st.mode & 0o777);
+} finally {
+  closeSync(out);
+}
 renameSync(tmp, envFile);
 console.log(`✓ Saved to ${envFile} (mode ${(st.mode & 0o777).toString(8)}, other variables kept).`);

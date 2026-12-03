@@ -25,6 +25,9 @@ import { renderEdition } from '../../src/discord/editionRender.js';
 import { Verifier } from '../../src/research/verifier.js';
 import { IntelligenceService } from '../../src/research/service.js';
 
+/** Hostname of a request URL, so fixtures match exact hosts rather than substrings. */
+const hostOf = (url: string) => new URL(url).hostname;
+
 const CATALOG = {
   data: [
     {
@@ -616,7 +619,7 @@ describe('targeted research and post-publication monitoring', () => {
   it('resolves identifiers against registries and detects retractions, corrections and withdrawn trials', async () => {
     const http = (url: string) =>
       Promise.resolve(
-        url.includes('api.crossref.org')
+        hostOf(url) === 'api.crossref.org'
           ? res(RETRACTED_CROSSREF)
           : url.includes('esummary')
             ? res(
@@ -630,7 +633,7 @@ describe('targeted research and post-publication monitoring', () => {
                   },
                 }),
               )
-            : url.includes('clinicaltrials.gov')
+            : hostOf(url) === 'clinicaltrials.gov'
               ? res(
                   JSON.stringify({
                     protocolSection: {
@@ -679,7 +682,8 @@ describe('targeted research and post-publication monitoring', () => {
 
   it('monitors published items and publicly corrects a retracted one', async () => {
     const h = einHarness({
-      http: (url) => (url.includes('api.crossref.org') ? res(RETRACTED_CROSSREF) : ok200(fixture('rss.xml'))),
+      http: (url) =>
+        hostOf(url) === 'api.crossref.org' ? res(RETRACTED_CROSSREF) : ok200(fixture('rss.xml')),
     });
     await h.pipeline.pollSource(h.source('Space', 'rss', 'priority', 0.95));
     await h.pipeline.drain();
@@ -689,7 +693,7 @@ describe('targeted research and post-publication monitoring', () => {
       pub.id,
     ]);
     const svc = new IntelligenceService(h.cfg, h.settings, h.store, null, h.publisher, h.log, h.repo, (url) =>
-      Promise.resolve(url.includes('api.crossref.org') ? res(RETRACTED_CROSSREF) : res('{}', 404)),
+      Promise.resolve(hostOf(url) === 'api.crossref.org' ? res(RETRACTED_CROSSREF) : res('{}', 404)),
     );
     const r = await svc.monitorCorrections(GUILD, 30, h.now());
     expect(r).toMatchObject({ checked: 1, found: 1 });

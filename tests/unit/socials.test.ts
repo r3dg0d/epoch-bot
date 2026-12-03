@@ -105,7 +105,7 @@ describe('URL and emoji validation', () => {
     expect(() => validateUrl('https://localhost/x')).toThrow(/public domain/);
     expect(() => validateUrl('https://example.com/a b')).toThrow(/not allowed/);
     expect(() => validateUrl('javascript:alert(1)')).toThrow();
-    expect(() => validateUrl('https://reddit.com.evil.example/r/x', ['reddit.com'])).toThrow(/reddit\.com/);
+    expect(() => validateUrl('https://reddit.com.evil.example/r/x', ['reddit.com'])).toThrow('reddit.com');
     expect(validateUrl('https://old.reddit.com/r/x', ['reddit.com'])).toContain('old.reddit.com');
   });
 
@@ -137,7 +137,7 @@ describe('social registry', () => {
       /already exists/,
     );
     // A known platform key must point at that platform.
-    expect(() => reg.edit(G, 'x', { url: 'https://x.evil.example/Example' }, ADMIN)).toThrow(/x\.com/);
+    expect(() => reg.edit(G, 'x', { url: 'https://x.evil.example/Example' }, ADMIN)).toThrow('x.com');
     expect(() => reg.edit(G, 'discord', { url: 'https://discord.gift/abc' }, ADMIN)).toThrow();
     const e = reg.edit(G, 'x', { enabled: false, description: 'hi @everyone' }, ADMIN);
     expect(e.description).not.toMatch(/@everyone/);
