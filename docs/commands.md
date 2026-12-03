@@ -684,7 +684,7 @@ Moderator review queue
 
 | Command | Level | Options |
 |---|---|---|
-| `/review list` — Open review items | moderator | `kind?` (text: verification \| automod \| escalation \| intelligence \| report \| appeal \| channel-suggestion) — Filter |
+| `/review list` — Open review items | moderator | `kind?` (text: verification \| automod \| escalation \| intelligence \| report \| appeal \| channel-suggestion \| case-submission) — Filter |
 
 ## /setup
 
@@ -823,6 +823,14 @@ Manage The Next Epoch stickers
 | `/sticker repair` — Re-install missing or outdated EPOCH stickers | admin | — |
 | `/sticker export` — Download the stickers with this server’s IDs | admin | — |
 | `/sticker status` — Installed, missing and outdated assets | admin | — |
+
+## /submit-case
+
+Write an Evidence Detective case for the community (curators review it)
+
+| Command | Level | Options |
+|---|---|---|
+| `/submit-case` | member | `skill` (text: rel \| cause \| bench \| proxy \| sample \| base \| error \| instr) — The reasoning skill your case practises |
 
 ## /suggest
 

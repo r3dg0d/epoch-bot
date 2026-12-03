@@ -33,6 +33,7 @@ const groupedCommands: Record<Feature, readonly string[]> = {
     'define',
     'reminders',
     'exchange',
+    'submit-case',
   ],
 };
 

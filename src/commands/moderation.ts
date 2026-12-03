@@ -769,6 +769,7 @@ export const reviewCommand: Command = {
                 'report',
                 'appeal',
                 'channel-suggestion',
+                'case-submission',
               ].map((k) => ({ name: k, value: k })),
             ),
         ),

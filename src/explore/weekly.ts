@@ -15,6 +15,15 @@ import { SKILLS } from './evidence/types.js';
 import { EXHIBITS } from './museum/exhibits.js';
 import { GALLERIES } from './museum/types.js';
 import { palette, source } from './page.js';
+import {
+  getSubmission,
+  markPosted,
+  nextApproved,
+  submissionIdFromPage,
+  submissionPage,
+  submissionPrompt,
+  submissionReveal,
+} from './submissions.js';
 
 /** Case of the week: one public Evidence Detective case or museum exhibit, answered a few days later. */
 export const WEEKLY_TOOL = 'case-of-the-week';
@@ -139,15 +148,26 @@ export async function postWeekly(ctx: AppContext, guildId: string, at: number): 
   const guild = await ctx.client.guilds.fetch(guildId);
   const channel = await guild.channels.fetch(channelId).catch(() => null);
   if (!channel?.isSendable() || !('threads' in channel)) return false;
-  const page = nextWeeklyPage(ctx.db, guildId);
-  const embed = weeklyPrompt(page)!;
-  const row = new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
-    new ButtonBuilder()
-      .setCustomId(CID.exploreOpen(page))
-      .setLabel(page.startsWith('e1-') ? 'Solve it privately' : 'Explore it privately')
-      .setStyle(ButtonStyle.Primary),
-  );
-  const message = await channel.send({ embeds: [embed], components: [row], allowedMentions: { parse: [] } });
+  // A member-written case runs at most every other week, oldest approved first.
+  const lastPage = ctx.db.get<{ entry_page: string }>(
+    'SELECT entry_page FROM explore_weekly WHERE guild_id = ? ORDER BY posted_at DESC LIMIT 1',
+    [guildId],
+  )?.entry_page;
+  const member = lastPage?.startsWith('s1-') ? undefined : nextApproved(ctx.db, guildId);
+  const page = member ? submissionPage(member.id) : nextWeeklyPage(ctx.db, guildId);
+  const embed = member ? submissionPrompt(member) : weeklyPrompt(page)!;
+  const components = member
+    ? []
+    : [
+        new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
+          new ButtonBuilder()
+            .setCustomId(CID.exploreOpen(page))
+            .setLabel(page.startsWith('e1-') ? 'Solve it privately' : 'Explore it privately')
+            .setStyle(ButtonStyle.Primary),
+        ),
+      ];
+  const message = await channel.send({ embeds: [embed], components, allowedMentions: { parse: [] } });
+  if (member) markPosted(ctx.db, guildId, member.id, at);
   const thread = await message
     .startThread({
       name: `${embed.data.title ?? 'Case of the week'}`.slice(0, 90),
@@ -182,7 +202,9 @@ export async function revealDueWeekly(ctx: AppContext, at: number): Promise<numb
       row.guild_id,
       row.posted_at,
     ]);
-    const embed = weeklyReveal(row.entry_page);
+    const submissionId = submissionIdFromPage(row.entry_page);
+    const submission = submissionId ? getSubmission(ctx.db, row.guild_id, submissionId) : undefined;
+    const embed = submission ? submissionReveal(submission) : weeklyReveal(row.entry_page);
     if (!embed) continue;
     try {
       const guild = await ctx.client.guilds.fetch(row.guild_id);
