@@ -35,6 +35,7 @@ export const CID = {
   einReportModal: (id: number) => `ep:ein:reportmodal:${id}`,
   appealModal: (caseNumber: number) => `ep:appeal:modal:${caseNumber}`,
   suggestModal: 'ep:suggest:modal',
+  caseSubmitModal: (skill: string) => `ep:casesub:modal:${skill}`,
   // Community promotion (persistent dashboard / reminder buttons — re-checked on every use)
   promoSub: 'ep:promo:sub',
   promoUnsub: 'ep:promo:unsub',

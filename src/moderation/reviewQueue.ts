@@ -2,7 +2,14 @@ import type { Database } from '../database/db.js';
 import { parseJson } from '../database/db.js';
 
 export type ReviewKind =
-  'verification' | 'automod' | 'escalation' | 'intelligence' | 'report' | 'appeal' | 'channel-suggestion';
+  | 'verification'
+  | 'automod'
+  | 'escalation'
+  | 'intelligence'
+  | 'report'
+  | 'appeal'
+  | 'channel-suggestion'
+  | 'case-submission';
 export type ReviewStatus = 'open' | 'approved' | 'rejected' | 'dismissed';
 
 export interface ReviewItem {

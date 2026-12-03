@@ -443,6 +443,13 @@ order. Progress is included in `/my-data export` and removed by `/my-data clear`
 The welcome message has a **Try one thing** button. It opens a private warm-up case or a scenario for whoever
 clicks it, so a newcomer has something to do in their first minute, even before verifying.
 
+### Member-written cases
+
+`/submit-case skill:` opens a form for a real headline and link, 2–5 pieces of evidence, three conclusions (best
+first) and why the best one holds up. Up to three a day. Curators approve or decline it from the review queue
+(posted to #staff-log, or #moderation-logs). Approved cases join the case-of-the-week rotation, at most every other
+week, oldest first, with the answers shuffled and the author credited.
+
 ### Badges
 
 Finishing a whole Evidence Detective skill track, museum gallery or Lineage collection earns a badge. Finishing an

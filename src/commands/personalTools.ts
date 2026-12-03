@@ -198,6 +198,10 @@ export function personalExport(db: Database, guild: string, user: string) {
       'SELECT kind, entry_key, detail, updated_at FROM explore_progress WHERE guild_id = ? AND user_id = ? ORDER BY updated_at',
       byUser,
     ),
+    caseSubmissions: db.all(
+      'SELECT id, skill, headline, url, status, posted_at, created_at FROM explore_case_submissions WHERE guild_id = ? AND user_id = ? ORDER BY created_at',
+      byUser,
+    ),
     exploreBadges: db.all(
       'SELECT badge, earned_at FROM explore_badges WHERE guild_id = ? AND user_id = ? ORDER BY earned_at',
       byUser,

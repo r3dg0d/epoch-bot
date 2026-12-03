@@ -30,7 +30,16 @@ import { selectResolutionQuestion } from '../forecast/resolutionInbox.js';
 import { refreshCard, technology } from '../forecast/observatory.js';
 import { parseProbability } from '../forecast/scoring.js';
 import { publicationAction } from '../commands/publish.js';
-import { applyEscalation, ESCALATION_PERMISSION, revertCase } from '../moderation/actions.js';
+import {
+  decideSubmission,
+  getSubmission,
+  MAX_SUBMISSIONS_PER_DAY,
+  parseDraft,
+  reviewEmbed,
+  saveSubmission,
+  submissionsToday,
+} from '../explore/submissions.js';
+import { applyEscalation, ESCALATION_PERMISSION, reviewButtons, revertCase } from '../moderation/actions.js';
 import { atLeast } from '../security/authz.js';
 import { ROLES } from '../templates/architecture.js';
 import {
@@ -259,7 +268,7 @@ async function handleReview(
   const item = ctx.reviews.get(i.guildId, id);
   if (!item) return replyError(ctx, i, 'Review item not found.');
   const who = await freshActor(ctx, i);
-  const needed = item.kind === 'intelligence' ? 'curator' : 'moderator';
+  const needed = item.kind === 'intelligence' || item.kind === 'case-submission' ? 'curator' : 'moderator';
   if (!atLeast(who.level, needed)) return replyError(ctx, i, `This requires **${needed}** access.`);
   const proposal = item.payload.proposed;
   if (
@@ -325,6 +334,20 @@ async function handleReview(
       }
       break;
     }
+    case 'case-submission':
+      decideSubmission(
+        ctx.db,
+        i.guildId,
+        Number(item.subjectId),
+        decision === 'approve',
+        i.user.id,
+        Date.now(),
+      );
+      outcome =
+        decision === 'approve'
+          ? `Case #${item.subjectId} approved. It joins the case-of-the-week rotation.`
+          : `Case #${item.subjectId} declined.`;
+      break;
     case 'escalation': {
       const proposed = item.payload.proposed;
       if (decision === 'approve' && (proposed === 'detain' || proposed === 'kick' || proposed === 'ban'))
@@ -597,6 +620,48 @@ export async function handleModal(ctx: AppContext, i: ModalSubmitInteraction<'ca
         ctx,
         'Appeal submitted',
         'Staff will review it. Check your private status with `/appeal-status mine`.',
+      ),
+    );
+  }
+  if (p.ns === 'casesub' && p.action === 'modal') {
+    const draft = parseDraft(p.args[0] ?? '', {
+      headline: i.fields.getTextInputValue('headline'),
+      url: i.fields.getTextInputValue('url'),
+      clues: i.fields.getTextInputValue('clues'),
+      answers: i.fields.getTextInputValue('answers'),
+      why: i.fields.getTextInputValue('why'),
+    });
+    if (typeof draft === 'string')
+      return replyError(ctx, i, `${draft} Nothing was saved; run /submit-case again.`);
+    await defer(i);
+    const now = Date.now();
+    const id = ctx.db.tx(() =>
+      submissionsToday(ctx.db, i.guildId, i.user.id, now) < MAX_SUBMISSIONS_PER_DAY
+        ? saveSubmission(ctx.db, i.guildId, i.user.id, draft, now)
+        : null,
+    );
+    if (id === null)
+      return replyError(ctx, i, `You can submit up to ${MAX_SUBMISSIONS_PER_DAY} cases per day.`);
+    const reviewId = ctx.reviews.add(
+      i.guildId,
+      'case-submission',
+      String(id),
+      `Case submission #${id} by <@${i.user.id}>`,
+    );
+    const channel = ctx.store.channelId(i.guildId, 'staff-log') ? 'staff-log' : 'moderation-logs';
+    await logTo(
+      ctx,
+      i.guildId,
+      channel,
+      reviewEmbed(getSubmission(ctx.db, i.guildId, id)!),
+      reviewButtons(reviewId),
+    );
+    return reply(
+      i,
+      ok(
+        ctx,
+        `Case #${id} submitted`,
+        'Thanks! A curator will review it. If it is approved it runs as a case of the week, credited to you.',
       ),
     );
   }

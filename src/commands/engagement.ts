@@ -16,6 +16,8 @@ import { field, relTime, sanitizeInline } from '../services/embeds.js';
 import type { Command } from './types.js';
 import { audit, defer, logTo, ok, reply, replyError } from './util.js';
 import { badgeSummary, earnedBadges } from '../explore/badges.js';
+import { SKILLS } from '../explore/evidence/types.js';
+import { MAX_SUBMISSIONS_PER_DAY, submissionsToday } from '../explore/submissions.js';
 import { describeLadder, parseLadder } from '../moderation/cases.js';
 
 const g = (name: string, desc: string) =>
@@ -180,6 +182,67 @@ export const suggestCommand: Command = {
   },
 };
 
+export const submitCaseCommand: Command = {
+  data: g('submit-case', 'Write an Evidence Detective case for the community (curators review it)')
+    .addStringOption((o) =>
+      o
+        .setName('skill')
+        .setDescription('The reasoning skill your case practises')
+        .setRequired(true)
+        .addChoices(...Object.entries(SKILLS).map(([k, s]) => ({ name: s.title, value: k }))),
+    )
+    .toJSON(),
+  async execute(ctx, i) {
+    if (submissionsToday(ctx.db, i.guildId, i.user.id, Date.now()) >= MAX_SUBMISSIONS_PER_DAY)
+      return replyError(ctx, i, `You can submit up to ${MAX_SUBMISSIONS_PER_DAY} cases per day.`);
+    const input = (id: string, label: string, style: TextInputStyle, max: number, placeholder: string) =>
+      new ActionRowBuilder<TextInputBuilder>().addComponents(
+        new TextInputBuilder()
+          .setCustomId(id)
+          .setLabel(label)
+          .setStyle(style)
+          .setMaxLength(max)
+          .setPlaceholder(placeholder)
+          .setRequired(true),
+      );
+    const modal = new ModalBuilder()
+      .setCustomId(CID.caseSubmitModal(i.options.getString('skill', true)))
+      .setTitle('Write a case · credited if it runs')
+      .addComponents(
+        input(
+          'headline',
+          'Real headline, quoted exactly',
+          TextInputStyle.Short,
+          250,
+          'As the outlet published it',
+        ),
+        input('url', 'Link to the article (https://)', TextInputStyle.Short, 500, 'https://'),
+        input(
+          'clues',
+          'Evidence, one per line (2–5)',
+          TextInputStyle.Paragraph,
+          1500,
+          'Facts from the source that decide it',
+        ),
+        input(
+          'answers',
+          'Three conclusions, one per line, BEST FIRST',
+          TextInputStyle.Paragraph,
+          800,
+          'EPOCH shuffles them when the case is posted',
+        ),
+        input(
+          'why',
+          'Why the best conclusion holds up',
+          TextInputStyle.Paragraph,
+          1000,
+          'Shown when the answer is revealed',
+        ),
+      );
+    return i.showModal(modal);
+  },
+};
+
 export const statsCommand: Command = {
   data: g('stats', 'Community statistics')
     .addIntegerOption((o) =>
@@ -276,6 +339,7 @@ export const engagementCommands: Command[] = [
   pollCommand,
   eventCommand,
   suggestCommand,
+  submitCaseCommand,
   statsCommand,
   profileCommand,
   feedbackCommand,
