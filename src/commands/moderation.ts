@@ -1,3 +1,4 @@
+import { transcriptFile, transcriptForCase } from '../moderation/transcripts.js';
 import {
   ActionRowBuilder,
   ChannelType,
@@ -549,7 +550,13 @@ export const caseCommand: Command = {
     }
     const c = ctx.cases.get(i.guildId, i.options.getInteger('number', true));
     if (!c) return replyError(ctx, i, 'No such case.');
-    if (sub === 'view') return reply(i, caseEmbed(ctx, c, i.guildId));
+    if (sub === 'view') {
+      const t = c.action === 'detain' ? transcriptForCase(ctx.db, i.guildId, c.caseNumber) : undefined;
+      const e = caseEmbed(ctx, c, i.guildId);
+      if (t)
+        field(e, 'Transcript', `${t.messageCount} message${t.messageCount === 1 ? '' : 's'} attached`, true);
+      return reply(i, e, { files: t ? [transcriptFile(t)] : [] });
+    }
     if (c.revertedAt) return replyError(ctx, i, 'That case has already been reverted.');
     const msg = await revertCase(ctx, i.guild, c, i.user.id, {
       note: i.options.getString('note'),

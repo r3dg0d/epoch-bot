@@ -283,7 +283,8 @@ All privileged commands are authorised **server-side** (Discord's default permis
   talk to each other. That lock is a member-specific permission, so roles EPOCH cannot remove (boosts, integrations)
   cannot override it; EPOCH re-applies the channel's permissions on every detention, refuses members who keep an
   Administrator role, and warns the moderator if Discord would still let the member post. Verifying again or leaving and rejoining does not end a detention. `/undetain member` (or
-  `/case revert` on the detain case) restores the saved roles and locks the thread.
+  `/case revert` on the detain case) restores the saved roles and locks the thread. Before the thread is locked, EPOCH saves a text
+  transcript of it, posts it to #moderation-logs and attaches it to `/case view` for that case.
 - **Undoing decisions:** `/case revert number [note] [notify]` removes a warning from the member's record, lifts a
   timeout, restriction or ban, or ends a detention. By default the member gets a DM saying what was undone, with the
   optional note.

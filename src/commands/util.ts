@@ -3,6 +3,7 @@ import {
   ButtonBuilder,
   ButtonStyle,
   MessageFlags,
+  type AttachmentBuilder,
   type EmbedBuilder,
   type Guild,
   type GuildMember,
@@ -76,11 +77,16 @@ export function warn(ctx: AppContext, title: string, description?: string): Embe
 export async function reply(
   i: RepliableInteraction,
   embed: EmbedBuilder | EmbedBuilder[],
-  opts: { ephemeral?: boolean; components?: ActionRowBuilder<ButtonBuilder>[] } = {},
+  opts: {
+    ephemeral?: boolean;
+    components?: ActionRowBuilder<ButtonBuilder>[];
+    files?: AttachmentBuilder[];
+  } = {},
 ) {
   const payload = {
     embeds: Array.isArray(embed) ? embed : [embed],
     components: opts.components ?? [],
+    files: opts.files ?? [],
     allowedMentions: { parse: [] as [] },
   };
   if (i.deferred || i.replied) return i.editReply(payload);
@@ -120,13 +126,15 @@ export async function logTo(
   channelKey: string,
   embed: EmbedBuilder,
   components: ActionRowBuilder<ButtonBuilder>[] = [],
+  files: AttachmentBuilder[] = [],
 ): Promise<void> {
   const id = ctx.store.channelId(guildId, channelKey);
   if (!id) return;
   try {
     const guild = await ctx.client.guilds.fetch(guildId);
     const ch = await guild.channels.fetch(id);
-    if (ch?.isSendable()) await ch.send({ embeds: [embed], components, allowedMentions: { parse: [] } });
+    if (ch?.isSendable())
+      await ch.send({ embeds: [embed], components, files, allowedMentions: { parse: [] } });
   } catch (err) {
     ctx.log.warn({ err: (err as Error).message, guildId, channelKey }, 'failed to write to log channel');
   }

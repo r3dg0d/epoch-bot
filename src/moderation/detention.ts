@@ -1,5 +1,6 @@
 import {
   ChannelType,
+  EmbedBuilder,
   OverwriteType,
   PermissionFlagsBits as P,
   PermissionsBitField,
@@ -16,6 +17,8 @@ import type { Database } from '../database/db.js';
 import { parseJson } from '../database/db.js';
 import { BOT_CHANNEL, VIEW } from '../provisioning/permissions.js';
 import { STAFF_ROLE_KEYS } from '../templates/architecture.js';
+import { captureTranscript, transcriptFile } from './transcripts.js';
+import { logTo } from '../commands/util.js';
 
 /** Managed-resource keys. They live outside the server template, so `/setup` never edits them. */
 export const DETAINED_ROLE_KEY = 'moderation:detained-role';
@@ -370,6 +373,22 @@ export async function releaseMember(
           ],
         })
         .catch(() => undefined);
+      // Save the conversation before the thread is archived, and post it to the moderation log.
+      const t = await captureTranscript(ctx, guild, thread, d.caseNumber, d.userId);
+      if (t)
+        await logTo(
+          ctx,
+          guild.id,
+          'moderation-logs',
+          new EmbedBuilder()
+            .setTitle(`Detention transcript · case #${d.caseNumber}`)
+            .setDescription(
+              `<@${d.userId}> · ${t.messageCount} message${t.messageCount === 1 ? '' : 's'}${t.truncated ? ' (latest only)' : ''}. Also available with \`/case view\`.`,
+            )
+            .setColor(ctx.cfg.branding.colors.cyan),
+          [],
+          [transcriptFile(t)],
+        );
       await thread.setLocked(true, why).catch(() => undefined);
       await thread.setArchived(true, why).catch(() => undefined);
     }
