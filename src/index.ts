@@ -53,6 +53,7 @@ import { buildProvisionedMessage } from './templates/messages.js';
 import { VerificationService } from './verification/service.js';
 import { ok } from './commands/util.js';
 import { postWeekly, revealDueWeekly } from './explore/weekly.js';
+import { postStaffSummary } from './moderation/staffSummary.js';
 import { syncScheduledEvents } from './features/scheduledEvents.js';
 
 async function main() {
@@ -332,6 +333,12 @@ async function main() {
         log.warn({ err, guildId: g.id }, 'case of the week failed'),
       );
   });
+  scheduler.register('moderation:staff-summary', async (_guildId, at) => {
+    for (const g of client.guilds.cache.values())
+      await postStaffSummary(ctx, g.id, at).catch((err: unknown) =>
+        log.warn({ err, guildId: g.id }, 'staff summary failed'),
+      );
+  });
   scheduler.register('explore:reveal', async (_guildId, at) => {
     await revealDueWeekly(ctx, at);
   });
@@ -378,6 +385,7 @@ async function main() {
     scheduler.ensure('global', 'observatory:digests', '*/10 * * * *', 'UTC');
     scheduler.ensure('global', 'explore:weekly', '0 16 * * 1', 'UTC');
     scheduler.ensure('global', 'explore:reveal', '5 * * * *', 'UTC');
+    scheduler.ensure('global', 'moderation:staff-summary', '0 15 * * 1', 'UTC');
     scheduler.ensure('global', 'events:sync', '*/15 * * * *', 'UTC');
     scheduler.ensure('global', 'reddit:inbox', '* * * * *', 'UTC');
     for (const g of c.guilds.cache.values()) {
