@@ -29,6 +29,7 @@ EPOCH provisions an entire Discord server with one command, verifies new members
 13. [Security and privacy](#security-and-privacy)
 14. [Troubleshooting](#troubleshooting)
 15. [Development](#development)
+16. [Contributing](#contributing)
 
 Full command reference: **[docs/commands.md](docs/commands.md)** · Architecture: **[docs/architecture.md](docs/architecture.md)** · Security model: **[docs/security.md](docs/security.md)**
 
@@ -187,6 +188,15 @@ Developer tooling: `nix develop` (Node 26, sqlite, nixfmt), `nix build`, `nix fl
 
 ### Docker
 
+One command (asks for your application ID and bot token, writes `.env`, starts the container and prints the
+invite link):
+
+```bash
+./scripts/quickstart.sh
+```
+
+Or by hand:
+
 ```bash
 cp .env.example .env    # fill in DISCORD_TOKEN and DISCORD_CLIENT_ID
 docker compose up -d --build
@@ -242,7 +252,7 @@ The intended experience:
 
 1. Create an empty Discord server.
 2. Invite EPOCH with the generated URL and move its role to the top.
-3. Run **`/setup run`** (Discord requires a subcommand when a command has subcommands).
+3. As the **server owner**, run **`/setup run`** (only the owner can use `/setup`; Discord requires a subcommand).
 4. Review the plan and press **Confirm setup**.
 5. The Next Epoch is operational. A provisioning report is posted to `#bot-status`.
 
@@ -471,6 +481,12 @@ npm test               # vitest
 ```
 
 Tests are **mocked**: Discord is replaced by an in-memory guild implementing the provisioning gateway, model providers by stubs or a local fake OpenAI-compatible server, and research sources by fixtures. They cover the emoji pipeline (rendering, PNG round-trip, GIF structure, transparency, validation, near-duplicates, flashing, reproducibility against the committed assets) and emoji installation (capacity, priority order, idempotency, conflicts with unrelated emojis, lost-response duplicate prevention, crash recovery, repair, sync, permissions), provisioning idempotency and crash recovery, permission calculation, verification (success, failure, expiry, replay, cooldown, review), authorisation and hierarchy, lockdown restore, migrations, configuration, SSRF, the SI gateway (fallbacks, budgets, invalid output), deduplication, classification, evidence, scoring caps, the full intelligence pipeline (prompt injection, posting limits, pause, restart recovery, crash-safe publishing, corrections, briefings) and the scheduler. See [docs/architecture.md](docs/architecture.md#testing) for what still requires live testing on a real server.
+
+## Contributing
+
+Pull requests run type checks, lint, formatting, the test suite and a build (`npm run check`) plus CodeQL. `main` is
+protected: changes land through pull requests with passing checks. Dependabot opens grouped weekly dependency
+updates. Report security issues privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
