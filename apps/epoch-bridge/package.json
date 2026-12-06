@@ -30,7 +30,7 @@
   },
   "overrides": {
     "@devvit/cli": {
-      "isomorphic-git": "1.38.6",
+      "isomorphic-git": "1.38.8",
       "inquirer": "9.3.8"
     }
   }
