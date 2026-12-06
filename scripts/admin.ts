@@ -28,6 +28,7 @@ import { Trackers } from '../src/research/trackers.js';
 import { readFileSync } from 'node:fs';
 import { Client, Events, GatewayIntentBits } from 'discord.js';
 import { CommunityHub } from '../src/community/hub.js';
+import { publishYouTubeLaunch, YOUTUBE_GUILD } from '../src/community/youtubeLaunch.js';
 import { implementedCommands } from '../src/commands/index.js';
 import { GuildSettingsStore } from '../src/configuration/guildSettings.js';
 import { loadConfig, requireRuntimeCredentials } from '../src/configuration/load.js';
@@ -58,7 +59,7 @@ const [cmd, ...rest] = positional;
 const YES = flag('--yes');
 const ACTOR = 'epoch-admin';
 
-const USAGE = `usage: epoch-admin <status | repair [--yes] | init <channel-key...> [--yes] | announcement refresh [--yes] | invite <source...> [--yes] | enable <key> [--yes] | forecasts publish [--yes] | bluesky verify|test-draft | backup | restore-drill <snapshot.db> | watchdog-work <heartbeat>> [--guild <id>]`;
+const USAGE = `usage: epoch-admin <status | repair [--yes] | init <channel-key...> [--yes] | announcement refresh [--yes] | youtube-launch [--yes] | invite <source...> [--yes] | enable <key> [--yes] | forecasts publish [--yes] | bluesky verify|test-draft | backup | restore-drill <snapshot.db> | watchdog-work <heartbeat>> [--guild <id>]`;
 if (!cmd || flag('--help')) {
   console.log(USAGE);
   process.exit(cmd ? 0 : 2);
@@ -133,11 +134,15 @@ try {
   const guildId =
     opt('--guild') ?? (client.guilds.cache.size === 1 ? client.guilds.cache.firstKey() : undefined);
   if (!guildId) throw new Error('EPOCH is in several servers: pass --guild <id>.');
+  if (cmd === 'youtube-launch' && guildId !== YOUTUBE_GUILD)
+    throw new Error('This launch is restricted to The Next Epoch.');
   const guild = await client.guilds.fetch(guildId);
-  await syncAppEmojis(ready);
-  await syncGuildEmojis(guild);
+  if (cmd !== 'youtube-launch') {
+    await syncAppEmojis(ready);
+    await syncGuildEmojis(guild);
+  }
   const hub = new CommunityHub(db, cfg, settings, provisioning.store, client, log, new KeyedMutex());
-  hub.seed(guildId);
+  if (cmd !== 'youtube-launch') hub.seed(guildId);
   const gw = new DiscordGuildGateway(guild);
 
   switch (cmd) {
@@ -231,6 +236,23 @@ try {
       const r = await hub.refreshExpansion(guildId);
       audit(guildId, 'socials.refresh', { status: r.status });
       console.log(r.status);
+      break;
+    }
+    case 'youtube-launch': {
+      const channelId = provisioning.store.channelId(guildId, 'announcements');
+      if (!channelId) throw new Error('No provisioned #announcements channel.');
+      const url = `https://discord.com/channels/${guildId}/${channelId}`;
+      if (!YES) {
+        console.log(
+          `Plan only: post the YouTube launch embed and one @everyone reply in ${url}. Re-run with --yes.`,
+        );
+        break;
+      }
+      const receipt = await publishYouTubeLaunch(db, guild, channelId);
+      console.log(`Launch embed: ${url}/${receipt.announcement_id}`);
+      console.log(`Notification reply: ${url}/${receipt.notification_id}`);
+      console.log(`Discord confirmed @everyone mention: ${receipt.mentioned_everyone ? 'yes' : 'no'}`);
+      if (!receipt.mentioned_everyone) code = 1;
       break;
     }
     case 'bluesky': {
