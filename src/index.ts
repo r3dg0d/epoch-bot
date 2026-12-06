@@ -200,6 +200,9 @@ async function main() {
   const radarPublisher = new RadarPublisher(cfg, radar.repo, new DiscordRadarDelivery(client), {
     hourlyLimit: (guild) =>
       Math.min(4, settings.get(guild).intelligence.maxPostsPerHour ?? cfg.intelligence.maxPostsPerHour),
+    channelLimit: cfg.intelligence.perChannelPerHour,
+    flashCooldownHours: cfg.intelligence.flashCooldownHours,
+    staffChannel: (guild) => store.channelId(guild, 'radar-review'),
     discussion: (guild) => {
       const id = store.channelId(guild, 'radar-discussion');
       return id ? `https://discord.com/channels/${guild}/${id}` : undefined;

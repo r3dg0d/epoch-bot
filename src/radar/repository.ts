@@ -1,3 +1,10 @@
+import { ResourceStore } from '../provisioning/store.js';
+import {
+  publicationPolicy,
+  type PolicyDecision,
+  type PublicationSettings,
+  type VerificationGates,
+} from './policy.js';
 import { randomUUID } from 'node:crypto';
 import { parseJson, type Database } from '../database/db.js';
 import { ReviewQueue } from '../moderation/reviewQueue.js';
@@ -40,7 +47,7 @@ export interface VersionRow {
   diff: string | null;
   retrieved_at: number | null;
 }
-interface GuildRow {
+interface GuildRow extends PublicationSettings {
   guild_id: string;
   enabled: number;
   paused: number;
@@ -61,12 +68,18 @@ export interface EvidenceDetails {
   incomplete: boolean;
   observedAt: number;
   parserVersion: number;
+  sensitive?: boolean;
+  integrityVerified?: boolean;
+  independentOrigin?: boolean;
+  novel?: boolean;
+  observation?: 'added' | 'changed' | 'continued' | 'removed';
 }
 interface Revision extends EvidenceDetails {
   breakdown: ReturnType<typeof confidence>;
   upstreams: string[];
   corroboration?: Array<{ source: string; version: string; url: string }>;
-  reconciled?: { url: string; date: number };
+  gates?: VerificationGates;
+  reconciled?: { url: string; date: number; verified?: boolean };
 }
 export interface RadarCard {
   id: number;
@@ -95,6 +108,9 @@ export interface Publication {
   message_id: string | null;
   state: 'queued' | 'sending' | 'sent' | 'unknown' | 'cancelled';
   attempted_at: number | null;
+  approval_kind: 'manual' | 'technical' | 'official';
+  is_flash: number;
+  follow_up: number;
 }
 export interface Correction {
   id: number;
@@ -144,11 +160,13 @@ const projection = `e.id, r.revision, e.lab, e.identifier, e.family, e.category,
 
 export class RadarRepository {
   private readonly reviews: ReviewQueue;
+  private readonly resources: ResourceStore;
   constructor(
     readonly db: Database,
     private readonly clock = Date.now,
   ) {
     this.reviews = new ReviewQueue(db);
+    this.resources = new ResourceStore(db);
   }
 
   seed(sources: readonly RadarSource[], selected: ReadonlySet<string>) {
@@ -376,8 +394,10 @@ export class RadarRepository {
     old: Signal | undefined,
     observation: 'added' | 'changed' | 'continued' | 'removed',
     incomplete: boolean,
+    sensitive: boolean,
   ) {
     const now = this.clock();
+    if (!version.baseline && observation !== 'removed' && confidence(signal, true, 1).score < 30) return;
     this.db.run(
       `INSERT OR IGNORE INTO radar_events(lab, event_key, identifier, family, category, first_seen)
       VALUES (?, ?, ?, ?, ?, ?)`,
@@ -401,6 +421,16 @@ export class RadarRepository {
       incomplete,
       observedAt: now,
       parserVersion: PARSER_VERSION,
+      sensitive,
+      integrityVerified: !!version.integrity && (source.kind === 'pypi' || source.kind === 'npm'),
+      independentOrigin: !!source.independentTechnicalOrigin,
+      novel:
+        !version.baseline &&
+        !!previous &&
+        !incomplete &&
+        !sensitive &&
+        (observation === 'added' || (observation === 'changed' && signal.value !== old?.value)),
+      observation,
     };
     // npm/PyPI SDKs from the same laboratory may share a generated schema. Collapse them
     // conservatively alongside direct mirrors; this favors undercounting over double counting.
@@ -428,58 +458,77 @@ export class RadarRepository {
     );
     const corroborating = new Map<string, EvidenceDetails>();
     const hashes = new Set<string>();
+    const contexts = new Set<string>();
     for (const row of active) {
       const evidence = parseJson<EvidenceDetails | null>(row.details, null);
       if (
         !evidence ||
         confidence(evidence.signal, true, 1).score < 50 ||
         corroborating.has(row.upstream) ||
-        hashes.has(evidence.signal.fileHash)
+        hashes.has(evidence.signal.fileHash) ||
+        (evidence.signal.contextHash && contexts.has(evidence.signal.contextHash))
       )
         continue;
       corroborating.set(row.upstream, evidence);
       hashes.add(evidence.signal.fileHash);
+      if (evidence.signal.contextHash) contexts.add(evidence.signal.contextHash);
     }
     const unique = new Set(corroborating.keys());
-    const same =
-      oldRevision?.upstreams.length === unique.size && oldRevision.upstreams.every((u) => unique.has(u));
-    if (
-      oldRevision &&
-      same &&
-      (version.baseline ||
-        observation === 'continued' ||
-        (observation === 'added' &&
-          oldRevision.signal.value === signal.value &&
-          oldRevision.signal.context === signal.context))
-    )
-      return;
-    if ((observation === 'removed' && (active.length || !oldRevision)) || (version.baseline && !oldRevision))
-      return;
+    if (observation === 'removed' && (active.length || !oldRevision)) return;
+    if (!oldRevision && (version.baseline || !previous)) return;
     if (!oldRevision && observation === 'continued') return;
-    if (
-      oldRevision &&
-      observation !== 'removed' &&
-      !old &&
-      signal.specificity < oldRevision.signal.specificity
-    )
-      return;
-    const breakdown = confidence(
-      signal,
-      !version.baseline && observation !== 'continued' && !!previous && !incomplete,
-      unique.size,
+    const matching = [...corroborating.values()].filter((e) => e.signal.value === signal.value);
+    const strong = matching.filter(
+      (e) =>
+        e.independentOrigin &&
+        e.integrityVerified &&
+        e.sensitive === false &&
+        !e.incomplete &&
+        ['routing', 'enum', 'configuration'].includes(e.signal.context) &&
+        !/(?:^|\/)(?:vendor|vendored|bundle|bundled|node_modules)(?:\/|\.)/i.test(e.signal.file) &&
+        now - e.observedAt <= 14 * day,
     );
-    if (!oldRevision && (breakdown.score < 50 || !previous || version.baseline)) return;
-    const inherited = observation === 'continued' && oldRevision;
+    const priorPrimary =
+      oldRevision?.novel && oldRevision.signal.value === signal.value ? oldRevision : undefined;
+    const best = [details, ...matching, ...(priorPrimary ? [priorPrimary] : [])].reduce((a, b) =>
+      confidence(b.signal, !!b.novel, unique.size).score > confidence(a.signal, !!a.novel, unique.size).score
+        ? b
+        : a,
+    );
+    const primary = observation === 'removed' ? details : best;
     const snapshot: Revision = {
-      ...(inherited ? oldRevision : details),
-      breakdown: inherited
-        ? confidence(oldRevision.signal, oldRevision.breakdown.dimensions.novelty > 0, unique.size)
-        : breakdown,
+      ...primary,
+      breakdown: confidence(primary.signal, !!primary.novel, unique.size),
       upstreams: [...unique].sort(),
-      corroboration: [...corroborating.values()]
+      corroboration: matching
+        .filter((e) => !e.sensitive)
         .slice(0, 5)
         .map((e) => ({ source: e.source, version: e.version, url: e.artifactUrl })),
+      gates: {
+        authentic: !!primary.independentOrigin,
+        integrity: !!primary.integrityVerified && strong.length >= 2,
+        reproducible:
+          !!primary.hash && !!primary.signal.fileHash && !primary.incomplete && strong.length >= 2,
+        novel: !!primary.novel && !!primary.previousVersion && observation !== 'removed',
+        specific: primary.signal.specificity === 20 && primary.signal.family !== 'unclassified',
+        meaningful:
+          ['routing', 'enum', 'configuration'].includes(primary.signal.context) && observation !== 'removed',
+        independent: strong.length >= 2,
+        clean: !sensitive && primary.sensitive === false && strong.length >= 2,
+        fresh: now - primary.observedAt <= 14 * day,
+      },
     };
+    if (snapshot.breakdown.score < 50 && !oldRevision) return;
+    if (
+      oldRevision &&
+      (observation === 'continued' || observation === 'added') &&
+      oldRevision.signal.value === snapshot.signal.value &&
+      oldRevision.breakdown.score === snapshot.breakdown.score &&
+      JSON.stringify(oldRevision.gates) === JSON.stringify(snapshot.gates) &&
+      oldRevision.upstreams.length === unique.size &&
+      oldRevision.upstreams.every((u) => unique.has(u))
+    )
+      return;
     const status: Verification =
       observation === 'removed'
         ? 'reference-removed'
@@ -493,6 +542,23 @@ export class RadarRepository {
           ? 'A model-related value changed in the public artifact.'
           : 'The public artifact contains a model-related reference in the recorded technical context.';
     this.addRevision(event, status, summary, snapshot, oldRevision !== undefined);
+    if (
+      status === 'reference-removed' ||
+      (oldRevision &&
+        observation === 'changed' &&
+        !incomplete &&
+        oldRevision.signal.value !== undefined &&
+        oldRevision.sourceId === source.id &&
+        oldRevision.signal.value !== signal.value)
+    ) {
+      this.flagContradiction(
+        event.id,
+        event.current_revision + 1,
+        status === 'reference-removed'
+          ? 'The reference is absent from later covered versions of all tracked origins. The earlier artifact remains part of the record.'
+          : 'A later verified artifact changed this configuration value. The earlier value remains part of the historical record.',
+      );
+    }
   }
 
   private addRevision(
@@ -521,6 +587,12 @@ export class RadarRepository {
     this.db.run("UPDATE radar_publications SET state = 'cancelled' WHERE event_id = ? AND state = 'queued'", [
       event.id,
     ]);
+    this.queueForGuilds(event.id, revision, update, snapshot.sourceId);
+  }
+
+  private queueForGuilds(id: number, revision: number, update: boolean, source?: string) {
+    const now = this.clock();
+    const card = this.card(id, revision)!;
     const guilds = this.db.all<GuildRow>(
       'SELECT * FROM radar_guilds WHERE enabled = 1 AND configured_at <= ?',
       [now],
@@ -529,7 +601,7 @@ export class RadarRepository {
       if (
         this.db.get(
           'SELECT source_id FROM radar_guild_sources WHERE guild_id = ? AND source_id = ? AND enabled = 0',
-          [guild.guild_id, snapshot.sourceId],
+          [guild.guild_id, source],
         )
       )
         continue;
@@ -537,23 +609,164 @@ export class RadarRepository {
         update &&
         !this.db.get('SELECT event_id FROM radar_reviews WHERE guild_id = ? AND event_id = ?', [
           guild.guild_id,
-          event.id,
+          id,
         ])
       )
         continue;
+      const decision = this.decide(guild, card);
+      this.policyAudit(guild.guild_id, id, revision, decision);
+      if (decision.action === 'archive' || decision.action === 'discard') continue;
+      const priority = decision.action === 'priority-review';
       const queue = this.reviews.add(
         guild.guild_id,
         'radar',
-        `${event.id}/${revision}`,
-        `Radar #${event.id} revision ${revision} · ${snapshot.signal.identifier}`,
-        { event: event.id, revision },
+        `${id}/${revision}`,
+        `${priority ? 'Priority · ' : ''}Radar #${id} revision ${revision} · ${card.identifier}`,
+        { event: id, revision, failedGates: decision.failed },
       );
       this.db.run('INSERT INTO radar_reviews(guild_id,event_id,revision,queue_id) VALUES(?,?,?,?)', [
         guild.guild_id,
-        event.id,
+        id,
         revision,
         queue,
       ]);
+      if (decision.action === 'technical' || decision.action === 'official') {
+        this.reviews.resolve(guild.guild_id, queue, 'approved', 'radar-policy');
+        this.db.run(
+          `UPDATE radar_reviews SET decision = 'approved', actor_id = 'radar-policy', decided_at = ?, reason = ?
+          WHERE guild_id = ? AND event_id = ? AND revision = ?`,
+          [now, `Verified ${decision.action} publication policy`, guild.guild_id, id, revision],
+        );
+        const channel = (decision.flash ? guild.flash_channel_id : null) ?? this.destination(guild);
+        this.storeDelivery(guild.guild_id, card, channel!, decision.action, decision.flash);
+      }
+    }
+  }
+
+  private destination(guild: GuildRow) {
+    return guild.channel_id ?? this.resources.channelId(guild.guild_id, 'ai-radar');
+  }
+
+  decide(guild: GuildRow, card: RadarCard): PolicyDecision {
+    const snap = parseJson<Revision | null>(card.snapshot, null);
+    const previous = this.db.get(
+      `SELECT event_id FROM radar_publications WHERE guild_id = ? AND event_id = ?
+      AND revision < ? AND state IN ('sent','sending','unknown')`,
+      [guild.guild_id, card.id, card.revision],
+    );
+    const currentConfirmation = this.db.get(
+      `SELECT p.event_id FROM radar_publications p
+      JOIN radar_revisions r ON p.event_id = r.event_id AND p.revision = r.revision
+      WHERE p.guild_id = ? AND p.event_id = ? AND p.revision < ? AND p.state IN ('sent','sending','unknown')
+      AND r.status = ?`,
+      [guild.guild_id, card.id, card.revision, card.status],
+    );
+    return publicationPolicy(guild, {
+      score: card.score,
+      status: card.status,
+      gates: snap?.gates
+        ? {
+            ...snap.gates,
+            specific: snap.gates.specific && snap.signal.key.endsWith('|identifier'),
+            fresh: snap.gates.fresh && this.clock() - snap.observedAt <= 14 * day,
+          }
+        : undefined,
+      officialVerified: snap?.reconciled?.verified === true,
+      alreadyAnnounced: !!previous,
+      alreadyConfirmed: !!currentConfirmation,
+      hasChannel:
+        !!this.destination(guild) ||
+        (card.status === 'corroborated' &&
+          card.score >= Math.max(guild.flash_threshold, guild.auto_publish_threshold) &&
+          !!guild.flash_channel_id),
+    });
+  }
+
+  private policyAudit(guild: string, event: number, revision: number, decision: PolicyDecision) {
+    this.db.run(
+      `INSERT INTO radar_policy_decisions(guild_id,event_id,revision,action,gates,created_at)
+      VALUES(?,?,?,?,?,?)`,
+      [guild, event, revision, decision.action, JSON.stringify(decision.failed), this.clock()],
+    );
+  }
+
+  fallback(p: Publication, decision: PolicyDecision) {
+    this.db.tx(() => {
+      const result = this.db.run(
+        `UPDATE radar_publications SET state = 'cancelled'
+        WHERE guild_id = ? AND event_id = ? AND revision = ? AND state = 'queued'`,
+        [p.guild_id, p.event_id, p.revision],
+      );
+      if (!result.changes) return;
+      this.policyAudit(p.guild_id, p.event_id, p.revision, decision);
+      const queue = this.reviews.add(
+        p.guild_id,
+        'radar',
+        `${p.event_id}/${p.revision}`,
+        `Priority · Radar #${p.event_id} revision ${p.revision} needs staff review`,
+        { event: p.event_id, revision: p.revision, failedGates: decision.failed },
+      );
+      this.db.run(
+        `UPDATE radar_reviews SET queue_id = ?, decision = NULL, reason = NULL, actor_id = NULL, decided_at = NULL
+         WHERE guild_id = ? AND event_id = ? AND revision = ?`,
+        [queue, p.guild_id, p.event_id, p.revision],
+      );
+    });
+  }
+
+  private storeDelivery(
+    guild: string,
+    card: RadarCard,
+    channel: string,
+    kind: Publication['approval_kind'],
+    flash: boolean,
+  ) {
+    const previous = this.lastDelivery(guild, card.id);
+    const follow =
+      (card.status === 'officially-announced' || card.status === 'released') &&
+      !!this.db.get(
+        `SELECT event_id FROM radar_publications WHERE guild_id = ? AND event_id = ?
+        AND state IN ('sent','sending','unknown')`,
+        [guild, card.id],
+      );
+    this.db.run(
+      `INSERT INTO radar_publications(guild_id,event_id,revision,channel_id,message_id,approval_kind,is_flash,follow_up)
+      VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(guild_id,event_id,revision) DO UPDATE SET channel_id = excluded.channel_id,
+      message_id = excluded.message_id, approval_kind = excluded.approval_kind, is_flash = excluded.is_flash,
+      follow_up = excluded.follow_up, state = 'queued', attempted_at = NULL WHERE radar_publications.state = 'cancelled'`,
+      [
+        guild,
+        card.id,
+        card.revision,
+        previous?.channel_id ?? channel,
+        follow ? null : previous?.message_id,
+        kind,
+        flash,
+        follow,
+      ],
+    );
+  }
+
+  private flagContradiction(event: number, revision: number, note: string) {
+    const guilds = this.db.all<{ guild_id: string }>(
+      `SELECT DISTINCT guild_id FROM radar_publications
+      WHERE event_id = ? AND state IN ('sent','sending','unknown')`,
+      [event],
+    );
+    for (const { guild_id: guild } of guilds) {
+      if (!this.correction(guild, event))
+        this.db.run(
+          `INSERT INTO radar_corrections(guild_id,event_id,actor_id,status,note,created_at)
+        VALUES(?,?,?,'disputed',?,?)`,
+          [guild, event, 'radar-policy', note, this.clock()],
+        );
+      this.reviews.add(
+        guild,
+        'radar',
+        `dispute/${event}/${revision}`,
+        `Radar #${event} automatically flagged as disputed.`,
+        { event, revision },
+      );
     }
   }
 
@@ -591,11 +804,12 @@ export class RadarRepository {
           old,
           observation,
           snapshot.incomplete || !!before?.incomplete,
+          snapshot.sensitive,
         );
       }
       if (!snapshot.incomplete)
         for (const old of oldSignals.values())
-          this.recordObservation(source, row, predecessor, old, old, 'removed', false);
+          this.recordObservation(source, row, predecessor, old, old, 'removed', false, snapshot.sensitive);
       this.db.run(
         `UPDATE radar_versions SET status = 'done', previous_id = ?, parser_version = ?, diff = ?,
            lease_until = 0, claim = NULL, stage = 'comparison', finished_at = ?, error = NULL WHERE id = ? AND claim = ?`,
@@ -611,18 +825,74 @@ export class RadarRepository {
     });
   }
 
+  officialCheckpoint(source: string, ids: string[], now: number) {
+    // The read and union are durable. Reconciliation still checks an exact event ID on repeated runs.
+    return this.db.tx(() => {
+      const prior = this.db.get<{ seen: string }>('SELECT seen FROM radar_official_sources WHERE id = ?', [
+        source,
+      ]);
+      const seen = new Set(parseJson<string[]>(prior?.seen, []));
+      const fresh = new Set(prior ? ids.filter((id) => !seen.has(id)) : []);
+      this.db.run(
+        `INSERT INTO radar_official_sources(id, seen, checked_at) VALUES (?,?,?)
+        ON CONFLICT(id) DO UPDATE SET seen = excluded.seen, checked_at = excluded.checked_at`,
+        [source, JSON.stringify([...new Set([...seen, ...ids])].slice(-2000)), now],
+      );
+      return fresh;
+    });
+  }
+
   reconcile(official: OfficialReference) {
+    if (official.verified !== true) return false;
     return this.db.tx(() => {
       const event = this.db.get<EventRow>(
         'SELECT id, current_revision, first_seen FROM radar_events WHERE lab = ? AND event_key = ? AND current_revision > 0',
         [official.lab, `${official.identifier}|identifier`],
       );
+      if (!event && official.newReference) {
+        if (
+          this.db.get('SELECT id FROM radar_events WHERE lab = ? AND event_key = ?', [
+            official.lab,
+            `${official.identifier}|identifier`,
+          ])
+        )
+          return false;
+        const now = this.clock();
+        const id = this.db.run(
+          `INSERT INTO radar_events(lab,event_key,identifier,family,category,first_seen,current_revision)
+          VALUES(?,?,?,?, 'official model announcement',?,1)`,
+          [
+            official.lab,
+            `${official.identifier}|identifier`,
+            official.identifier,
+            official.identifier.split('-')[0],
+            now,
+          ],
+        ).lastInsertRowid;
+        this.db.run(
+          `INSERT INTO radar_revisions(event_id,revision,created_at,score,status,summary,snapshot)
+          VALUES(?,1,?,0,?,?,?)`,
+          [
+            id,
+            now,
+            official.status,
+            'The verified publisher listed this model in a public record.',
+            JSON.stringify({
+              officialOnly: true,
+              reconciled: { url: official.url, date: official.date, verified: true },
+            }),
+          ],
+        );
+        this.queueForGuilds(id, 1, false);
+        return true;
+      }
       const old = event && this.card(event.id, event.current_revision);
       const prior = parseJson<Revision | null>(old?.snapshot, null);
       if (
         !event ||
         !old ||
         !prior ||
+        !prior.signal ||
         old.status === 'released' ||
         (old.status === official.status && prior.reconciled?.url === official.url)
       )
@@ -635,7 +905,10 @@ export class RadarRepository {
         event,
         official.status,
         message,
-        { ...prior, reconciled: { url: official.url, date: official.date } },
+        {
+          ...prior,
+          reconciled: { url: official.url, date: official.date, verified: official.verified === true },
+        },
         true,
       );
       return true;
@@ -657,6 +930,41 @@ export class RadarRepository {
       );
       this.audit(guild, actor, 'radar.configure', { enabled, paused, channel });
     });
+  }
+
+  configurePublication(
+    guild: string,
+    actor: string,
+    patch: Partial<PublicationSettings> & { channel_id?: string },
+  ) {
+    return this.db.tx(() => {
+      const old = this.guild(guild);
+      if (!old?.enabled) return false;
+      const next = { ...old, ...patch };
+      this.db.run(
+        `UPDATE radar_guilds SET publication_mode = ?, auto_publish_threshold = ?, flash_threshold = ?,
+        channel_id = ?, flash_channel_id = ?, notifications = ? WHERE guild_id = ?`,
+        [
+          next.publication_mode,
+          next.auto_publish_threshold,
+          next.flash_threshold,
+          next.channel_id,
+          next.flash_channel_id,
+          next.notifications,
+          guild,
+        ],
+      );
+      this.audit(guild, actor, 'radar.publication-policy', patch);
+      return true;
+    });
+  }
+
+  publications(guild: string, page: number) {
+    return this.db.all<Publication>(
+      `SELECT * FROM radar_publications WHERE guild_id = ?
+      ORDER BY event_id DESC, revision DESC LIMIT 8 OFFSET ?`,
+      [guild, 8 * (page - 1)],
+    );
   }
 
   guildSource(guild: string, source: string, enabled: boolean, actor: string) {
@@ -723,8 +1031,8 @@ export class RadarRepository {
           AND w.target IN (lower(e.identifier), lower(e.family), lower(e.lab))))
         AND (? IS NULL OR e.lab = ? COLLATE NOCASE)
         AND (? IS NULL OR e.id IN (SELECT rowid FROM radar_events_fts WHERE radar_events_fts MATCH ?))
-      ORDER BY r.created_at DESC, e.id DESC LIMIT 8 OFFSET ?`,
-      [guild, view, view, watchUser, watchUser, lab, lab, query, query, (page - 1) * 8],
+      ORDER BY (? = 'pending' AND r.score >= 70) DESC, r.created_at DESC, e.id DESC LIMIT 8 OFFSET ?`,
+      [guild, view, view, watchUser, watchUser, lab, lab, query, query, view, (page - 1) * 8],
     );
   }
 
@@ -738,7 +1046,17 @@ export class RadarRepository {
     channel?: string,
   ) {
     return this.db.tx(() => {
-      if (!this.guild(guild)?.enabled || (decision === 'approved' && !channel)) return false;
+      const state = this.guild(guild);
+      const card = this.card(id, revision);
+      if (!state?.enabled || !card) return false;
+      if (
+        decision === 'approved' &&
+        (!channel ||
+          state.publication_mode === 'disabled' ||
+          (state.publication_mode === 'confirmed-only' &&
+            !parseJson<Revision | null>(card.snapshot, null)?.reconciled?.verified))
+      )
+        return false;
       const row = this.db.get<{ queue_id: number }>(
         `SELECT v.queue_id FROM radar_reviews v JOIN radar_events e ON e.id = v.event_id
         WHERE v.guild_id = ? AND e.id = ? AND e.current_revision = ? AND v.revision = ? AND v.decision IS NULL`,
@@ -760,13 +1078,7 @@ export class RadarRepository {
         WHERE guild_id = ? AND event_id = ? AND revision = ?`,
         [decision, actor, now, reason, guild, id, revision],
       );
-      if (decision === 'approved') {
-        const previous = this.lastDelivery(guild, id);
-        this.db.run(
-          'INSERT INTO radar_publications(guild_id,event_id,revision,channel_id,message_id) VALUES(?,?,?,?,?)',
-          [guild, id, revision, previous?.channel_id ?? channel, previous?.message_id],
-        );
-      }
+      if (decision === 'approved') this.storeDelivery(guild, card, channel!, 'manual', false);
       return true;
     });
   }
@@ -808,6 +1120,14 @@ export class RadarRepository {
       [guild, id, actor, status, note, this.clock()],
     );
     return true;
+  }
+
+  originalDelivery(guild: string, id: number) {
+    return this.db.get<Publication>(
+      `SELECT * FROM radar_publications WHERE guild_id = ? AND event_id = ? AND state = 'sent' AND follow_up = 0
+       ORDER BY revision DESC LIMIT 1`,
+      [guild, id],
+    );
   }
 
   lastDelivery(guild: string, id: number) {

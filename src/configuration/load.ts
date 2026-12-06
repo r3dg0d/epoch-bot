@@ -1,3 +1,4 @@
+import { RADAR_SOURCES } from '../radar/registry.js';
 import { existsSync, readFileSync } from 'node:fs';
 import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
@@ -115,6 +116,9 @@ export function loadConfig(opts: LoadOptions = {}): AppConfig {
   }
   const cfg = result.data;
   const problems: string[] = [];
+  const approvedRadarSources = new Set(RADAR_SOURCES.map((source) => source.id));
+  for (const id of cfg.radar.sources ?? [])
+    if (!approvedRadarSources.has(id)) problems.push(`radar.sources: unknown source "${id}"`);
   if (
     cfg.si.enabled &&
     !['ollama', 'llamacpp', 'openai-compatible'].includes(cfg.si.provider) &&

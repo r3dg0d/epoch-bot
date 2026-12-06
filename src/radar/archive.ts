@@ -9,7 +9,7 @@ import type { ArtifactFormat } from './adapters.js';
 export const FILE_LIMIT = 12_000;
 export const ENTRY_LIMIT = 24_000_000;
 const readLimit = 2_500_000;
-const annotatedLimit = 12_000_000;
+const annotatedLimit = 24_000_000;
 const safeSegment = /^[\p{L}\p{N}\p{M}@_.+ ()#,-]+$/u;
 
 export function archivePath(raw: string) {
@@ -60,6 +60,8 @@ export interface ArchiveLimits {
   extractedBytes: number;
   files?: number;
   entryBytes?: number;
+  sourceMaps?: boolean;
+  singleFile?: string;
 }
 
 type Inspect = (file: string, bytes: Buffer | null, size: number) => void;
@@ -83,6 +85,7 @@ export async function inspectArchive(
     if (!isFile) return false;
     if (paths.has(name)) throw new Error('duplicate archive path');
     paths.add(name);
+    if (name.endsWith('.map') && !limits.sourceMaps) return false;
     const limit =
       /\.(?:js|mjs|cjs|ts|json|ya?ml|py|rs|go|md|map|txt|toml|wasm|bin)$/i.test(name) ||
       /(?:^|\/)(?:METADATA|PKG-INFO)$/.test(name)
@@ -142,7 +145,13 @@ export async function inspectArchive(
     const entries =
       format === 'zip'
         ? zip(path)
-        : [{ path: 'model-metadata.json', size: (await stat(path)).size, chunks: createReadStream(path) }];
+        : [
+            {
+              path: archivePath(limits.singleFile ?? 'model-metadata.json'),
+              size: (await stat(path)).size,
+              chunks: createReadStream(path),
+            },
+          ];
     for await (const f of entries) {
       if (!member(f.path, f.size, f.chunks !== null)) {
         if (f.chunks) inspect(f.path, null, f.size);

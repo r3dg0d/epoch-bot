@@ -1,3 +1,4 @@
+import { publicationModes } from '../radar/policy.js';
 import {
   ChannelType,
   InteractionContextType,
@@ -18,138 +19,164 @@ import type { Command } from './types.js';
 import { defer, ok, reply, replyError } from './util.js';
 
 const page = (s: SlashCommandSubcommandBuilder) =>
-  s.addIntegerOption((o) => o.setName('page').setDescription('Page number').setMinValue(1).setMaxValue(100));
+  s.addIntegerOption((o) => o.setName('page').setDescription('Page').setMinValue(1).setMaxValue(100));
 const event = (s: SlashCommandSubcommandBuilder) =>
   s.addIntegerOption((o) =>
-    o.setName('event').setDescription('Radar discovery number').setMinValue(1).setRequired(true),
+    o.setName('event').setDescription('Discovery ID').setMinValue(1).setRequired(true),
   );
 const exact = (s: SlashCommandSubcommandBuilder) =>
   event(s).addIntegerOption((o) =>
-    o.setName('revision').setDescription('Exact revision number').setMinValue(1).setRequired(true),
+    o.setName('revision').setDescription('Revision').setMinValue(1).setRequired(true),
   );
 const target = (s: SlashCommandSubcommandBuilder) =>
   s.addStringOption((o) =>
-    o
-      .setName('target')
-      .setDescription('Model identifier, family or laboratory')
-      .setRequired(true)
-      .setMaxLength(100),
+    o.setName('target').setDescription('Model, family or lab').setRequired(true).setMaxLength(100),
   );
 const source = (s: SlashCommandSubcommandBuilder) =>
   s.addStringOption((o) =>
     o
       .setName('source')
-      .setDescription('An operator-approved Radar source')
+      .setDescription('Approved source')
       .setAutocomplete(true)
       .setMaxLength(60)
       .setRequired(true),
   );
 const note = (s: SlashCommandSubcommandBuilder) =>
   s.addStringOption((o) =>
-    o
-      .setName('reason')
-      .setDescription('Reason recorded in the audit trail')
-      .setMaxLength(750)
-      .setRequired(true),
+    o.setName('reason').setDescription('Audit reason').setMaxLength(750).setRequired(true),
   );
 
 const slash = new SlashCommandBuilder()
   .setName('radar')
-  .setDescription('EPOCH Radar intelligence')
+  .setDescription('Radar intelligence')
   .setContexts(InteractionContextType.Guild)
   .addSubcommand((s) =>
-    page(s.setName('latest').setDescription('List reviewed and published discoveries')).addBooleanOption(
-      (o) => o.setName('watching').setDescription('Only my watched laboratories, families and IDs'),
+    page(s.setName('latest').setDescription('Latest discoveries')).addBooleanOption((o) =>
+      o.setName('watching').setDescription('Only followed targets'),
+    ),
+  )
+  .addSubcommand((s) => page(target(s.setName('model').setDescription('Search models'))))
+  .addSubcommand((s) => page(target(s.setName('lab').setDescription('Browse a laboratory'))))
+  .addSubcommand((s) =>
+    event(s.setName('evidence').setDescription('Inspect evidence')).addIntegerOption((o) =>
+      o.setName('revision').setDescription('Review revision (staff)').setMinValue(1),
+    ),
+  )
+  .addSubcommand((s) => page(event(s.setName('timeline').setDescription('Published timeline'))))
+  .addSubcommand((s) => event(s.setName('compare').setDescription('Compare artifact versions')))
+  .addSubcommand((s) => target(s.setName('watch').setDescription('Follow a target')))
+  .addSubcommand((s) => target(s.setName('unwatch').setDescription('Unfollow a target')))
+  .addSubcommand((s) => s.setName('watchlist').setDescription('View your watchlist'))
+  .addSubcommand((s) => source(s.setName('scan').setDescription('Queue a source scan')))
+  .addSubcommand((s) => s.setName('status').setDescription('Scanner health'))
+  .addSubcommand((s) => page(s.setName('sources').setDescription('Source health')))
+  .addSubcommand((s) => page(s.setName('review').setDescription('Pending reviews')))
+  .addSubcommand((s) => exact(s.setName('approve').setDescription('Approve a revision')))
+  .addSubcommand((s) =>
+    note(exact(s.setName('reject').setDescription('Reject a revision'))).addBooleanOption((o) =>
+      o.setName('more-evidence').setDescription('Request more evidence'),
     ),
   )
   .addSubcommand((s) =>
-    page(target(s.setName('model').setDescription('Search approved identifiers or families'))),
-  )
-  .addSubcommand((s) =>
-    page(target(s.setName('lab').setDescription('List published discoveries for a laboratory'))),
-  )
-  .addSubcommand((s) =>
-    event(s.setName('evidence').setDescription('Show evidence supporting a discovery')).addIntegerOption(
-      (o) =>
-        o.setName('revision').setDescription('Staff only: inspect an exact review revision').setMinValue(1),
-    ),
-  )
-  .addSubcommand((s) =>
-    page(event(s.setName('timeline').setDescription('Show the published revision timeline'))),
-  )
-  .addSubcommand((s) =>
-    event(s.setName('compare').setDescription('Compare the two artifact versions behind a discovery')),
-  )
-  .addSubcommand((s) => target(s.setName('watch').setDescription('Follow a model or laboratory')))
-  .addSubcommand((s) => target(s.setName('unwatch').setDescription('Remove a follow from your watchlist')))
-  .addSubcommand((s) => s.setName('watchlist').setDescription('Show your Radar watchlist'))
-  .addSubcommand((s) => source(s.setName('scan').setDescription('Enqueue an approved source scan')))
-  .addSubcommand((s) => s.setName('status').setDescription('Show scanner and queue health'))
-  .addSubcommand((s) => page(s.setName('sources').setDescription('Show approved source status')))
-  .addSubcommand((s) => page(s.setName('review').setDescription('List pending immutable revisions')))
-  .addSubcommand((s) =>
-    exact(s.setName('approve').setDescription('Approve one discovery revision for publication')),
-  )
-  .addSubcommand((s) =>
-    note(
-      exact(s.setName('reject').setDescription('Reject a revision or request more evidence')),
-    ).addBooleanOption((o) =>
-      o.setName('more-evidence').setDescription('Request more evidence for a future revision'),
-    ),
-  )
-  .addSubcommand((s) =>
-    note(
-      event(s.setName('correct').setDescription('Add a visible correction to a published discovery')),
-    ).addStringOption((o) =>
+    note(event(s.setName('correct').setDescription('Correct a discovery'))).addStringOption((o) =>
       o
         .setName('status')
-        .setDescription('New editorial status')
+        .setDescription('Correction status')
         .setRequired(true)
         .addChoices(
           ...['disputed', 'retracted', 'unresolved', 'superseded'].map((v) => ({ name: v, value: v })),
         ),
     ),
   )
-  .addSubcommand((s) =>
-    s
+  .addSubcommandGroup((g) =>
+    g
       .setName('configure')
-      .setDescription('Configure Radar in this server')
-      .addBooleanOption((o) =>
-        o.setName('enabled').setDescription('Enable reviewed Radar discoveries in this server'),
+      .setDescription('Radar settings')
+      .addSubcommand((s) =>
+        s
+          .setName('server')
+          .setDescription('Server opt-in')
+          .addBooleanOption((o) => o.setName('enabled').setDescription('Enable server reviews')),
       )
-      .addChannelOption((o) =>
-        o
-          .setName('channel')
-          .setDescription('Override the managed Radar destination')
-          .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement),
+      .addSubcommand((s) =>
+        s
+          .setName('publication-mode')
+          .setDescription('Set publication mode')
+          .addStringOption((o) =>
+            o
+              .setName('mode')
+              .setDescription('Publication policy')
+              .setRequired(true)
+              .addChoices(...publicationModes.map((mode) => ({ name: mode, value: mode }))),
+          ),
+      )
+      .addSubcommand((s) =>
+        s
+          .setName('auto-publish-threshold')
+          .setDescription('Set hybrid score floor')
+          .addIntegerOption((o) =>
+            o
+              .setName('score')
+              .setDescription('Minimum score (85–100)')
+              .setRequired(true)
+              .setMinValue(85)
+              .setMaxValue(100),
+          ),
+      )
+      .addSubcommand((s) =>
+        s
+          .setName('alert-channel')
+          .setDescription('Set alert channel')
+          .addChannelOption((o) =>
+            o
+              .setName('channel')
+              .setDescription('Destination channel')
+              .setRequired(true)
+              .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement),
+          )
+          .addBooleanOption((o) => o.setName('flash-only').setDescription('Flash destination only')),
+      )
+      .addSubcommand((s) =>
+        s
+          .setName('flash-threshold')
+          .setDescription('Set Flash score floor')
+          .addIntegerOption((o) =>
+            o
+              .setName('score')
+              .setDescription('Minimum Flash score (85–100)')
+              .setRequired(true)
+              .setMinValue(85)
+              .setMaxValue(100),
+          ),
+      )
+      .addSubcommand((s) => s.setName('retention').setDescription('View retention'))
+      .addSubcommand((s) =>
+        s
+          .setName('notifications')
+          .setDescription('Set role notifications')
+          .addBooleanOption((o) =>
+            o.setName('enabled').setDescription('Ping the opt-in role').setRequired(true),
+          ),
       ),
   )
-  .addSubcommand((s) => s.setName('pause').setDescription('Pause publication in this server'))
-  .addSubcommand((s) => s.setName('resume').setDescription('Resume publication in this server'))
-  .addSubcommand((s) =>
-    source(s.setName('source-add').setDescription('Opt into an operator-approved source for this server')),
+  .addSubcommand((s) => s.setName('pause').setDescription('Pause publication'))
+  .addSubcommand((s) => s.setName('resume').setDescription('Resume publication'))
+  .addSubcommand((s) => page(s.setName('publications').setDescription('Publication history')))
+  .addSubcommand((s) => note(event(s.setName('retract').setDescription('Retract a discovery'))))
+  .addSubcommandGroup((g) =>
+    g
+      .setName('source')
+      .setDescription('Manage source intake')
+      .addSubcommand((s) => source(s.setName('source-add').setDescription('Add approved source')))
+      .addSubcommand((s) => source(s.setName('source-enable').setDescription('Enable source intake')))
+      .addSubcommand((s) => source(s.setName('source-disable').setDescription('Disable source intake'))),
   )
-  .addSubcommand((s) =>
-    source(
-      s.setName('source-enable').setDescription('Enable reviews from one approved source in this server'),
-    ),
-  )
-  .addSubcommand((s) =>
-    source(s.setName('source-disable').setDescription('Suppress new reviews from a source in this server')),
-  )
-  .addSubcommand((s) =>
-    source(s.setName('rescan').setDescription('Retry failed artifact checkpoints from an approved source')),
-  )
-  .addSubcommand((s) =>
-    s.setName('retention').setDescription('View operator-configured cache and scan log retention'),
-  )
-  .addSubcommand((s) =>
-    exact(s.setName('interpret').setDescription('Request an optional private SI interpretation')),
-  )
+  .addSubcommand((s) => source(s.setName('rescan').setDescription('Retry failed checkpoints')))
+  .addSubcommand((s) => exact(s.setName('interpret').setDescription('Private SI interpretation')))
   .addSubcommand((s) =>
     s
       .setName('report')
-      .setDescription('Show approved discoveries for a reporting window')
+      .setDescription('Radar reports')
       .addStringOption((o) =>
         o
           .setName('period')
@@ -160,7 +187,7 @@ const slash = new SlashCommandBuilder()
   );
 
 function label(card: RadarCard) {
-  return `**RADAR-${card.id}** · ${card.identifier} · ${card.lab}\nRevision ${card.revision} · ${strength(card.score)}`;
+  return `**RADAR-${card.id}** · ${card.identifier} · ${card.lab}\nRevision ${card.revision} · ${card.category === 'official model announcement' ? 'Verified official source' : strength(card.score)}`;
 }
 
 function channelId(ctx: AppContext, guild: string) {
@@ -221,23 +248,66 @@ export const radarCommand: Command = {
     const selectedTarget = (i.options.getString('target') ?? '').trim();
     const reason = cleanText(i.options.getString('reason') ?? '', 750);
     if (!cfg.radar.enabled) return err('Radar is disabled in the bot configuration.');
-    if (!state?.enabled && !['configure', 'status', 'sources', 'retention'].includes(name))
-      return err(disabled);
+    if (!state?.enabled && !['server', 'status', 'sources', 'retention'].includes(name)) return err(disabled);
     switch (name) {
-      case 'configure': {
+      case 'server': {
         const enabled = i.options.getBoolean('enabled');
-        const channel = i.options.getChannel('channel');
-        if (enabled !== null || channel)
-          repo.configure(guild, i.user.id, enabled ?? !!state?.enabled, !!state?.paused, channel?.id);
-        const now = repo.guild(guild);
+        if (enabled !== null) repo.configure(guild, i.user.id, enabled, !!state?.paused);
+        const active = repo.guild(guild);
+        const destination = channelId(ctx, guild);
         return response(
           'Radar configuration',
-          `Reviews ${now?.enabled ? 'enabled' : 'disabled'} · publication ${now?.paused ? 'paused' : 'available'}\nDestination ${channelId(ctx, guild) ? `<#${channelId(ctx, guild)}>` : 'unset'}`,
+          `Server ${active?.enabled ? 'enabled' : 'disabled'} · ${active?.publication_mode ?? 'manual'} mode` +
+            (active?.paused ? ' · delivery paused' : '') +
+            `\nDestination ${destination ? `<#${destination}>` : 'unset'}`,
+        );
+      }
+      case 'publication-mode': {
+        const value = i.options.getString('mode', true);
+        const mode = publicationModes.find((entry) => entry === value);
+        if (!mode || !repo.configurePublication(guild, i.user.id, { publication_mode: mode }))
+          return err('Invalid mode.');
+        ctx.radar.publishNow();
+        return response('Radar publication mode', `This server now uses ${mode} mode.`);
+      }
+      case 'alert-channel': {
+        const channel = i.options.getChannel('channel', true);
+        if (![ChannelType.GuildText, ChannelType.GuildAnnouncement].some((type) => type === channel.type))
+          return err('Choose a text or announcement channel.');
+        const flash = i.options.getBoolean('flash-only');
+        repo.configurePublication(
+          guild,
+          i.user.id,
+          flash ? { flash_channel_id: channel.id } : { channel_id: channel.id },
+        );
+        return response(
+          'Radar alert channel',
+          `${flash ? 'Radar Flash' : 'Radar'} destination set to <#${channel.id}>.`,
+        );
+      }
+      case 'auto-publish-threshold':
+      case 'flash-threshold': {
+        const score = i.options.getInteger('score', true);
+        if (score < 85 || score > 100) return err('Threshold must be between 85 and 100.');
+        repo.configurePublication(
+          guild,
+          i.user.id,
+          name === 'auto-publish-threshold' ? { auto_publish_threshold: score } : { flash_threshold: score },
+        );
+        return response('Radar threshold updated', `${name} set to ${score}/100.`);
+      }
+      case 'notifications': {
+        const enabled = i.options.getBoolean('enabled', true);
+        repo.configurePublication(guild, i.user.id, { notifications: Number(enabled) });
+        return response(
+          'Radar notifications',
+          enabled ? 'The managed opt-in role can be mentioned.' : 'Role notifications are off.',
         );
       }
       case 'pause':
       case 'resume':
         repo.configure(guild, i.user.id, true, name === 'pause');
+        if (name === 'resume') ctx.radar.publishNow();
         return response(
           'Radar publication',
           name === 'pause' ? 'Paused for this server.' : 'Resumed for this server.',
@@ -399,11 +469,27 @@ export const radarCommand: Command = {
           )
           ? response('Radar review updated', `Recorded the decision for RADAR-${id} revision ${rev}.`)
           : err('Review revision is stale, already decided, or unavailable.');
+      case 'publications':
+        return response(
+          `Radar publications · page ${p}`,
+          repo
+            .publications(guild, p)
+            .map(
+              (r) =>
+                `**RADAR-${r.event_id}** r${r.revision} · ${r.state} · ${r.is_flash ? 'Flash' : r.approval_kind}` +
+                (r.message_id
+                  ? ` · [Discord message](https://discord.com/channels/${guild}/${r.channel_id}/${r.message_id})`
+                  : ''),
+            )
+            .join('\n') || 'No publication records on this page.',
+        );
+      case 'retract':
       case 'correct': {
-        const status = i.options.getString('status', true);
-        return reason.trim() && repo.correct(guild, id, i.user.id, status, reason)
-          ? response('Radar correction queued', `Recorded a ${status} update for RADAR-${id}.`)
-          : err('The published discovery or correction was unavailable.');
+        const status = name === 'retract' ? 'retracted' : i.options.getString('status', true);
+        if (!reason.trim() || !repo.correct(guild, id, i.user.id, status, reason))
+          return err('The published discovery or correction was unavailable.');
+        ctx.radar.publishNow();
+        return response('Radar correction queued', `Recorded a ${status} update for RADAR-${id}.`);
       }
       case 'report': {
         const period = i.options.getString('period', true);

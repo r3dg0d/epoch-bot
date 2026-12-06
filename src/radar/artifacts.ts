@@ -3,7 +3,8 @@ import { constants } from 'node:fs';
 import { lstat, mkdir, open, readdir, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { type AppConfig } from '../configuration/schema.js';
-import { fetchPublicStream } from '../security/net.js';
+import { robotsAllows } from '../research/sources/web.js';
+import { fetchPublicStream, HttpError } from '../security/net.js';
 import { type RadarVersion } from './adapters.js';
 import { permitArtifact, type RadarSource } from './registry.js';
 
@@ -106,7 +107,42 @@ export class ArtifactCache {
     };
   }
 
+  private async checkDocumentAccess(url: URL, signal?: AbortSignal) {
+    const robots = new URL('/robots.txt', url.origin).href;
+    try {
+      const result = await this.transfer(
+        robots,
+        {
+          permit: (next) => next.href === robots,
+          maxBytes: 64_000,
+          timeoutMs: 8_000,
+          signal,
+        },
+        async (body) => {
+          const buffers: Buffer[] = [];
+          for await (const part of body) buffers.push(part);
+          return new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(buffers));
+        },
+      );
+      const rules = result.value;
+      if (
+        rules === undefined ||
+        rules.split('\n').some((line) => line.length > 200 || line.split('*').length > 5) ||
+        !robotsAllows(rules, url.pathname)
+      )
+        throw new Error('public document access excluded by robots policy');
+    } catch (err) {
+      // An explicitly absent file carries no robots rules. An unavailable or restricted check fails closed.
+      if (!(err instanceof HttpError) || (err.status !== 404 && err.status !== 410)) throw err;
+    }
+  }
+
   async obtain(source: RadarSource, version: RadarVersion, signal?: AbortSignal) {
+    const url = new URL(version.url);
+    if (source.document) {
+      if (!permitArtifact(source, url)) throw new Error('unapproved public document URL');
+      await this.checkDocumentAccess(url, signal);
+    }
     const allowance = Math.min(this.limits.maxCacheBytes, this.limits.maxArtifactBytes);
     const check = integrityCheck(version.integrity);
     if (!check && (source.kind === 'npm' || source.kind === 'pypi'))

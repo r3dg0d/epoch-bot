@@ -1,3 +1,4 @@
+import { knownModelIdentifier } from './analysis.js';
 import { z } from 'zod';
 import { fetchPublicStream } from '../security/net.js';
 import type { RadarSource } from './registry.js';
@@ -11,6 +12,7 @@ const releases = z
       published_at: z.string().nullable(),
       draft: z.boolean(),
       prerelease: z.boolean(),
+      body: z.string().max(50_000).nullish(),
     }),
   )
   .max(20);
@@ -33,6 +35,7 @@ const publicModels = z
         .max(160),
       private: z.literal(false),
       gated: z.union([z.literal(false), z.enum(['auto', 'manual'])]).default(false),
+      createdAt: z.string().optional(),
     }),
   )
   .max(25);
@@ -47,6 +50,8 @@ export interface OfficialReference {
   url: string;
   date: number;
   status: 'released' | 'officially-announced';
+  verified?: boolean;
+  newReference?: boolean;
 }
 
 async function publicJson(endpoint: string, signal: AbortSignal) {
@@ -80,12 +85,21 @@ export function officialGitHubReleases(source: RadarSource, raw: unknown, now = 
     )
       continue;
     // Require a model-named publisher release, followed by an exact event ID match in SQLite.
+    const notes = item.body?.toLowerCase() ?? '';
+    const confirmsRelease =
+      !item.prerelease &&
+      notes.includes(item.tag_name.toLowerCase()) &&
+      /\b(?:weights are (?:now )?available|released the model|we (?:hereby )?release|now available to download)\b/i.test(
+        notes,
+      ) &&
+      !/\b(?:not yet|coming soon|will be released|will be available)\b/i.test(notes);
     result.push({
       lab: source.lab,
       identifier: item.tag_name.toLowerCase(),
       url: `https://github.com/${source.name}/releases/tag/${encodeURIComponent(item.tag_name)}`,
       date,
-      status: item.prerelease ? 'officially-announced' : 'released',
+      verified: true,
+      status: confirmsRelease ? 'released' : 'officially-announced',
     });
   }
   return result;
@@ -97,6 +111,7 @@ export async function reconcile(
   signal: AbortSignal,
   failed: (source: string) => void,
 ) {
+  const now = Date.now();
   for (const source of sources) {
     if (signal.aborted) return;
     if (source.kind !== 'github') continue;
@@ -109,7 +124,22 @@ export async function reconcile(
         .flatMap((r) => (!r.draft && /^[a-z0-9_.-]{1,100}$/i.test(r.tag_name) ? [r.tag_name] : []));
       const knownTags = tags.parse(tagData).filter((r) => /^[a-z0-9_.-]{1,100}$/i.test(r.name));
       repo.mergeSourceMetadata(source.id, { releases: releaseNames, tags: knownTags });
-      for (const official of officialGitHubReleases(source, releaseData)) repo.reconcile(official);
+      const officials = officialGitHubReleases(source, releaseData);
+      repo.db.tx(() => {
+        const fresh = repo.officialCheckpoint(
+          source.id,
+          officials.map((entry) => entry.identifier),
+          now,
+        );
+        for (const official of officials)
+          repo.reconcile({
+            ...official,
+            newReference:
+              fresh.has(official.identifier) &&
+              official.date >= now - 3 * 86_400_000 &&
+              knownModelIdentifier(official.lab, official.identifier),
+          });
+      });
     } catch {
       failed(source.id);
     }
@@ -118,19 +148,32 @@ export async function reconcile(
     if (signal.aborted) return;
     if (!sources.some((source) => source.kind === 'huggingface' && source.lab === lab)) continue;
     try {
-      const endpoint = `https://huggingface.co/api/models?author=${org}&sort=lastModified&direction=-1&limit=25&expand[]=private&expand[]=gated`;
+      const endpoint = `https://huggingface.co/api/models?author=${org}&sort=lastModified&direction=-1&limit=25&expand[]=private&expand[]=gated&expand[]=createdAt`;
       const data = (await publicJson(new URL(endpoint).href, signal)).value;
-      for (const item of publicModels.parse(data)) {
-        const [author, name] = item.id.split('/');
-        if (author?.toLowerCase() !== org || !name || item.gated) continue;
-        repo.reconcile({
-          lab,
-          identifier: name.toLowerCase(),
-          url: `https://huggingface.co/${item.id}`,
-          date: Date.now(),
-          status: 'officially-announced',
-        });
-      }
+      const items = publicModels.parse(data);
+      repo.db.tx(() => {
+        const fresh = repo.officialCheckpoint(
+          `hf/${org}`,
+          items.map((entry) => entry.id),
+          now,
+        );
+        for (const item of items) {
+          const [author, name] = item.id.split('/');
+          if (author?.toLowerCase() !== org || !name || item.gated) continue;
+          repo.reconcile({
+            lab,
+            identifier: name.toLowerCase(),
+            url: `https://huggingface.co/${item.id}`,
+            date: Date.now(),
+            status: 'officially-announced',
+            verified: true,
+            newReference:
+              fresh.has(item.id) &&
+              Date.parse(item.createdAt ?? '') >= now - 3 * 86_400_000 &&
+              knownModelIdentifier(lab, name),
+          });
+        }
+      });
     } catch {
       failed(org);
     }

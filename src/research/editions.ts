@@ -489,7 +489,7 @@ export class Editions {
 
 /** Deterministic overview used when no model is available (clearly labelled as such when rendered). */
 export function extractiveOverview(e: Edition): string {
-  if (!e.top && e.radar?.length) return 'This edition contains moderator-approved EPOCH Radar observations.';
+  if (!e.top && e.radar?.length) return 'This edition contains published EPOCH Radar observations.';
   if (!e.top) return 'No developments met EPOCH’s publication standards in this period.';
   const n = (e.top ? 1 : 0) + e.stories.length;
   const sectors = e.sectors.map((s) => s.label.toLowerCase()).slice(0, 4);

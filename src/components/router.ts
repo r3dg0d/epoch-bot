@@ -272,7 +272,7 @@ async function handleReview(
   const who = await freshActor(ctx, i);
   const needed = item.kind === 'intelligence' || item.kind === 'case-submission' ? 'curator' : 'moderator';
   if (!atLeast(who.level, needed)) return replyError(ctx, i, `This requires **${needed}** access.`);
-  if (item.kind === 'radar' && !item.subjectId.startsWith('report/'))
+  if (item.kind === 'radar' && /^\d+\/\d+$/.test(item.subjectId))
     return replyError(
       ctx,
       i,

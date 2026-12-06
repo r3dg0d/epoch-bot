@@ -7,6 +7,7 @@
  */
 import type { GuideCategory } from './compose.js';
 import type { InitTemplate } from './templates.js';
+import { findChannel } from '../templates/architecture.js';
 
 export type LiveChannelType = 'text' | 'announcement' | 'voice' | 'stage' | 'forum' | 'category' | 'other';
 
@@ -87,7 +88,14 @@ export function discover(
     if (t.staff) {
       const parent = ch.parentId ? byId.get(ch.parentId) : undefined;
       const parentKey = ch.parentId ? catKeyOf.get(ch.parentId) : undefined;
-      if (parentKey !== 'administration' && !STAFF_CATEGORY.test(normaliseName(parent?.name ?? ''))) {
+      const spec = via === 'registry' ? findChannel(t.channelKey) : undefined;
+      const managedStaff =
+        spec?.category.key === parentKey && ['staff', 'staff-log'].includes(spec?.channel.access ?? '');
+      if (
+        !managedStaff &&
+        parentKey !== 'administration' &&
+        !STAFF_CATEGORY.test(normaliseName(parent?.name ?? ''))
+      ) {
         unplaced.push(t);
         continue;
       }
@@ -135,7 +143,12 @@ export function discover(
       key: catKeyOf.get(cat.id) ?? null,
       name: cat.name,
       channels: live
-        .filter((c) => c.parentId === cat.id && c.type !== 'category')
+        .filter(
+          (c) =>
+            c.parentId === cat.id &&
+            c.type !== 'category' &&
+            !['staff', 'staff-log'].includes(findChannel(keyOf.get(c.id) ?? '')?.channel.access ?? ''),
+        )
         .sort((a, b) => a.position - b.position)
         .map((c) => ({
           key: keyOf.get(c.id) ?? null,

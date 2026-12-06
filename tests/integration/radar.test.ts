@@ -1,5 +1,6 @@
+import { ResourceStore } from '../../src/provisioning/store.js';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -172,6 +173,7 @@ describe('Radar end-to-end with offline public-source fixtures', () => {
       url: 'https://example.org/official-fixture',
       date: now,
       status: 'released' as const,
+      verified: true,
     };
     expect(service.repo.reconcile(evidence)).toBe(true);
     expect(service.repo.reconcile(evidence)).toBe(false);
@@ -211,14 +213,17 @@ describe('Radar end-to-end with offline public-source fixtures', () => {
       url: 'https://example.org/official-fixture',
       date: now,
       status: 'released',
+      verified: true,
     });
     service.repo.review('guild-one', card.id, 2, 'staff', 'approved', '', 'other-channel');
     now += 121_000;
     const restarted = new RadarRepository(db, () => now);
     await new RadarPublisher(service.cfg, restarted, adapter, { clock: () => now }).tick();
     await new RadarPublisher(service.cfg, restarted, adapter, { clock: () => now }).tick();
-    expect(send).toHaveBeenCalledTimes(1);
-    expect(adapter.edit).toHaveBeenCalledWith('guild-one', 'output', 'sent-123', expect.anything());
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(adapter.edit).not.toHaveBeenCalled();
+    now += 121_000;
+    await new RadarPublisher(service.cfg, restarted, adapter, { clock: () => now }).tick();
     expect(restarted.publicCard('guild-one', card.id)?.revision).toBe(2);
   });
 
@@ -267,5 +272,222 @@ describe('Radar end-to-end with offline public-source fixtures', () => {
     } finally {
       disabledDb.close();
     }
+  });
+});
+
+describe('Radar unattended hybrid lifecycle', () => {
+  let db: Database;
+  let repo: RadarRepository;
+  let root: string;
+  let now: number;
+  const first = { ...def, lineage: 'sdk-fixture-origin', independentTechnicalOrigin: true };
+  const second = {
+    ...def,
+    id: 'cli-fixture',
+    name: 'cli-fixture',
+    lineage: 'cli-fixture-origin',
+    independentTechnicalOrigin: true,
+  };
+  const cfg = appConfigSchema.parse({ discord: {}, radar: { enabled: true } });
+
+  beforeEach(async () => {
+    now = Date.UTC(2026, 6, 1);
+    root = await mkdtemp(join(tmpdir(), 'epoch-radar-policy-'));
+    db = openDatabase(':memory:');
+    repo = new RadarRepository(db, () => now);
+    repo.seed([first, second], new Set([first.id, second.id]));
+    new ResourceStore(db).set('guild', 'channel:ai-radar', 'text', 'managed-feed');
+    repo.configure('guild', 'admin', true, false);
+  });
+
+  afterEach(async () => {
+    db.close();
+    await rm(root, { recursive: true, force: true });
+  });
+
+  async function ingest(source: typeof first, version: string, code: string) {
+    now += 60_000;
+    const path = join(root, 'fixture.tar.gz');
+    const bytes = tarFixture([{ name: 'package/model.ts', data: code }]);
+    const digest = createHash('sha256').update(bytes).digest('hex');
+    const sri = `sha512-${createHash('sha512').update(bytes).digest('base64')}`;
+    await writeFile(path, bytes);
+    const row = repo.claimSource(source.id, 'registry.npmjs.org')!;
+    repo.finishPoll(row, now, {
+      versions: [
+        {
+          version,
+          lane: 'stable',
+          url: `https://registry.npmjs.org/${source.name}/-/${source.name}-${version}.tgz`,
+          integrity: sri,
+          format: 'tgz',
+          publishedAt: now,
+        },
+      ],
+      metadata: {},
+    });
+    const queued = repo.dueVersions().find((v) => v.source === source.id)!;
+    const claim = repo.claimVersion(queued.id)!;
+    repo.markAcquired(claim, digest, bytes.length);
+    repo.analyze(
+      source,
+      claim,
+      digest,
+      await analyzeArtifact(path, 'tgz', source.lab, { extractedBytes: 50_000 }),
+    );
+  }
+
+  const newModel = 'gpt-99-policycheck';
+  const initial = 'const models = {"gpt-4.1": true};';
+  const sdk = `export const modelRouting = { "${newModel}": { enabled: true } };`;
+  const cli = `export type SupportedModels = "gpt-4.1" | "${newModel}";`;
+
+  async function pair() {
+    await ingest(first, '1.0.0', initial);
+    await ingest(second, '1.0.0', initial);
+    await ingest(first, '1.1.0', sdk);
+    await ingest(second, '1.1.0', cli);
+  }
+
+  function delivery() {
+    return {
+      send: vi.fn<RadarDelivery['send']>(() => Promise.resolve('msg-1')),
+      edit: vi.fn<RadarDelivery['edit']>(() => Promise.resolve()),
+      find: vi.fn<RadarDelivery['find']>(() => Promise.resolve(null)),
+    };
+  }
+
+  it('starts in manual, only enables automation explicitly, and respects pause and announcements caps', async () => {
+    expect(repo.guild('guild')?.publication_mode).toBe('manual');
+    expect(repo.configurePublication('missing', 'admin', { publication_mode: 'hybrid' })).toBe(false);
+    expect(
+      repo.configurePublication('guild', 'admin', { publication_mode: 'hybrid', flash_channel_id: 'flash' }),
+    ).toBe(true);
+    repo.configure('guild', 'admin', true, true);
+    await pair();
+    expect(repo.list('guild', 'pending', 1).some((card) => card.identifier === newModel)).toBe(false);
+    expect(repo.publications('guild', 1)).toMatchObject([
+      { approval_kind: 'technical', is_flash: 1, state: 'queued' },
+    ]);
+    const transport = delivery();
+    const worker = new RadarPublisher(cfg, repo, transport, { clock: () => now, hourlyLimit: () => 1 });
+    await worker.tick();
+    expect(transport.send).not.toHaveBeenCalled();
+    repo.configure('guild', 'admin', true, false);
+    // A previous completed EIN post consumes the same budget. Use a Radar transport reservation
+    // from the same event family to exercise the shared stored hourly accounting without live Discord.
+    const job = repo.publications('guild', 1)[0]!;
+    db.run(`UPDATE radar_publications SET attempted_at = ? WHERE guild_id = ? AND event_id = ?`, [
+      now,
+      'guild',
+      job.event_id,
+    ]);
+    await worker.tick();
+    expect(transport.send).not.toHaveBeenCalled();
+    now += 3_600_100;
+    await worker.tick();
+    const payload = transport.send.mock.calls[0]?.[2];
+    expect(transport.send).toHaveBeenCalledTimes(1);
+    expect(transport.send.mock.calls[0]?.[1]).toBe('flash');
+    expect(payload?.embed.toJSON().title).toContain('EPOCH Radar Flash');
+    expect(payload?.embed.toJSON().fields?.some((f) => f.value.includes('release unconfirmed'))).toBe(true);
+    expect(payload?.roles).toBeUndefined();
+    await worker.tick();
+    expect(transport.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not auto-publish equivalent copies, an isolated origin or forward-compatibility patterns', async () => {
+    repo.configurePublication('guild', 'admin', { publication_mode: 'hybrid' });
+    await ingest(first, '1.0.0', initial);
+    await ingest(second, '1.0.0', initial);
+    await ingest(first, '1.1.0', sdk + String.raw`const anyFuture = /^gpt-\d+/;`);
+    expect(repo.list('guild', 'pending', 1)).toHaveLength(1);
+    expect(repo.publications('guild', 1)).toHaveLength(0);
+    await ingest(second, '1.1.0', sdk);
+    expect(repo.publications('guild', 1)).toHaveLength(0);
+    expect(repo.list('guild', 'pending', 1).map((c) => c.identifier)).toEqual([newModel]);
+  });
+
+  it('rechecks policy at delivery and returns automatic proposals for moderator review', async () => {
+    repo.configurePublication('guild', 'admin', { publication_mode: 'hybrid' });
+    await pair();
+    repo.configurePublication('guild', 'admin', { publication_mode: 'manual' });
+    const transport = delivery();
+    await new RadarPublisher(cfg, repo, transport, { clock: () => now }).tick();
+    expect(transport.send).not.toHaveBeenCalled();
+    const pending = repo.list('guild', 'pending', 1)[0]!;
+    expect(pending.identifier).toBe(newModel);
+    expect(repo.review('guild', pending.id, pending.revision, 'mod', 'approved', '', 'managed-feed')).toBe(
+      true,
+    );
+    expect(repo.publications('guild', 1)[0]?.approval_kind).toBe('manual');
+  });
+
+  it('disputes an earlier announcement, publishes an official follow-up, and preserves the original ID', async () => {
+    repo.configurePublication('guild', 'admin', { publication_mode: 'hybrid' });
+    await pair();
+    const transport = delivery();
+    transport.send.mockResolvedValueOnce('original').mockResolvedValueOnce('follow-up');
+    const worker = new RadarPublisher(cfg, repo, transport, {
+      clock: () => now,
+      hourlyLimit: () => 4,
+      channelLimit: 4,
+    });
+    await worker.tick();
+    const original = repo.publications('guild', 1)[0]!;
+    await ingest(first, '1.2.0', initial);
+    await ingest(second, '1.2.0', initial);
+    expect(repo.correction('guild', original.event_id)?.status).toBe('disputed');
+    await worker.tick();
+    expect(transport.edit).toHaveBeenCalledWith('guild', 'managed-feed', 'original', expect.anything());
+    const official = {
+      lab,
+      identifier: newModel,
+      url: 'https://example.org/official-fixture',
+      date: now,
+      status: 'released' as const,
+    };
+    expect(repo.reconcile(official)).toBe(false);
+    expect(repo.reconcile({ ...official, verified: true })).toBe(true);
+    expect(repo.reconcile({ ...official, verified: true })).toBe(false);
+    await worker.tick();
+    expect(transport.send.mock.calls[1]?.[2].replyTo).toBe('original');
+    expect(
+      transport.send.mock.calls[1]?.[2].embed.toJSON().fields?.some((f) => f.name === 'Discovery lead time'),
+    ).toBe(true);
+    expect(
+      repo
+        .publications('guild', 1)
+        .filter((p) => p.state === 'sent')
+        .map((p) => p.message_id),
+    ).toEqual(['follow-up', 'original']);
+    expect(repo.correct('guild', original.event_id, 'staff', 'retracted', 'Correction fixture')).toBe(true);
+    await worker.tick();
+    expect(repo.correction('guild', original.event_id)?.status).toBe('retracted');
+  });
+
+  it('only promotes verified official records in confirmed-only mode', async () => {
+    repo.configurePublication('guild', 'admin', { publication_mode: 'confirmed-only' });
+    await pair();
+    expect(repo.publications('guild', 1)).toHaveLength(0);
+    const card = repo.list('guild', 'pending', 1)[0]!;
+    expect(repo.review('guild', card.id, card.revision, 'staff', 'approved', '', 'managed-feed')).toBe(false);
+    expect(repo.officialCheckpoint('example', ['previous'], now).size).toBe(0);
+    expect([...repo.officialCheckpoint('example', ['previous', 'new'], now)]).toEqual(['new']);
+    expect(
+      repo.reconcile({
+        lab,
+        identifier: 'gpt-99-officialcheck',
+        url: 'https://example.org/official-fixture',
+        date: now,
+        status: 'released',
+        verified: true,
+        newReference: true,
+      }),
+    ).toBe(true);
+    const transport = delivery();
+    await new RadarPublisher(cfg, repo, transport, { clock: () => now }).tick();
+    expect(transport.send).toHaveBeenCalledTimes(1);
+    expect(repo.publications('guild', 1)[0]).toMatchObject({ state: 'sent', approval_kind: 'official' });
   });
 });

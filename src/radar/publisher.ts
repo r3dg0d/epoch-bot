@@ -4,9 +4,9 @@ import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  PermissionFlagsBits,
   type Client,
   type EmbedBuilder,
-  type SendableChannels,
 } from 'discord.js';
 import type { AppConfig } from '../configuration/schema.js';
 import { parseJson } from '../database/db.js';
@@ -31,10 +31,11 @@ const release = (status: RadarCard['status']) =>
   })[status];
 
 type CardEvidence = EvidenceDetails & {
+  officialOnly?: boolean;
   breakdown: { dimensions: Record<string, number>; cap: number };
   upstreams: string[];
   corroboration?: Array<{ source: string; version: string; url: string }>;
-  reconciled?: { url: string; date: number };
+  reconciled?: { url: string; date: number; verified?: boolean };
 };
 
 export function radarEmbed(
@@ -43,25 +44,47 @@ export function radarEmbed(
   detail: boolean,
   correction?: Correction,
   reviewed = true,
+  presentation?: { approval: Publication['approval_kind']; flash: boolean },
 ) {
   const data = parseJson<CardEvidence | null>(card.snapshot, null);
   const result = brandEmbed(cfg, {
-    title: `EPOCH Radar · ${cleanInline(card.identifier, 100)}`,
+    title: `${presentation?.flash ? 'EPOCH Radar Flash' : 'EPOCH Radar'} · ${cleanInline(card.identifier, 100)}`,
     description: cleanInline(card.summary, 500),
     color: correction ? cfg.branding.colors.danger : cfg.branding.colors.silver,
     footer: tag(card.id, card.revision),
   });
   field(result, 'Laboratory', card.lab, true);
   field(result, 'Technical category', card.category, true);
-  field(result, 'Evidence strength', `${card.score}/100 · ${strength(card.score)}`, true);
+  if (!data?.officialOnly)
+    field(result, 'Evidence strength', `${card.score}/100 · ${strength(card.score)}`, true);
   field(result, 'Verification and release status', release(card.status));
   field(result, 'First observed', absTime(card.first_seen), true);
-  field(result, 'Review', reviewed ? 'Moderator approved' : 'Awaiting moderator decision', true);
-  if (data) {
+  field(
+    result,
+    'Review',
+    presentation?.approval === 'official'
+      ? 'Verified official source'
+      : presentation?.approval === 'technical'
+        ? 'Published under automated verification policy'
+        : reviewed
+          ? 'Moderator approved'
+          : 'Awaiting moderator decision',
+    true,
+  );
+  if (data?.officialOnly && data.reconciled) {
+    field(
+      result,
+      'Verified official source',
+      `[Publisher record](${data.reconciled.url}) · ${absTime(data.reconciled.date)}`,
+    );
+  }
+  if (data && !data.officialOnly) {
     field(
       result,
       'Public artifact',
-      `[${cleanInline(data.source, 90)} · ${cleanInline(data.version, 90)}](${data.artifactUrl})`,
+      data.sensitive
+        ? `${cleanInline(data.source, 90)} · ${cleanInline(data.version, 90)} · raw artifact withheld`
+        : `[${cleanInline(data.source, 90)} · ${cleanInline(data.version, 90)}](${data.artifactUrl})`,
     );
     field(result, 'Observed tokens', `\`${cleanInline(data.signal.excerpt, 180)}\``);
     field(
@@ -120,13 +143,14 @@ export function radarEmbed(
         field(result, 'Previous observed value', `\`${cleanInline(String(data.previous.value), 95)}\``);
     }
   }
-  field(
-    result,
-    'Interpretation',
-    data?.incomplete
-      ? 'Analysis coverage was partial. A reference can be an alias, a compatibility entry, or a value the client does not use in production.'
-      : 'An alias or client configuration can exist ahead of a launch or without any production availability.',
-  );
+  if (!data?.officialOnly)
+    field(
+      result,
+      'Interpretation',
+      data?.incomplete
+        ? 'Analysis coverage was partial. A reference can be an alias, a compatibility entry, or a value the client does not use in production.'
+        : 'An alias or client configuration can exist ahead of a launch or without any production availability.',
+    );
   if (correction) field(result, `Correction · ${correction.status}`, cleanInline(correction.note, 800));
   return result;
 }
@@ -135,22 +159,30 @@ export interface RadarDeliveryPayload {
   embed: EmbedBuilder;
   nonce: string;
   marker: string;
-  event: number;
+  event?: number;
   artifactUrl?: string;
   discussion?: string;
   roles?: string[];
+  replyTo?: string;
 }
 
 export interface RadarDelivery {
   find: (guild: string, channel: string, marker: string, since: number) => Promise<string | null>;
   send: (guild: string, channel: string, payload: RadarDeliveryPayload) => Promise<string>;
+  sendStaff?: (guild: string, channel: string, payload: RadarDeliveryPayload) => Promise<string>;
+  editStaff?: (
+    guild: string,
+    channel: string,
+    message: string,
+    payload: RadarDeliveryPayload,
+  ) => Promise<void>;
   edit: (guild: string, channel: string, message: string, payload: RadarDeliveryPayload) => Promise<void>;
 }
 
 export class DiscordRadarDelivery implements RadarDelivery {
   constructor(private readonly client: Client) {}
 
-  private async channel(guild: string, id: string): Promise<SendableChannels> {
+  private async channel(guild: string, id: string) {
     const server = await this.client.guilds.fetch(guild);
     const channel = await server.channels.fetch(id);
     if (!channel?.isSendable()) throw new Error('Radar destination unavailable');
@@ -158,6 +190,7 @@ export class DiscordRadarDelivery implements RadarDelivery {
   }
 
   private components(payload: RadarDeliveryPayload) {
+    if (!payload.event) return [];
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder()
         .setCustomId(CID.radar('evidence', payload.event))
@@ -222,9 +255,38 @@ export class DiscordRadarDelivery implements RadarDelivery {
         allowedMentions: { parse: [], roles },
         nonce: payload.nonce,
         enforceNonce: true,
+        ...(payload.replyTo ? { reply: { messageReference: payload.replyTo, failIfNotExists: false } } : {}),
         ...(roles.length ? { content: roles.map((id) => `<@&${id}>`).join(' ') } : {}),
       })
     ).id;
+  }
+
+  private async staffChannel(guild: string, id: string) {
+    const channel = await this.channel(guild, id);
+    if (
+      !('guild' in channel) ||
+      !('permissionsFor' in channel) ||
+      channel.permissionsFor(channel.guild.roles.everyone)?.has(PermissionFlagsBits.ViewChannel)
+    )
+      throw new Error('Radar review channel is not private');
+    return channel;
+  }
+
+  async sendStaff(guild: string, channel: string, payload: RadarDeliveryPayload) {
+    const target = await this.staffChannel(guild, channel);
+    return (
+      await target.send({
+        embeds: [payload.embed],
+        nonce: payload.nonce,
+        enforceNonce: true,
+        allowedMentions: { parse: [] },
+      })
+    ).id;
+  }
+
+  async editStaff(guild: string, channel: string, message: string, payload: RadarDeliveryPayload) {
+    const target = await this.staffChannel(guild, channel);
+    await target.messages.edit(message, { embeds: [payload.embed], allowedMentions: { parse: [] } });
   }
 
   async edit(guild: string, channel: string, message: string, payload: RadarDeliveryPayload) {
@@ -244,6 +306,9 @@ export class RadarPublisher {
     private readonly delivery: RadarDelivery,
     private readonly opts: {
       hourlyLimit?: (guild: string) => number;
+      channelLimit?: number;
+      flashCooldownHours?: number;
+      staffChannel?: (guild: string) => string | undefined;
       discussion?: (guild: string) => string | undefined;
       role?: (guild: string) => string | undefined;
       present?: (guild: string) => boolean;
@@ -262,16 +327,22 @@ export class RadarPublisher {
     notify = false,
   ): RadarDeliveryPayload {
     const data = parseJson<EvidenceDetails | null>(card.snapshot, null);
-    const role = notify ? this.opts.role?.(p.guild_id) : undefined;
+    const role =
+      notify && this.repo.guild(p.guild_id)?.notifications ? this.opts.role?.(p.guild_id) : undefined;
+    const previous = p.follow_up ? this.repo.originalDelivery(p.guild_id, p.event_id) : undefined;
     return {
-      embed: radarEmbed(this.cfg, card, false, correction),
+      embed: radarEmbed(this.cfg, card, !!p.is_flash, correction, true, {
+        approval: p.approval_kind,
+        flash: !!p.is_flash,
+      }),
+      replyTo: previous?.channel_id === p.channel_id ? (previous?.message_id ?? undefined) : undefined,
       nonce: createHash('sha256')
         .update(`radar/${p.guild_id}/${p.event_id}/${p.revision}`)
         .digest('hex')
         .slice(0, 24),
       marker: tag(p.event_id, p.revision),
       event: p.event_id,
-      artifactUrl: data?.artifactUrl,
+      artifactUrl: data?.sensitive ? undefined : data?.artifactUrl,
       discussion: this.opts.discussion?.(p.guild_id),
       roles: role ? [role] : undefined,
     };
@@ -288,9 +359,25 @@ export class RadarPublisher {
   private async deliver(p: Publication) {
     const card = this.repo.card(p.event_id, p.revision);
     if (!card) return;
+    const guild = this.repo.guild(p.guild_id);
+    if (!guild?.enabled || guild.paused) return;
     if (p.state === 'queued') {
+      if (guild.publication_mode === 'disabled') return;
+      if (p.approval_kind !== 'manual') {
+        const decision = this.repo.decide(guild, card);
+        if (decision.action !== p.approval_kind) {
+          this.repo.fallback(p, decision);
+          return;
+        }
+        p = { ...p, is_flash: Number(decision.flash) };
+      } else if (
+        guild.publication_mode === 'confirmed-only' &&
+        !parseJson<CardEvidence | null>(card.snapshot, null)?.reconciled?.verified
+      )
+        return;
       const previous = this.repo.lastDelivery(p.guild_id, p.event_id);
-      if (previous) p = { ...p, channel_id: previous.channel_id, message_id: previous.message_id };
+      if (previous && !p.follow_up)
+        p = { ...p, channel_id: previous.channel_id, message_id: previous.message_id };
     }
     const payload = this.payload(p, card, this.repo.correction(p.guild_id, p.event_id), !p.message_id);
     if (!p.message_id && p.state !== 'queued') {
@@ -301,12 +388,27 @@ export class RadarPublisher {
       else this.save(p, 'unknown');
       return;
     }
-    const claimed = this.repo.db.run(
-      `UPDATE radar_publications SET state = 'sending', attempted_at = ?, channel_id = ?, message_id = ?
-      WHERE guild_id = ? AND event_id = ? AND revision = ? AND (state = 'queued' OR
-        (state IN ('sending','unknown') AND message_id IS NOT NULL AND attempted_at <= ?))`,
-      [this.now(), p.channel_id, p.message_id, p.guild_id, p.event_id, p.revision, this.now() - 120_000],
-    ).changes;
+    const claimed = this.repo.db.tx(() => {
+      if (p.state === 'queued' && !p.message_id && !this.budget(p)) return false;
+      return (
+        this.repo.db.run(
+          `UPDATE radar_publications SET state = 'sending', attempted_at = ?, channel_id = ?, message_id = ?, is_flash = ?
+          WHERE guild_id = ? AND event_id = ? AND revision = ?
+          AND EXISTS(SELECT 1 FROM radar_guilds g WHERE g.guild_id = radar_publications.guild_id AND g.enabled = 1 AND g.paused = 0)
+          AND (state = 'queued' OR (state IN ('sending','unknown') AND message_id IS NOT NULL AND attempted_at <= ?))`,
+          [
+            this.now(),
+            p.channel_id,
+            p.message_id,
+            p.is_flash,
+            p.guild_id,
+            p.event_id,
+            p.revision,
+            this.now() - 120_000,
+          ],
+        ).changes === 1
+      );
+    });
     if (!claimed) return;
     try {
       if (p.message_id) {
@@ -323,6 +425,16 @@ export class RadarPublisher {
   }
 
   private budget(p: Publication) {
+    if (
+      p.is_flash &&
+      this.opts.flashCooldownHours &&
+      this.repo.db.get(
+        `SELECT event_id FROM radar_publications WHERE guild_id = ? AND is_flash = 1
+        AND state IN ('sending','sent','unknown') AND attempted_at > ? LIMIT 1`,
+        [p.guild_id, this.now() - this.opts.flashCooldownHours * 3_600_000],
+      )
+    )
+      return false;
     const from = this.now() - 3_600_000;
     const used =
       this.repo.db.get<{ n: number }>(
@@ -331,23 +443,103 @@ export class RadarPublisher {
       (SELECT count(*) FROM ein_publications WHERE guild_id = ? AND created_at >= ?) AS n`,
         [p.guild_id, from, p.guild_id, from],
       )?.n ?? 0;
-    return used < (this.opts.hourlyLimit?.(p.guild_id) ?? 2);
+    const channel =
+      this.repo.db.get<{ n: number }>(
+        `SELECT
+      (SELECT count(*) FROM radar_publications WHERE guild_id = ? AND channel_id = ? AND attempted_at >= ?) +
+      (SELECT count(*) FROM ein_publications WHERE guild_id = ? AND channel_id = ? AND created_at >= ?) AS n`,
+        [p.guild_id, p.channel_id, from, p.guild_id, p.channel_id, from],
+      )?.n ?? 0;
+    return used < (this.opts.hourlyLimit?.(p.guild_id) ?? 2) && channel < (this.opts.channelLimit ?? 2);
+  }
+
+  private async staffBoards() {
+    if (!this.opts.staffChannel || !this.delivery.sendStaff || !this.delivery.editStaff) return;
+    const guilds = this.repo.db.all<{ guild_id: string }>(
+      'SELECT guild_id FROM radar_guilds WHERE enabled = 1 ORDER BY guild_id',
+    );
+    for (const { guild_id: guild } of guilds) {
+      const channel = this.opts.staffChannel(guild);
+      if (!channel || (this.opts.present && !this.opts.present(guild))) continue;
+      const pending = this.repo.list(guild, 'pending', 1);
+      const disputes = this.repo.db.all<{ summary: string }>(
+        `SELECT summary FROM review_queue WHERE guild_id = ?
+        AND kind = 'radar' AND status = 'open' AND (subject_id LIKE 'dispute/%' OR subject_id LIKE 'report/%')
+        ORDER BY id DESC LIMIT 8`,
+        [guild],
+      );
+      const board = this.repo.db.get<{
+        message_id: string | null;
+        started_at: number;
+        fingerprint: string | null;
+      }>(
+        'SELECT message_id, started_at, fingerprint FROM radar_review_boards WHERE guild_id = ? AND channel_id = ?',
+        [guild, channel],
+      );
+      if (!board && !pending.length && !disputes.length) continue;
+      const text =
+        [
+          ...disputes.map((d) => cleanInline(d.summary, 200)),
+          ...pending.map(
+            (c) =>
+              `${c.score >= 70 ? 'Priority · ' : ''}RADAR-${c.id} r${c.revision} · ${c.identifier} · ${c.score}/100`,
+          ),
+        ].join('\n') || 'No pending Radar items.';
+      const fingerprint = createHash('sha256').update(text).digest('hex');
+      if (board?.fingerprint === fingerprint) continue;
+      const marker = 'EPOCH Radar · staff review board';
+      const payload = {
+        marker,
+        embed: brandEmbed(this.cfg, { title: 'EPOCH Radar review queue', description: text, footer: marker }),
+        nonce: createHash('sha256').update(`radar/board/${guild}/${channel}`).digest('hex').slice(0, 24),
+      };
+      try {
+        if (board?.message_id) await this.delivery.editStaff(guild, channel, board.message_id, payload);
+        else if (board) {
+          const id = await this.delivery.find(guild, channel, marker, board.started_at);
+          if (!id) continue;
+          this.repo.db.run(
+            'UPDATE radar_review_boards SET message_id = ? WHERE guild_id = ? AND channel_id = ?',
+            [id, guild, channel],
+          );
+          await this.delivery.editStaff(guild, channel, id, payload);
+        } else {
+          const started = this.now();
+          const inserted = this.repo.db.run(
+            'INSERT OR IGNORE INTO radar_review_boards(guild_id,channel_id,started_at) VALUES(?,?,?)',
+            [guild, channel, started],
+          ).changes;
+          if (!inserted) continue;
+          const id = await this.delivery.sendStaff(guild, channel, payload);
+          this.repo.db.run(
+            'UPDATE radar_review_boards SET message_id = ? WHERE guild_id = ? AND channel_id = ?',
+            [id, guild, channel],
+          );
+        }
+        this.repo.db.run(
+          'UPDATE radar_review_boards SET fingerprint = ? WHERE guild_id = ? AND channel_id = ?',
+          [fingerprint, guild, channel],
+        );
+      } catch {
+        /* Staff can still use /radar review and /review list. */
+      }
+    }
   }
 
   async tick() {
     if (!this.cfg.radar.enabled) return;
     const jobs = this.repo.db.all<Publication>(
       `SELECT p.* FROM radar_publications p JOIN radar_guilds g USING(guild_id)
-      WHERE g.enabled = 1 AND g.paused = 0 AND (p.state = 'queued' OR
+      WHERE g.enabled = 1 AND g.paused = 0 AND ((p.state = 'queued' AND g.publication_mode <> 'disabled') OR
         (p.state = 'sending' AND p.attempted_at <= ?) OR (p.state = 'unknown' AND p.attempted_at >= ? AND p.attempted_at <= ?))
       AND NOT EXISTS(SELECT 1 FROM radar_publications old WHERE old.guild_id = p.guild_id AND old.event_id = p.event_id
         AND old.revision < p.revision AND old.state IN ('unknown','sending'))
-      ORDER BY p.state <> 'queued', p.attempted_at, p.event_id, p.revision LIMIT 12`,
+      ORDER BY p.state = 'queued', p.is_flash DESC, p.approval_kind = 'official' DESC, p.attempted_at, p.event_id, p.revision LIMIT 12`,
       [this.now() - 120_000, this.now() - 86_400_000, this.now() - 120_000],
     );
     for (const p of jobs) {
       if (this.opts.present && !this.opts.present(p.guild_id)) continue;
-      if (p.state !== 'queued' || p.message_id || this.budget(p)) await this.deliver(p);
+      await this.deliver(p);
     }
     const corrections = this.repo.db
       .all<Correction>(`SELECT c.* FROM radar_corrections c JOIN radar_guilds g USING(guild_id)
@@ -355,12 +547,19 @@ export class RadarPublisher {
       ORDER BY c.id DESC LIMIT 8`);
     for (const correction of corrections) {
       if (this.opts.present && !this.opts.present(correction.guild_id)) continue;
-      const p = this.repo.lastDelivery(correction.guild_id, correction.event_id);
-      const latest = p && this.repo.card(p.event_id, p.revision);
+      const p = this.repo.originalDelivery(correction.guild_id, correction.event_id);
+      const currentMsg = this.repo.lastDelivery(correction.guild_id, correction.event_id);
+      const shown = p?.message_id === currentMsg?.message_id ? currentMsg : p;
+      const latest = shown && this.repo.card(shown.event_id, shown.revision);
       const current = this.repo.correction(correction.guild_id, correction.event_id);
-      if (!p?.message_id || !latest || !current) continue;
+      if (!p?.message_id || !latest || !current || !shown) continue;
       try {
-        await this.delivery.edit(p.guild_id, p.channel_id, p.message_id, this.payload(p, latest, current));
+        await this.delivery.edit(
+          p.guild_id,
+          p.channel_id,
+          p.message_id,
+          this.payload(shown, latest, current),
+        );
         this.repo.db.run(
           'UPDATE radar_corrections SET applied_at = ? WHERE guild_id = ? AND event_id = ? AND id <= ? AND applied_at IS NULL',
           [this.now(), p.guild_id, p.event_id, current.id],
@@ -369,5 +568,6 @@ export class RadarPublisher {
         /* The correction remains pending for retry. */
       }
     }
+    await this.staffBoards();
   }
 }

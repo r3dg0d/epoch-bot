@@ -57,6 +57,10 @@ export const signatureRules: readonly Rule[] = knownFamilies.map(([lab, family, 
   version: 1,
 }));
 
+export function knownModelIdentifier(lab: string, candidate: string) {
+  return signatureRules.some((rule) => rule.lab === lab && rule.pattern.test(candidate));
+}
+
 const unknownId = /^[a-z][a-z0-9]{1,35}(?:[-_.][a-z0-9]{1,35}){1,5}$/i;
 const safeValue = /^[a-z0-9][a-z0-9._/-]{1,98}$/i;
 const placeholder =
@@ -101,6 +105,7 @@ export interface Signal {
   file: string;
   archivePath?: string;
   fileHash: string;
+  contextHash?: string;
   line: number;
   offset: number;
   excerpt: string;
@@ -194,6 +199,18 @@ function byteOffsets(text: string, encoding: 'utf8' | 'utf16le' | 'utf16be' | 'l
   };
 }
 
+function contextFingerprint(content: string, position: number) {
+  const left =
+    content
+      .slice(Math.max(0, position - 110), position)
+      .split(/[;\n]/)
+      .at(-1) ?? '';
+  const right = content.slice(position, position + 160).split(/[;\n]/, 1)[0] ?? '';
+  return createHash('sha256')
+    .update((left + right).replace(/\s+/g, '').replace(/["']/g, '').toLowerCase())
+    .digest('hex');
+}
+
 type Found = (id: string, kind: Context, position: number, property?: string, value?: Scalar) => void;
 
 function ast(file: string, text: string, found: Found) {
@@ -239,10 +256,17 @@ function ast(file: string, text: string, found: Found) {
       const registryObject =
         (ts.isPropertyAssignment(parent) || ts.isVariableDeclaration(parent)) &&
         routingKey.test(label(parent.name));
+      const schemaEnum =
+        ts.isArrayLiteralExpression(parent) &&
+        ts.isPropertyAssignment(grandparent) &&
+        label(grandparent.name) === 'enum' &&
+        ts.isObjectLiteralExpression(grandparent.parent) &&
+        ts.isPropertyAssignment(grandparent.parent.parent) &&
+        modelKey.test(label(grandparent.parent.parent.name));
       let context: Context = 'literal';
       if (ts.isCaseClause(parent) || (ts.isPropertyAssignment(parent) && parent.name === node))
         context = 'routing';
-      if (ts.isLiteralTypeNode(parent) || ts.isEnumMember(parent)) context = 'enum';
+      if (ts.isLiteralTypeNode(parent) || ts.isEnumMember(parent) || schemaEnum) context = 'enum';
       if (arrayEntry || modelKey.test(property) || registryObject) context = 'configuration';
       // The unknown naming rule applies only to explicitly model-related values.
       const id = node.text;
@@ -364,7 +388,7 @@ export async function analyzeArtifact(
   path: string,
   format: ArtifactFormat,
   lab: string,
-  limits: ArchiveLimits & { sourceMaps?: boolean },
+  limits: ArchiveLimits,
 ) {
   const snapshot: Snapshot = {
     files: Object.create(null) as Snapshot['files'],
@@ -377,7 +401,11 @@ export async function analyzeArtifact(
   await inspectArchive(path, format, limits, (file, bytes, size) => {
     const fileHash = bytes ? createHash('sha256').update(bytes).digest('hex') : null;
     // Never publish path fragments that resemble credentials or personal addresses.
-    if (sensitive.test(file) || /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(file)) {
+    if (
+      /(?:^|\/)(?:\.env(?:\.local)?|id_(?:rsa|ed25519)|\.npmrc)(?:$|\/)/i.test(file) ||
+      sensitive.test(file) ||
+      /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(file)
+    ) {
       snapshot.sensitive = true;
       snapshot.incomplete = true;
       return;
@@ -441,6 +469,7 @@ export async function analyzeArtifact(
         file: normalized,
         archivePath: file,
         fileHash,
+        contextHash: contextFingerprint(content, pos),
         line,
         offset,
         excerpt,

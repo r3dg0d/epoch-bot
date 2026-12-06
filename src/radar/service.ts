@@ -52,6 +52,8 @@ export class RadarService {
   private readonly drain = new WorkDrain();
   private scanning = false;
   private delivering = false;
+  private deliverPending = false;
+  private deliver?: () => Promise<void>;
 
   constructor(
     readonly cfg: AppConfig,
@@ -77,22 +79,10 @@ export class RadarService {
   }
 
   register(scheduler: Scheduler, deliver: () => Promise<void>) {
+    this.deliver = deliver;
     scheduler.register('radar:tick', () => {
       this.kick();
-      // Discord backpressure must never block the shared scheduler.
-      if (this.cfg.radar.enabled && !this.delivering) {
-        this.delivering = true;
-        this.drain.run(
-          async () => {
-            try {
-              await deliver();
-            } finally {
-              this.delivering = false;
-            }
-          },
-          () => this.log.warn('Radar delivery pass failed'),
-        );
-      }
+      this.publishNow();
       return Promise.resolve();
     });
     scheduler.register(
@@ -120,6 +110,7 @@ export class RadarService {
               this.controller.signal,
               (source) => this.log.warn({ source }, 'Radar official release reconciliation failed'),
             );
+            this.publishNow();
           },
           () => this.log.warn('Radar reconciliation pass failed'),
         );
@@ -128,6 +119,26 @@ export class RadarService {
     scheduler.ensure('global', 'radar:reconcile', '25 5 * * *', 'UTC', this.cfg.radar.enabled);
     scheduler.ensure('global', 'radar:tick', '* * * * *', 'UTC', this.cfg.radar.enabled);
     scheduler.ensure('global', 'radar:retention', '48 4 * * *', 'UTC', this.cfg.radar.enabled);
+  }
+
+  publishNow() {
+    if (!this.cfg.radar.enabled || !this.deliver || this.controller.signal.aborted) return;
+    this.deliverPending = true;
+    if (this.delivering) return;
+    this.delivering = true;
+    this.drain.run(
+      async () => {
+        try {
+          do {
+            this.deliverPending = false;
+            await this.deliver?.();
+          } while (this.deliverPending && !this.controller.signal.aborted);
+        } finally {
+          this.delivering = false;
+        }
+      },
+      () => this.log.warn('Radar delivery pass failed'),
+    );
   }
 
   kick() {
@@ -223,6 +234,7 @@ export class RadarService {
               {
                 extractedBytes: this.cfg.radar.maxExtractedBytes,
                 sourceMaps: source.sourceMaps,
+                singleFile: source.document?.file,
               },
             ],
             this.controller.signal,
@@ -233,6 +245,7 @@ export class RadarService {
         }
       }
       this.repo.analyze(source, version, digest, snapshot);
+      this.publishNow();
       this.repo.endRun(run, 'ok', snapshot.incomplete ? 'partial analysis coverage' : undefined);
     } catch (err) {
       const failure = classify(err);

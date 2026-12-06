@@ -13,7 +13,7 @@ const suggestion = z.strictObject({
 
 export async function interpret(gateway: SiGateway, guild: string, actor: string, card: RadarCard) {
   const details = parseJson<EvidenceDetails | null>(card.snapshot, null);
-  if (!details) return null;
+  if (!details?.signal) return null;
   const context = wrapUntrusted(
     'observed tokens',
     JSON.stringify({

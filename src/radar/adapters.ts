@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { fetchPublicStream } from '../security/net.js';
 import { metadataUrl, permitArtifact, permitMetadata, type RadarSource } from './registry.js';
 
-export type ArtifactFormat = 'tgz' | 'zip' | 'json';
+export type ArtifactFormat = 'tgz' | 'zip' | 'json' | 'text';
 export interface RadarVersion {
   version: string;
   lane: string;
@@ -180,9 +180,11 @@ export function discover(source: RadarSource, payload: unknown): Discovery {
         .map((commit): RadarVersion => ({
           version: commit.sha,
           lane: source.branch ?? 'main',
-          format: 'tgz',
+          format: source.document?.format ?? 'tgz',
           integrity: null,
-          url: `https://codeload.github.com/${source.name}/tar.gz/${commit.sha}`,
+          url: source.document
+            ? `https://raw.githubusercontent.com/${source.name}/${commit.sha}/${source.document.file}`
+            : `https://codeload.github.com/${source.name}/tar.gz/${commit.sha}`,
           publishedAt: time(commit.commit.committer?.date),
         }));
       return { versions, metadata: { branch: source.branch ?? 'main' } };

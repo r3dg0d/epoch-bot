@@ -1,3 +1,4 @@
+import { radarCommand } from '../../src/commands/radar.js';
 import { createHash } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -10,6 +11,11 @@ import { discover } from '../../src/radar/adapters.js';
 import { analyzeArtifact, cleanText, confidence, decodeText } from '../../src/radar/analysis.js';
 import { inspectArchive } from '../../src/radar/archive.js';
 import { integrityCheck } from '../../src/radar/artifacts.js';
+import {
+  publicationPolicy,
+  type PublicationSettings,
+  type VerificationGates,
+} from '../../src/radar/policy.js';
 import { officialGitHubReleases } from '../../src/radar/reconciliation.js';
 import { metadataUrl, permitArtifact, permitMetadata, RADAR_SOURCES } from '../../src/radar/registry.js';
 import { requiredLevel } from '../../src/security/authz.js';
@@ -107,10 +113,22 @@ describe('Radar official source metadata', () => {
     expect(() => integrityCheck('sha1-aaa')).toThrow('unsupported');
   });
 
+  it('pins the official spec to a public commit and exact machine-readable file', () => {
+    const spec = RADAR_SOURCES.find((s) => s.id === 'openai-openapi')!;
+    const commit = 'a'.repeat(40);
+    expect(metadataUrl(spec)).toContain('path=openapi.json');
+    const version = discover(spec, [{ sha: commit, commit: { committer: { date: '2025-01-01T00:00:00Z' } } }])
+      .versions[0]!;
+    expect(version.format).toBe('json');
+    expect(permitArtifact(spec, new URL(version.url))).toBe(true);
+    expect(permitArtifact(spec, new URL(version.url.replace('openapi.json', 'README.md')))).toBe(false);
+  });
+
   it('distinguishes official releases on pinned model repositories from SDK releases', () => {
     const r = [
       {
         tag_name: 'llama-99-radarcheck',
+        body: 'We release llama-99-radarcheck today. The weights are now available.',
         published_at: '2025-01-01T00:00:00Z',
         draft: false,
         prerelease: false,
@@ -222,8 +240,113 @@ describe('Radar bounded static analysis', () => {
     expect(appConfigSchema.parse({ discord: {} }).radar.enabled).toBe(false);
     expect(() => appConfigSchema.parse({ discord: {}, radar: { maxCacheBytes: 1 } })).toThrow();
     expect(requiredLevel('radar', 'approve')).toBe('moderator');
+    expect(radarCommand.data.options).toHaveLength(25);
+    expect(radarCommand.data.options?.some((o) => o.name === 'configure')).toBe(true);
     expect(requiredLevel('radar', 'rescan')).toBe('admin');
     expect(requiredLevel('radar', 'latest')).toBe('member');
     expect(parseCustomId(CID.radar('follow', 24))).toEqual({ ns: 'radar', action: 'follow', args: ['24'] });
+  });
+});
+
+describe('Radar publication policy', () => {
+  const settings: PublicationSettings = {
+    publication_mode: 'hybrid',
+    auto_publish_threshold: 85,
+    flash_threshold: 90,
+    flash_channel_id: null,
+    notifications: 0,
+  };
+  const gates: VerificationGates = {
+    authentic: true,
+    integrity: true,
+    reproducible: true,
+    novel: true,
+    specific: true,
+    meaningful: true,
+    independent: true,
+    clean: true,
+    fresh: true,
+  };
+  const facts = {
+    gates,
+    score: 90,
+    status: 'corroborated' as const,
+    officialVerified: false,
+    alreadyAnnounced: false,
+    alreadyConfirmed: false,
+    hasChannel: true,
+  };
+
+  it.each([
+    [29, 'discard'],
+    [30, 'archive'],
+    [49, 'archive'],
+    [50, 'review'],
+    [69, 'review'],
+    [70, 'priority-review'],
+    [84, 'priority-review'],
+    [85, 'technical'],
+    [100, 'technical'],
+  ])('applies the editorial cutoffs at %i', (score, action) => {
+    expect(publicationPolicy(settings, { ...facts, score }).action).toBe(action);
+  });
+
+  it('requires every gate, excludes weak contexts and avoids duplicate technical alerts', () => {
+    for (const key of Object.keys(gates))
+      expect(
+        publicationPolicy(settings, {
+          ...facts,
+          gates: { ...gates, [key]: false },
+        }),
+      ).toMatchObject({ action: 'priority-review', failed: [key] });
+    expect(publicationPolicy(settings, { ...facts, score: 23 }).action).toBe('discard');
+    expect(publicationPolicy(settings, { ...facts, alreadyAnnounced: true }).action).toBe('priority-review');
+    expect(publicationPolicy(settings, facts)).toMatchObject({ action: 'technical', flash: true });
+    expect(publicationPolicy({ ...settings, flash_threshold: 99 }, facts).flash).toBe(false);
+    expect(publicationPolicy({ ...settings, auto_publish_threshold: 95 }, facts).action).toBe(
+      'priority-review',
+    );
+  });
+
+  it.each(['disabled', 'manual', 'confirmed-only'] as const)(
+    'does not auto-publish technical findings in %s mode',
+    (mode) => {
+      expect(publicationPolicy({ ...settings, publication_mode: mode }, facts).action).toBe(
+        'priority-review',
+      );
+    },
+  );
+
+  it('uses verified official provenance independently of technical strength', () => {
+    const official = {
+      ...facts,
+      score: 0,
+      status: 'released' as const,
+      officialVerified: true,
+      alreadyAnnounced: true,
+    };
+    expect(publicationPolicy(settings, official).action).toBe('official');
+    expect(publicationPolicy({ ...settings, publication_mode: 'confirmed-only' }, official).action).toBe(
+      'official',
+    );
+    expect(publicationPolicy({ ...settings, publication_mode: 'manual' }, official).action).toBe(
+      'priority-review',
+    );
+    expect(publicationPolicy(settings, { ...official, officialVerified: false }).action).toBe(
+      'priority-review',
+    );
+    expect(publicationPolicy(settings, { ...official, alreadyConfirmed: true }).action).toBe('archive');
+  });
+
+  it('requires server admin for every policy change and moderator for retraction', () => {
+    for (const action of [
+      'publication-mode',
+      'flash-threshold',
+      'auto-publish-threshold',
+      'notifications',
+      'alert-channel',
+    ])
+      expect(requiredLevel('radar', action)).toBe('admin');
+    expect(requiredLevel('radar', 'retract')).toBe('moderator');
   });
 });
