@@ -6,7 +6,7 @@ Branch is `feature/epoch-radar`, based on `eb5a61b` from `origin/main`. The scan
 
 - [x] Audited the clean upstream checkout, including existing migrations, provisioning, moderation, scheduler, publishing, SI, deployment and operational paths.
 - [x] Recorded the 557-test Node 26 baseline before implementation.
-- [x] Added opt-in configuration and migrations 030 and 031, shared SQLite backups, FTS5 and durable source and publication checkpoints.
+- [x] Added opt-in configuration and migrations 033 and 034, shared SQLite backups, FTS5 and durable source and publication checkpoints.
 - [x] Built bounded acquisition, checksum verification, private atomic caching, isolated static analysis, historical comparison, normalized evidence and lineage deduplication.
 - [x] Integrated verified npm, PyPI, public GitHub snapshots and release metadata, Hugging Face metadata and a pinned public OpenAPI document.
 - [x] Added guild-scoped Radar commands, provisioned channels and notification roles, review queues, corrections, Discord delivery recovery and EIN report sections.

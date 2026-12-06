@@ -26,12 +26,19 @@ Migrations run on start-up after an automatic database backup.
 | `repair [--yes]` | Full provisioning repair (plan first) |
 | `init <channel-key…> [--yes]` | Update EPOCH's managed messages in those channels |
 | `announcement refresh [--yes]` | Re-render the community-expansion announcement in place |
+| `youtube-launch [--yes]` | Post the official Beyond Biology launch embed and one native `@everyone` reply |
 | `invite <source…> [--yes]` | Permanent tracked invite per recruitment source, landing in #welcome |
 | `backup` | Consistent database backup now |
 | `restore-drill <snapshot.db>` | Verify and migrate a private temporary copy |
 | `watchdog-work <heartbeat>` | Read per-server stalled-work warnings without connecting to Discord |
 
 Every action is written to the audit log with actor `epoch-admin`.
+
+After deploying the YouTube launch code, preview with
+`sudo epoch-admin youtube-launch --guild 1575022906973356113`. Add `--yes` to send both messages,
+including one real `@everyone` notification. Do not use this if the launch was already posted manually.
+The command prints both Discord permalinks. The receipt prevents a second send; if a send's outcome was
+uncertain, inspect #announcements manually rather than resetting the receipt.
 
 ## Monitoring
 
