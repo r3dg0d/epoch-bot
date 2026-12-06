@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           # Match production (nodejs_26 in nix/package.nix): committed emoji PNGs are byte-exact
@@ -30,7 +30,7 @@ jobs:
       run:
         working-directory: apps/epoch-bridge
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: apps/epoch-bridge/.nvmrc
