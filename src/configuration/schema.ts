@@ -280,6 +280,29 @@ const intelligenceSchema = z.object({
   workerConcurrency: intish(1, 16).default(2),
 });
 
+const radarSchema = z
+  .strictObject({
+    enabled: boolish.default(false),
+    maxConcurrentScans: intish(1, 4).default(2),
+    maxArtifactBytes: intish(1_000_000, 64_000_000).default(32_000_000),
+    maxExtractedBytes: intish(1_000_000, 160_000_000).default(96_000_000),
+    maxCacheBytes: intish(1_000_000, 8_000_000_000).default(512_000_000),
+    artifactRetentionDays: intish(1, 365).default(30),
+    evidenceRetentionDays: intish(30, 3650).default(365),
+    npmIntervalMinutes: intish(5, 1440).default(15),
+    pypiIntervalMinutes: intish(5, 1440).default(30),
+    githubIntervalMinutes: intish(30, 10080).default(360),
+    sources: z
+      .array(z.string().regex(/^[a-z0-9-]{1,60}$/))
+      .max(100)
+      .optional(),
+    interpretation: boolish.default(false),
+  })
+  .refine((cfg) => cfg.maxCacheBytes >= cfg.maxArtifactBytes, {
+    path: ['maxCacheBytes'],
+    message: 'must cover at least one maximum-size artifact',
+  });
+
 const retentionSchema = z.object({
   verificationEventsDays: intish(1, 3650).default(180),
   joinEventsDays: intish(1, 365).default(14),
@@ -310,6 +333,7 @@ export const appConfigSchema = z.object({
   verification: verificationSchema.default(verificationSchema.parse({})),
   moderation: moderationSchema.default(moderationSchema.parse({})),
   si: siSchema.default(siSchema.parse({})),
+  radar: radarSchema.default(radarSchema.parse({})),
   research: z.object({ enabled: boolish.default(false) }).default({ enabled: false }),
   intelligence: intelligenceSchema.default(intelligenceSchema.parse({})),
   retention: retentionSchema.default(retentionSchema.parse({})),

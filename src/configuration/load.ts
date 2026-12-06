@@ -56,6 +56,7 @@ const ENV_MAP: Record<string, string> = {
   BRAVE_SEARCH_API_KEY: 'si.webSearch.braveApiKey',
   SEARXNG_URL: 'si.webSearch.searxngUrl',
   SI_MONTHLY_BUDGET_USD: 'si.monthlyBudgetUsd',
+  RADAR_ENABLED: 'radar.enabled',
   RESEARCH_ENABLED: 'research.enabled',
   INTELLIGENCE_ENABLED: 'intelligence.enabled',
   INTELLIGENCE_CONTACT_EMAIL: 'intelligence.contactEmail',
