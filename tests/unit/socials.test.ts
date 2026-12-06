@@ -437,7 +437,7 @@ describe('The Next Epoch YouTube rollout', () => {
     const registry = new SocialRegistry(db);
     const input = { key: 'youtube', name: 'YouTube' };
     expect(() => registry.add(G, { ...input, url: 'https://youtube.com.example.org/watch' }, ADMIN)).toThrow(
-      /youtube\.com/,
+      "This platform's link must be on youtube.com.",
     );
     expect(registry.add(G, { ...input, url: channel }, ADMIN).url).toBe(channel);
   });
