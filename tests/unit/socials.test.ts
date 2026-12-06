@@ -385,7 +385,7 @@ describe('The Next Epoch YouTube rollout', () => {
   it('updates only the official guild and preserves other links and listings', () => {
     const db = new Database(':memory:');
     try {
-      const migrations = readMigrations();
+      const migrations = readMigrations().filter((m) => m.version <= 31);
       db.migrate(migrations.filter((m) => m.version < 31));
       const registry = new SocialRegistry(db);
       platforms(registry);
