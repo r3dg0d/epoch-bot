@@ -48,7 +48,7 @@ export interface RoleSpec {
   permissions: bigint[];
   description?: string;
   /** Created only when its feature is enabled (see `optionalRoleKeys`). */
-  optional?: 'contribution-roles';
+  optional?: 'contribution-roles' | 'radar';
 }
 
 const text = (key: string, topic: string, extra: Partial<ChannelSpec> = {}): ChannelSpec => ({
@@ -183,6 +183,18 @@ export const CATEGORIES: CategorySpec[] = [
     channels: [
       text('daily-intelligence', 'EPOCH Intelligence Network briefings and reports.'),
       text('major-breakthroughs', 'Only developments meeting strict evidence requirements.'),
+    ],
+  },
+  {
+    key: 'radar',
+    name: '◈ EPOCH RADAR',
+    access: 'community',
+    channels: [
+      text('ai-radar', 'Moderator-approved discoveries and technical evidence from public AI software.', {
+        access: 'feed',
+      }),
+      text('radar-discussion', 'Discuss Radar observations and compare possible interpretations.'),
+      text('radar-review', 'Staff review of Radar evidence and publication revisions.', { access: 'staff' }),
     ],
   },
   {
@@ -352,6 +364,15 @@ export const ROLES: RoleSpec[] = [
     color: C.notify,
     permissions: [],
   })),
+  {
+    key: 'notify-radar',
+    name: 'Radar Discoveries',
+    group: 'notification',
+    color: C.notify,
+    mentionable: true,
+    permissions: [],
+    optional: 'radar',
+  },
   // Honorary contribution roles: no permissions, never administrative, created only when enabled.
   ...['Epoch Ambassador', 'Community Advocate', 'Community Supporter'].map((name): RoleSpec => ({
     key: name.toLowerCase().replace(/\s+/g, '-'),

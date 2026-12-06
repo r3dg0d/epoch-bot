@@ -14,7 +14,7 @@ import {
 } from './providers/types.js';
 
 export type Purpose =
-  'assistant' | 'classification' | 'summarization' | 'verification' | 'analysis' | 'briefing';
+  'assistant' | 'classification' | 'summarization' | 'verification' | 'analysis' | 'briefing' | 'radar';
 
 export class BudgetExceededError extends Error {
   constructor(
@@ -313,9 +313,14 @@ export class SiGateway {
     guildId: string,
     userId: string | null,
     req: Omit<CompletionRequest<T>, 'model'>,
-    opts: { cache?: boolean } = {},
+    opts: { cache?: boolean; requireZeroCost?: boolean } = {},
   ): Promise<CompletionResult<T>> {
-    const routes = this.routes(purpose);
+    const routes = this.routes(purpose).filter(
+      (route) =>
+        !opts.requireZeroCost ||
+        route.local ||
+        (route.provider.kind === 'openrouter' && this.catalog?.verdict(route.model).allowed),
+    );
     if (!routes.length) throw new SiDisabledError();
     const cacheKey = opts.cache
       ? createHash('sha256')

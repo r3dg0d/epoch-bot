@@ -188,6 +188,10 @@ export class EngagementService {
       guildId,
       userId,
     ]).changes;
+    n += this.db.run('DELETE FROM radar_watchlists WHERE guild_id = ? AND user_id = ?', [
+      guildId,
+      userId,
+    ]).changes;
     n += this.db.run('DELETE FROM ein_saved WHERE guild_id = ? AND user_id = ?', [guildId, userId]).changes;
     n += this.db.run('DELETE FROM join_events WHERE guild_id = ? AND user_id = ?', [guildId, userId]).changes;
     return n;

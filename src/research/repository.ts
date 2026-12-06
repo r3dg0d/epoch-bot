@@ -424,8 +424,9 @@ export class ResearchRepository {
   publishedInLastHour(guildId: string): number {
     return (
       this.db.get<{ n: number }>(
-        "SELECT COUNT(DISTINCT item_id) AS n FROM ein_publications WHERE guild_id = ? AND kind = 'canonical' AND created_at > ?",
-        [guildId, this.clock() - 3_600_000],
+        `SELECT (SELECT COUNT(DISTINCT item_id) FROM ein_publications WHERE guild_id = ? AND kind = 'canonical' AND created_at > ?) +
+          (SELECT count(*) FROM radar_publications WHERE guild_id = ? AND attempted_at > ?) AS n`,
+        [guildId, this.clock() - 3_600_000, guildId, this.clock() - 3_600_000],
       )?.n ?? 0
     );
   }

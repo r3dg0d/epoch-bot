@@ -137,7 +137,17 @@ const siSchema = z.object({
   zeroCost: boolish.default(true),
   /** Purposes the small local model may serve (never deep analysis). */
   localPurposes: z
-    .array(z.enum(['assistant', 'classification', 'summarization', 'verification', 'analysis', 'briefing']))
+    .array(
+      z.enum([
+        'assistant',
+        'classification',
+        'summarization',
+        'verification',
+        'analysis',
+        'briefing',
+        'radar',
+      ]),
+    )
     .default(['classification']),
   /** Request budgets (free tiers are rate-limited per day): attempts, including failures. */
   requestBudgets: z
@@ -168,7 +178,15 @@ const siSchema = z.object({
         model: z.string(),
         purposes: z
           .array(
-            z.enum(['assistant', 'classification', 'summarization', 'verification', 'analysis', 'briefing']),
+            z.enum([
+              'assistant',
+              'classification',
+              'summarization',
+              'verification',
+              'analysis',
+              'briefing',
+              'radar',
+            ]),
           )
           .optional(),
       }),

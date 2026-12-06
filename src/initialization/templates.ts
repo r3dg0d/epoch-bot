@@ -401,6 +401,7 @@ export const ROLE_GROUPS: Array<{
       ['notify-community-events', 'community'],
       ['notify-project-updates', 'project'],
       ['notify-weekly-briefing', 'briefing'],
+      ['notify-radar', 'research'],
       ['notify-bump-reminder', 'promotion'],
     ],
   },

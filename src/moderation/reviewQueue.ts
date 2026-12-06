@@ -6,6 +6,7 @@ export type ReviewKind =
   | 'automod'
   | 'escalation'
   | 'intelligence'
+  | 'radar'
   | 'report'
   | 'appeal'
   | 'channel-suggestion'

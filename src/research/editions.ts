@@ -1,3 +1,4 @@
+import { RadarRepository } from '../radar/repository.js';
 /**
  * EPOCH publications: The Daily Signal, State of Civilization, The Frontier Report, The Human Epoch.
  *
@@ -153,6 +154,7 @@ export interface Edition {
     sourcesEnabled: number;
     sourcesFailing: string[];
   };
+  radar?: ReturnType<RadarRepository['summaries']>;
   empty: boolean;
 }
 
@@ -358,6 +360,9 @@ export class Editions {
       sourcesFailing: sources.filter((s) => s.enabled && s.consecutive_failures > 0).map((s) => s.name),
     };
     const watch = this.watchlist(guildId, now);
+    const radar = new RadarRepository(this.db);
+    const includeRadar = kind !== 'annual' && radar.guild(guildId)?.enabled;
+    const radarItems = includeRadar ? radar.summaries(guildId, start, end).slice(0, 8) : undefined;
     const edition: Edition = {
       kind,
       edition: this.nextEditionNumber(guildId, kind),
@@ -377,10 +382,11 @@ export class Editions {
       watch,
       corrections,
       stats,
-      empty: !top,
+      radar: radarItems,
+      empty: !top && !radarItems?.length,
     };
     edition.overview = extractiveOverview(edition);
-    if (!edition.empty && this.gateway?.available) await this.synthesise(guildId, edition);
+    if (edition.top && this.gateway?.available) await this.synthesise(guildId, edition);
     return edition;
   }
 
@@ -483,6 +489,7 @@ export class Editions {
 
 /** Deterministic overview used when no model is available (clearly labelled as such when rendered). */
 export function extractiveOverview(e: Edition): string {
+  if (!e.top && e.radar?.length) return 'This edition contains moderator-approved EPOCH Radar observations.';
   if (!e.top) return 'No developments met EPOCH’s publication standards in this period.';
   const n = (e.top ? 1 : 0) + e.stories.length;
   const sectors = e.sectors.map((s) => s.label.toLowerCase()).slice(0, 4);

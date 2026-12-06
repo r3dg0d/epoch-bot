@@ -35,7 +35,7 @@ buildNpmPackage {
   };
 
   nodejs = nodejs_26;
-  npmDepsHash = "sha256-jbxtcAHFpiI/Ahyf53ypDHA8cXHY5QpqQWjTjU2d2aw=";
+  npmDepsHash = "sha256-ipQzf4QLhqRf15JT31O6mWKja3owwonysEKIkPfUnpM=";
   npmBuildScript = "build";
 
   # node:sqlite is built into Node. The only native module is resvg (prebuilt Rust, emoji rendering);
@@ -46,7 +46,7 @@ buildNpmPackage {
 
   postInstall = ''
     # Companion tools: slash-command registration, invite URL, live source health check.
-    for tool in deploy-commands invite-url check-sources generate-emojis emoji-install expression-install setup-repair initialize admin bluesky-login; do
+    for tool in deploy-commands invite-url check-sources check-radar generate-emojis emoji-install expression-install setup-repair initialize admin bluesky-login; do
       makeWrapper ${lib.getExe nodejs_26} $out/bin/epoch-$tool \
         --add-flags $out/lib/node_modules/epoch-bot/dist/scripts/$tool.js
     done

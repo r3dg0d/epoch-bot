@@ -88,9 +88,9 @@ export function guideMessage(cfg: AppConfig, ctx: MessageContext): MessageCreate
 }
 
 /** Self-assignable role menus. Option values are template keys, never raw role IDs. */
-export function roleMenuMessage(cfg: AppConfig): MessageCreateOptions {
+export function roleMenuMessage(cfg: AppConfig, radar = false): MessageCreateOptions {
   const interest = ROLES.filter((r) => r.group === 'interest');
-  const notify = ROLES.filter((r) => r.group === 'notification');
+  const notify = ROLES.filter((r) => r.group === 'notification' && (!r.optional || radar));
   const menu = (id: string, placeholder: string, roles: typeof interest) =>
     new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
       new StringSelectMenuBuilder()

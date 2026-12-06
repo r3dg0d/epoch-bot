@@ -27,6 +27,7 @@ export const CID = {
   confirm: (token: string) => `ep:token:confirm:${token}`,
   cancel: (token: string) => `ep:token:cancel:${token}`,
   review: (action: 'approve' | 'reject', id: number) => `ep:review:${action}:${id}`,
+  radar: (action: 'evidence' | 'timeline' | 'follow' | 'report', id: number) => `ep:radar:${action}:${id}`,
   einRelated: (id: number) => `ep:ein:related:${id}`,
   einAnalyze: (id: number) => `ep:ein:analyze:${id}`,
   einDiscuss: (id: number) => `ep:ein:discuss:${id}`,

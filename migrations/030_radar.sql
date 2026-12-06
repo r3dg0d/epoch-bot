@@ -167,3 +167,10 @@ CREATE TABLE radar_corrections (
   created_at INTEGER NOT NULL,
   applied_at INTEGER
 ) STRICT;
+
+CREATE TABLE radar_guild_sources (
+  guild_id TEXT NOT NULL REFERENCES radar_guilds(guild_id),
+  source_id TEXT NOT NULL REFERENCES radar_sources(id),
+  enabled INTEGER NOT NULL CHECK (enabled IN (0,1)),
+  PRIMARY KEY(guild_id, source_id)
+) STRICT;
