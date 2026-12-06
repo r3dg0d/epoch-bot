@@ -401,6 +401,7 @@ export const ROLE_GROUPS: Array<{
       ['notify-community-events', 'community'],
       ['notify-project-updates', 'project'],
       ['notify-weekly-briefing', 'briefing'],
+      ['notify-radar', 'research'],
       ['notify-bump-reminder', 'promotion'],
     ],
   },
@@ -1835,7 +1836,44 @@ const extended: InitTemplate[] = [
   },
 ];
 
+const radarPanels: InitTemplate[] = (
+  [
+    [
+      'ai-radar',
+      'EPOCH RADAR',
+      'Inspect public artifacts through the evidence controls on each discovery. A technical observation and a verified official announcement have different verification labels.',
+      false,
+    ],
+    [
+      'radar-discussion',
+      'RADAR DISCUSSION',
+      'Compare sources and versions when discussing a discovery. Use the fact-check control on the Radar card to ask moderators to verify a claim.',
+      false,
+    ],
+    [
+      'radar-review',
+      'RADAR REVIEW',
+      'Open the pending revisions in Radar, inspect the recorded artifact evidence, and approve or reject the exact revision. Corrections stay attached to the original announcement.',
+      true,
+    ],
+  ] as const
+).map(([key, title, text, staff]) => ({
+  key,
+  channelKey: key,
+  version: 1,
+  staff,
+  render: (ctx) => ({
+    embeds: [
+      baseEmbed(ctx, 'ein', title)
+        .setDescription(`${ctx.emoji.p('ein')}${text}`)
+        .toJSON(),
+    ],
+    components: [],
+  }),
+}));
+
 export const TEMPLATES: InitTemplate[] = [
+  ...radarPanels,
   welcome,
   rules,
   verification,

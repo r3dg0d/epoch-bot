@@ -214,6 +214,18 @@ export function renderEdition(e: Edition, guildId: string): RenderedEdition {
         e.outlook.map((o) => `**Forecast (${o.confidence} confidence):** ${truncate(clean(o.text), 280)}`),
       ),
     );
+  if (e.radar)
+    embeds.push(
+      ...section(
+        'EPOCH RADAR',
+        e.radar.length
+          ? e.radar.map(
+              (r) =>
+                `**RADAR-${r.id} · ${clean(r.identifier)}** — ${clean(r.lab)}\n${clean(r.category)} · ${clean(r.status)}`,
+            )
+          : ['No approved Radar discoveries were published during this period.'],
+      ),
+    );
   const watchTitle = e.kind === 'weekly' ? "NEXT WEEK'S WATCHLIST" : 'WHAT TO WATCH';
   if (e.watch.length)
     embeds.push(
@@ -327,6 +339,13 @@ export function editionMarkdown(e: Edition): string {
     for (const s of sec.stories) out.push(block(s));
   }
   if (e.setbacks.length) out.push('## Important setbacks', ...e.setbacks.map(block));
+  if (e.radar)
+    out.push(
+      '## EPOCH Radar',
+      ...(e.radar.length
+        ? e.radar.map((r) => `- RADAR-${r.id} · ${r.identifier} · ${r.lab} — ${r.category} · ${r.status}`)
+        : ['No approved Radar discoveries were published during this period.']),
+    );
   if (e.corrections.length)
     out.push('## Corrections', ...e.corrections.map((c) => `- **${c.kind}:** ${c.title} — ${c.note}`));
   if (e.crossDisciplinary.length)

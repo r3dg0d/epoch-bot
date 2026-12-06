@@ -766,6 +766,7 @@ export const reviewCommand: Command = {
                 'automod',
                 'escalation',
                 'intelligence',
+                'radar',
                 'report',
                 'appeal',
                 'channel-suggestion',

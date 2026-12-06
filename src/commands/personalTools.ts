@@ -194,6 +194,10 @@ export function personalExport(db: Database, guild: string, user: string) {
       'SELECT id, channel_id, message_id, due_at, status FROM followup_reminders WHERE guild_id = ? AND user_id = ?',
       byUser,
     ),
+    radarWatchlist: db.all(
+      'SELECT target FROM radar_watchlists WHERE guild_id = ? AND user_id = ? ORDER BY target',
+      byUser,
+    ),
     exploreProgress: db.all(
       'SELECT kind, entry_key, detail, updated_at FROM explore_progress WHERE guild_id = ? AND user_id = ? ORDER BY updated_at',
       byUser,
@@ -223,6 +227,7 @@ export function clearPreferences(db: Database, guild: string, user: string) {
     // Fixed table names only. Clearing preferences preserves submitted forecast records.
     for (const table of [
       'ein_saved',
+      'radar_watchlists',
       'observatory_follows',
       'observatory_preferences',
       'promotion_subscriptions',

@@ -99,7 +99,13 @@ export function buildDesiredState(
     ] as const
   )
     .filter((m) => present.has(m.channelKey))
-    .map((m) => ({ ...m, hash: brandHash }));
+    .map((m) => ({
+      ...m,
+      hash:
+        m.key === 'roles-menu' && opts.optionalFeatures?.has('radar')
+          ? hashOf({ brandHash, radar: true })
+          : brandHash,
+    }));
 
   const automod: DesiredAutoMod[] = [
     {

@@ -21,6 +21,11 @@ buildNpmPackage {
       ../src
       ../scripts
       ../tests
+      # Core's offline tests import these pure Bridge modules and check the shared wire protocol.
+      ../apps/epoch-bridge/devvit.json
+      ../apps/epoch-bridge/src/server/events.ts
+      ../apps/epoch-bridge/src/server/protocol.ts
+      ../apps/epoch-bridge/src/server/publish.ts
       ../migrations
       ../presets
       ../assets/emojis
@@ -35,7 +40,7 @@ buildNpmPackage {
   };
 
   nodejs = nodejs_26;
-  npmDepsHash = "sha256-11KxtYqqLitfHVDhS0pwkTv/JBIyTRSwrt4g8lowuUQ=";
+  npmDepsHash = "sha256-FwFhRe6I/QjKU6UNY1WbzTUbzzVUGiFmdTlWDxKVgG0=";
   npmBuildScript = "build";
 
   # node:sqlite is built into Node. The only native module is resvg (prebuilt Rust, emoji rendering);
@@ -46,7 +51,7 @@ buildNpmPackage {
 
   postInstall = ''
     # Companion tools: slash-command registration, invite URL, live source health check.
-    for tool in deploy-commands invite-url check-sources generate-emojis emoji-install expression-install setup-repair initialize admin bluesky-login; do
+    for tool in deploy-commands invite-url check-sources check-radar generate-emojis emoji-install expression-install setup-repair initialize admin bluesky-login; do
       makeWrapper ${lib.getExe nodejs_26} $out/bin/epoch-$tool \
         --add-flags $out/lib/node_modules/epoch-bot/dist/scripts/$tool.js
     done

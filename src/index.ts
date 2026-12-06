@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { DiscordRadarDelivery, RadarPublisher } from './radar/publisher.js';
+import { RadarService } from './radar/service.js';
 import { deliverReminders, postCommunityRoundup } from './features/communityJobs.js';
 import { pollSavedLinks, pollSourceWatches } from './features/researchTools.js';
 import { featureEnabled } from './features/permissions.js';
@@ -194,6 +196,20 @@ async function main() {
   intelligence.pipeline.onResearchPublished = (item) => {
     if (featureEnabled(db, item.guild_id, 'forecasts')) forecastCommunity.onResearchPublished(item);
   };
+  const radar = new RadarService(cfg, db, log.child({ module: 'radar' }));
+  const radarPublisher = new RadarPublisher(cfg, radar.repo, new DiscordRadarDelivery(client), {
+    hourlyLimit: (guild) =>
+      Math.min(4, settings.get(guild).intelligence.maxPostsPerHour ?? cfg.intelligence.maxPostsPerHour),
+    channelLimit: cfg.intelligence.perChannelPerHour,
+    flashCooldownHours: cfg.intelligence.flashCooldownHours,
+    staffChannel: (guild) => store.channelId(guild, 'radar-review'),
+    discussion: (guild) => {
+      const id = store.channelId(guild, 'radar-discussion');
+      return id ? `https://discord.com/channels/${guild}/${id}` : undefined;
+    },
+    role: (guild) => store.roleId(guild, 'notify-radar'),
+    present: (guild) => client.guilds.cache.has(guild),
+  });
   const ctx: AppContext = {
     cfg,
     db,
@@ -217,6 +233,7 @@ async function main() {
     gateway,
     assistant: new Assistant(db, cfg, settings, gateway),
     research,
+    radar,
     intelligence,
     scheduler,
     engagement,
@@ -435,7 +452,9 @@ async function main() {
       }
     }
     if (stopping) return;
+    radar.register(scheduler, () => radarPublisher.tick());
     scheduler.start();
+    radar.kick();
     if (cfg.intelligence.enabled) intelligence.start();
     if (process.env.HEARTBEAT_FILE)
       stopHeartbeat = startHeartbeat(
@@ -445,9 +464,14 @@ async function main() {
         60_000,
         () => {
           const g = client.guilds.cache.first();
-          return g ? community.integrationHealth(g.id) : {};
+          return { ...(g ? community.integrationHealth(g.id) : {}), radar: radar.health() };
         },
-        () => workHealth(db, client.guilds.cache.keys()),
+        () => {
+          const health = workHealth(db, client.guilds.cache.keys());
+          const status = radar.health();
+          if (status.state === 'degraded') health.issues.push(`Radar: ${status.detail}`);
+          return health;
+        },
       );
   };
   client.once(Events.ClientReady, (c) =>
@@ -468,7 +492,7 @@ async function main() {
       log.warn({ signal }, 'shutdown drain timed out; unfinished work will recover at startup');
       process.exit(1);
     }, 20_000);
-    await Promise.allSettled([scheduler.stop(), intelligence.stop(), work.stop()]);
+    await Promise.allSettled([scheduler.stop(), intelligence.stop(), radar.stop(), work.stop()]);
     await client.destroy().catch(() => undefined);
     await restAgent.destroy().catch(() => undefined);
     db.close();

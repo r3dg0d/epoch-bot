@@ -1,3 +1,4 @@
+import { radarButton } from '../commands/radar.js';
 import { handleExploreButton, handleExploreSelect } from '../explore/discord.js';
 import { handleSharedButton } from '../features/contextMenus.js';
 import { saveReminder } from '../commands/personalTools.js';
@@ -70,6 +71,7 @@ const SELECTABLE = {
 export async function handleButton(ctx: AppContext, i: ButtonInteraction<'cached'>): Promise<unknown> {
   const p = parseCustomId(i.customId);
   if (!p) return replyError(ctx, i, 'Unknown control.');
+  if (p.ns === 'radar') return radarButton(ctx, i, p.action, intArg(p, 0));
   if (p.ns === 'explore') return handleExploreButton(ctx, i, p);
   if (p.ns === 'shared') return handleSharedButton(ctx, i, p);
   if (['forecastx', 'proposal', 'predict'].includes(p.ns) && !featureEnabled(ctx.db, i.guildId, 'forecasts'))
@@ -270,6 +272,12 @@ async function handleReview(
   const who = await freshActor(ctx, i);
   const needed = item.kind === 'intelligence' || item.kind === 'case-submission' ? 'curator' : 'moderator';
   if (!atLeast(who.level, needed)) return replyError(ctx, i, `This requires **${needed}** access.`);
+  if (item.kind === 'radar' && /^\d+\/\d+$/.test(item.subjectId))
+    return replyError(
+      ctx,
+      i,
+      'Open /radar evidence with the event and revision, then use /radar approve or /radar reject.',
+    );
   const proposal = item.payload.proposed;
   if (
     item.kind === 'escalation' &&

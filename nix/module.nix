@@ -36,7 +36,7 @@ in
     dataDir = lib.mkOption {
       type = lib.types.str;
       default = "/var/lib/epoch";
-      description = "Persistent state: SQLite database, job queue, research library and backups.";
+      description = "Persistent state: SQLite database, job queues, research library, Radar artifact cache and backups.";
     };
 
     user = lib.mkOption {

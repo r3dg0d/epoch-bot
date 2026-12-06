@@ -36,10 +36,13 @@ export class ProvisioningService {
     const settings = this.settings.get(snapshot.id);
     const presetName = this.settings.preset(snapshot.id);
     const architecture = resolveArchitecture(loadPresetFile(presetName), settings.extras);
+    const optionalFeatures = new Set<string>();
+    if (settings.community.promotion.milestoneRoles) optionalFeatures.add('contribution-roles');
+    if (architecture.some((category) => category.key === 'radar')) optionalFeatures.add('radar');
     const desired = buildDesiredState(architecture, this.cfg, snapshot.features, {
       applyIdentity: opts.applyIdentity ?? false,
       rulesText: settings.rules ?? DEFAULT_RULES,
-      optionalFeatures: new Set(settings.community.promotion.milestoneRoles ? ['contribution-roles'] : []),
+      optionalFeatures,
     });
     const managed = this.store.all(snapshot.id);
     const alive = new Set<string>();

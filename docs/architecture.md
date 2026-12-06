@@ -75,6 +75,12 @@ Installation reuses the provisioning pattern: `planEmojis` diffs the manifest, t
 - **Scheduler:** cron schedules live in the `schedules` table with `next_run_at`; the next run is advanced *before* a job runs so crashes cannot cause loops; runs missed by less than 6 h are caught up once, older ones are skipped and recorded.
 - **Budgets:** `si_usage` is the ledger for every model call; the gateway refuses paid calls whose worst-case cost (≤1 token per input character + full `max_tokens`) would cross the daily or monthly limit.
 
+## EPOCH Radar
+
+`src/radar/` uses the shared migration runner, EPOCH scheduler, moderator queue and Discord configuration. Source polling maintains validators and version checkpoints. Leased artifact jobs stream bytes into a private, content-addressed cache and run a bounded static parser in a worker. Transactional comparison records occurrence evidence and immutable event revisions. The publication policy reserves delivery against a guild's exact revision; the Discord worker enforces pause and limits, adopts messages after ambiguous responses, and updates the original announcement with visible corrections. EIN reports consume only published Radar revisions.
+
+See the [Radar guide](radar.md) for source provenance, policy gates, and backup scope.
+
 ## Testing
 
 All automated tests are **mocked** — none touch a real Discord server, a real model, or the network:

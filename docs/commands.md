@@ -585,6 +585,46 @@ Track unanswered Discord threads and accepted answers
 | `/question-queue accept` — Accept a message in this thread as the answer | member | `message` (text) — Message link or ID from this thread |
 | `/question-queue reopen` — Mark the question in this thread as unanswered again | member | — |
 
+## /radar
+
+Radar intelligence
+
+| Command | Level | Options |
+|---|---|---|
+| `/radar latest` — Latest discoveries | member | `page?` (integer) — Page<br>`watching?` (true/false) — Only followed targets |
+| `/radar model` — Search models | member | `target` (text) — Model, family or lab<br>`page?` (integer) — Page |
+| `/radar lab` — Browse a laboratory | member | `target` (text) — Model, family or lab<br>`page?` (integer) — Page |
+| `/radar evidence` — Inspect evidence | member | `event` (integer) — Discovery ID<br>`revision?` (integer) — Review revision (staff) |
+| `/radar timeline` — Published timeline | member | `event` (integer) — Discovery ID<br>`page?` (integer) — Page |
+| `/radar compare` — Compare artifact versions | member | `event` (integer) — Discovery ID |
+| `/radar watch` — Follow a target | member | `target` (text) — Model, family or lab |
+| `/radar unwatch` — Unfollow a target | member | `target` (text) — Model, family or lab |
+| `/radar watchlist` — View your watchlist | member | — |
+| `/radar scan` — Queue a source scan | moderator | `source` (text) — Approved source |
+| `/radar status` — Scanner health | moderator | — |
+| `/radar sources` — Source health | moderator | `page?` (integer) — Page |
+| `/radar review` — Pending reviews | moderator | `page?` (integer) — Page |
+| `/radar approve` — Approve a revision | moderator | `event` (integer) — Discovery ID<br>`revision` (integer) — Revision |
+| `/radar reject` — Reject a revision | moderator | `event` (integer) — Discovery ID<br>`revision` (integer) — Revision<br>`reason` (text) — Audit reason<br>`more-evidence?` (true/false) — Request more evidence |
+| `/radar correct` — Correct a discovery | moderator | `event` (integer) — Discovery ID<br>`reason` (text) — Audit reason<br>`status` (text: disputed \| retracted \| unresolved \| superseded) — Correction status |
+| `/radar configure server` — Server opt-in | admin | `enabled?` (true/false) — Enable server reviews |
+| `/radar configure publication-mode` — Set publication mode | admin | `mode` (text: disabled \| manual \| hybrid \| confirmed-only) — Publication policy |
+| `/radar configure auto-publish-threshold` — Set hybrid score floor | admin | `score` (integer) — Minimum score (85–100) |
+| `/radar configure alert-channel` — Set alert channel | admin | `channel` (channel) — Destination channel<br>`flash-only?` (true/false) — Flash destination only |
+| `/radar configure flash-threshold` — Set Flash score floor | admin | `score` (integer) — Minimum Flash score (85–100) |
+| `/radar configure retention` — View retention | admin | — |
+| `/radar configure notifications` — Set role notifications | admin | `enabled` (true/false) — Ping the opt-in role |
+| `/radar pause` — Pause publication | admin | — |
+| `/radar resume` — Resume publication | admin | — |
+| `/radar publications` — Publication history | moderator | `page?` (integer) — Page |
+| `/radar retract` — Retract a discovery | moderator | `event` (integer) — Discovery ID<br>`reason` (text) — Audit reason |
+| `/radar source source-add` — Add approved source | admin | `source` (text) — Approved source |
+| `/radar source source-enable` — Enable source intake | admin | `source` (text) — Approved source |
+| `/radar source source-disable` — Disable source intake | admin | `source` (text) — Approved source |
+| `/radar rescan` — Retry failed checkpoints | admin | `source` (text) — Approved source |
+| `/radar interpret` — Private SI interpretation | moderator | `event` (integer) — Discovery ID<br>`revision` (integer) — Revision |
+| `/radar report` — Radar reports | member | `period` (text: daily \| weekly \| monthly) — Reporting window |
+
 ## /reading-club
 
 Nominate research and join guided paper discussions
@@ -695,7 +735,7 @@ Moderator review queue
 
 | Command | Level | Options |
 |---|---|---|
-| `/review list` — Open review items | moderator | `kind?` (text: verification \| automod \| escalation \| intelligence \| report \| appeal \| channel-suggestion \| case-submission) — Filter |
+| `/review list` — Open review items | moderator | `kind?` (text: verification \| automod \| escalation \| intelligence \| radar \| report \| appeal \| channel-suggestion \| case-submission) — Filter |
 
 ## /setup
 
@@ -959,3 +999,5 @@ Warn a member
 | Approve / Reject | review items in staff log channels | moderators (curators for intelligence items) |
 | Read Original Source · View Related Research · Request Detailed Analysis · Discuss Discovery · Save to Research Library · Report Inaccuracy | intelligence announcements | members (rate-limited) |
 
+
+Radar controls on published cards open evidence and historical revisions, follow the identifier or raise a staff fact-check.

@@ -105,12 +105,18 @@ export function validateUrl(raw: string, policy: UrlPolicy = {}): URL {
 }
 
 /** DNS lookup that refuses to connect to private addresses — closes the DNS-rebinding window. */
-function guardedLookup(allowPrivate: boolean): LookupFunction {
+function guardedLookup(allowPrivate: boolean, globalV6Only = false): LookupFunction {
   return (hostname, options, callback) => {
     dnsLookup(hostname, { ...options, all: true }, (err, addresses) => {
       if (err) return callback(err, '', 0);
       const list = addresses;
-      const bad = !allowPrivate && list.find((a) => isPrivateAddress(a.address));
+      const bad =
+        !allowPrivate &&
+        list.find(
+          (a) =>
+            isPrivateAddress(a.address) ||
+            (globalV6Only && a.family === 6 && !/^[23][a-f0-9]{3}:/i.test(a.address)),
+        );
       if (bad) return callback(new UnsafeUrlError(`${hostname} resolves to a private address`), '', 0);
       if ((options as { all?: boolean }).all)
         return (callback as unknown as (e: null, a: LookupAddress[]) => void)(null, list);
@@ -238,4 +244,84 @@ export async function fetchOk(url: string, opts: FetchOptions = {}): Promise<Fet
     );
   }
   return r;
+}
+
+/** HTTPS streaming for public Radar endpoints. Limit the entire redirect/body lifetime and
+ * give each hop the same explicit caller-supplied URL policy. No credentials or cookies. */
+export async function fetchPublicStream<T>(
+  raw: string,
+  options: {
+    permit: (url: URL) => boolean;
+    maxBytes: number;
+    timeoutMs: number;
+    headers?: Readonly<Record<string, string>>;
+    userAgent?: string;
+    signal?: AbortSignal;
+  },
+  consume: (body: AsyncIterable<Buffer>, headers: http.IncomingHttpHeaders) => Promise<T>,
+): Promise<{ status: number; headers: http.IncomingHttpHeaders; value?: T }> {
+  const deadline = AbortSignal.timeout(options.timeoutMs);
+  const signal = options.signal ? AbortSignal.any([deadline, options.signal]) : deadline;
+  const headersIn = Object.fromEntries(
+    Object.entries(options.headers ?? {}).filter(
+      ([key, value]) =>
+        ['accept', 'if-none-match', 'if-modified-since'].includes(key) && value.length <= 1024,
+    ),
+  );
+  let url = validateUrl(raw, { allowHttp: false });
+  for (let hop = 0; hop <= 3; hop++) {
+    if (url.port || url.hash || !options.permit(url))
+      throw new UnsafeUrlError('disallowed public source URL');
+    const response = await new Promise<http.IncomingMessage>((resolve, reject) => {
+      const request = https.get(
+        url,
+        {
+          lookup: guardedLookup(false, true),
+          signal,
+          headers: {
+            ...headersIn,
+            'user-agent': options.userAgent ?? 'EPOCH-bot/1.0',
+            'accept-encoding': 'identity',
+          },
+        },
+        resolve,
+      );
+      request.on('error', reject);
+    });
+    const status = response.statusCode ?? 0;
+    const { headers } = response;
+    try {
+      if ([301, 302, 303, 307, 308].includes(status) && headers.location) {
+        url = validateUrl(new URL(headers.location, url).href, { allowHttp: false });
+        continue;
+      }
+      if (status === 304) return { status, headers };
+      if (status !== 200) {
+        const reset = Number(headers['x-ratelimit-reset']) * 1000 - Date.now();
+        throw new HttpError(
+          status,
+          `HTTP ${status} from ${url.hostname}`,
+          retryAfterMs(headers['retry-after']) ??
+            (headers['x-ratelimit-remaining'] === '0' && reset > 0 ? reset : undefined),
+        );
+      }
+      if (headers['content-encoding'] && headers['content-encoding'] !== 'identity')
+        throw new HttpError(415, 'unexpected HTTP content encoding');
+      if (Number(headers['content-length']) > options.maxBytes)
+        throw new HttpError(413, 'response exceeded transfer budget');
+      async function* body() {
+        let bytes = 0;
+        for await (const item of response) {
+          if (!Buffer.isBuffer(item)) throw new Error('non-binary response');
+          bytes += item.length;
+          if (bytes > options.maxBytes) throw new HttpError(413, 'response exceeded transfer budget');
+          yield item;
+        }
+      }
+      return { status, headers, value: await consume(body(), headers) };
+    } finally {
+      response.destroy();
+    }
+  }
+  throw new HttpError(310, 'too many public source redirects');
 }
