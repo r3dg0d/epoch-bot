@@ -25,12 +25,12 @@
   "devDependencies": {
     "@types/node": "26.6.11",
     "devvit": "0.15.6",
-    "typescript": "6.0.3",
+    "typescript": "7.0.2",
     "vite": "8.4.0"
   },
   "overrides": {
     "@devvit/cli": {
-      "isomorphic-git": "1.38.6",
+      "isomorphic-git": "1.38.8",
       "inquirer": "9.3.8"
     }
   }
