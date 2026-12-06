@@ -89,7 +89,9 @@ export async function inspectArchive(
     const limit =
       /\.(?:js|mjs|cjs|ts|json|ya?ml|py|rs|go|md|map|txt|toml|wasm|bin)$/i.test(name) ||
       /(?:^|\/)(?:METADATA|PKG-INFO)$/.test(name)
-        ? readLimit
+        ? limits.singleFile === name
+          ? 8_000_000
+          : readLimit
         : 0;
     if (!limit || size > limit || annotated + size > annotatedLimit) return false;
     annotated += size;

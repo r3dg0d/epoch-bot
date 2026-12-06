@@ -389,7 +389,15 @@ export class RadarPublisher {
       return;
     }
     const claimed = this.repo.db.tx(() => {
-      if (p.state === 'queued' && !p.message_id && !this.budget(p)) return false;
+      if (p.state === 'queued' && !p.message_id && !this.budget(p)) {
+        if (p.approval_kind === 'technical')
+          this.repo.fallback(p, {
+            action: 'priority-review',
+            flash: false,
+            failed: ['publication rate limit'],
+          });
+        return false;
+      }
       return (
         this.repo.db.run(
           `UPDATE radar_publications SET state = 'sending', attempted_at = ?, channel_id = ?, message_id = ?, is_flash = ?

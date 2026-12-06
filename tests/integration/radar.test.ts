@@ -357,7 +357,7 @@ describe('Radar unattended hybrid lifecycle', () => {
     };
   }
 
-  it('starts in manual, only enables automation explicitly, and respects pause and announcements caps', async () => {
+  it('starts in manual, only enables automation explicitly, and respects pause and resume', async () => {
     expect(repo.guild('guild')?.publication_mode).toBe('manual');
     expect(repo.configurePublication('missing', 'admin', { publication_mode: 'hybrid' })).toBe(false);
     expect(
@@ -374,17 +374,6 @@ describe('Radar unattended hybrid lifecycle', () => {
     await worker.tick();
     expect(transport.send).not.toHaveBeenCalled();
     repo.configure('guild', 'admin', true, false);
-    // A previous completed EIN post consumes the same budget. Use a Radar transport reservation
-    // from the same event family to exercise the shared stored hourly accounting without live Discord.
-    const job = repo.publications('guild', 1)[0]!;
-    db.run(`UPDATE radar_publications SET attempted_at = ? WHERE guild_id = ? AND event_id = ?`, [
-      now,
-      'guild',
-      job.event_id,
-    ]);
-    await worker.tick();
-    expect(transport.send).not.toHaveBeenCalled();
-    now += 3_600_100;
     await worker.tick();
     const payload = transport.send.mock.calls[0]?.[2];
     expect(transport.send).toHaveBeenCalledTimes(1);
@@ -406,6 +395,30 @@ describe('Radar unattended hybrid lifecycle', () => {
     await ingest(second, '1.1.0', sdk);
     expect(repo.publications('guild', 1)).toHaveLength(0);
     expect(repo.list('guild', 'pending', 1).map((c) => c.identifier)).toEqual([newModel]);
+  });
+
+  it('routes a qualifying technical alert to review when the publication budget is exhausted', async () => {
+    repo.configurePublication('guild', 'admin', { publication_mode: 'hybrid' });
+    await pair();
+    const job = repo.publications('guild', 1)[0]!;
+    db.run(`UPDATE radar_publications SET attempted_at = ? WHERE guild_id = ? AND event_id = ?`, [
+      now,
+      'guild',
+      job.event_id,
+    ]);
+    const transport = delivery();
+    await new RadarPublisher(cfg, repo, transport, { clock: () => now, hourlyLimit: () => 1 }).tick();
+    expect(transport.send).not.toHaveBeenCalled();
+    expect(repo.publications('guild', 1)[0]?.state).toBe('cancelled');
+    const pending = repo.list('guild', 'pending', 1);
+    expect(pending.some((card) => card.id === job.event_id)).toBe(true);
+    expect(
+      db.get<{ gates: string }>(
+        `SELECT gates FROM radar_policy_decisions WHERE action = 'priority-review' AND event_id = ?
+      ORDER BY id DESC LIMIT 1`,
+        [job.event_id],
+      )?.gates,
+    ).toContain('publication rate limit');
   });
 
   it('rechecks policy at delivery and returns automatic proposals for moderator review', async () => {
