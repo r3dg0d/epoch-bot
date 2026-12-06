@@ -1,5 +1,5 @@
 /**
- * Official platform registry (Reddit, X, Bluesky, Grivio, …). The single source of every social URL EPOCH
+ * Official platform registry (Reddit, X, Bluesky, YouTube, …). The single source of every social URL EPOCH
  * shows: /socials, /support, the community-expansion announcement and onboarding all read from here, and
  * administrators change it only through /socials-admin. Every change bumps the per-guild registry version
  * so managed announcements know whether they are current.
@@ -68,6 +68,7 @@ export const PLATFORM_HOSTS: Readonly<Record<string, readonly string[]>> = {
   wiki: ['reddit.com'],
   x: ['x.com', 'twitter.com'],
   bluesky: ['bsky.app'],
+  youtube: ['youtube.com'],
   grivio: ['griv.io'],
 };
 

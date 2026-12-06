@@ -12,6 +12,8 @@ EPOCH provisions an entire Discord server with one command, verifies new members
 
 ---
 
+Watch our original films on [The Next Epoch YouTube channel](https://www.youtube.com/@TheNextEpochHQ).
+
 ## Contents
 
 1. [Features](#features)

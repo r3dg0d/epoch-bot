@@ -178,10 +178,10 @@ review. EPOCH never messages other servers or their members.
 ## Official platforms, listings and announcements
 
 **Social registry** (`social_platforms`, migration 009). Every official link EPOCH shows — `/socials`, `/support`,
-the community-expansion announcement — comes from this table; no URL is hard-coded. Each platform has a key,
+the community-expansion announcement — comes from this table. Each platform has a key,
 display name, https URL, button label, description, emoji/mark, category (`community`, `social`, `directory`,
 `resource`), display order and an enabled flag. Well-known keys are pinned to their real hosts (`reddit`/`wiki` →
-reddit.com, `x` → x.com/twitter.com, `bluesky` → bsky.app, `grivio` → griv.io, `discord` → discord.gg/discord.com),
+reddit.com, `x` → x.com/twitter.com, `bluesky` → bsky.app, `youtube` → youtube.com, `grivio` → griv.io, `discord` → discord.gg/discord.com),
 so a typo or look-alike domain is refused. Every change bumps the per-guild registry version (`social_registry`).
 
 **Listing registry.** The existing directory providers (`promotion_providers` + `promotion_listings`) are the listing
@@ -194,7 +194,7 @@ bot) without inventing instructions. Reminders stay off unless the policy is ver
 
 **Managed announcement** (`community_announcements`). `/socials-admin announce` posts the community-expansion
 announcement in #announcements: coordinated embeds (champagne-gold accent, server icon as thumbnail, EPOCH footer,
-publication timestamp) and link buttons only — Reddit, X, Bluesky, Grivio; Wiki, Invite a Friend, Server Listings
+publication timestamp) and link buttons only — Reddit, X, Bluesky, YouTube; Wiki, Invite a Friend, Server Listings
 (→ #bump). It never mentions anyone (`allowedMentions: { parse: [] }`). One active announcement per guild: a second
 `announce` is refused while the first exists, `refresh` edits it in place from the current registry, and
 `announce publish-new:true` is the explicit option for a new post. A deleted message retires its record
@@ -206,6 +206,11 @@ automatically.
 | `/socials-admin announce [publish-new]` · `preview` · `refresh` | admin | Publish, preview privately, update in place |
 | `/socials-admin add` · `edit` · `remove` · `list` | admin | Manage platforms (validated https URLs) |
 | `/listings-admin add` · `edit [clear]` · `remove` · `list` | admin | Manage listings (built-ins are hidden, not deleted) |
+
+Migration 031 adds [The Next Epoch YouTube channel](https://www.youtube.com/@TheNextEpochHQ) and disables the
+legacy Grivio social entry for The Next Epoch guild only. It preserves the separate listing registry,
+other platforms, and the original announcement record. After deployment, use the existing
+`/socials-admin refresh` action to edit the managed announcement in place without pinging members.
 
 ## Setup and initialization
 

@@ -31,7 +31,7 @@ import { ProvisioningService } from '../../src/provisioning/service.js';
 import { requiredLevel } from '../../src/security/authz.js';
 import { nullLogger } from '../../src/services/logger.js';
 import { KeyedMutex } from '../../src/services/retry.js';
-import { readMigrations } from '../../src/database/db.js';
+import { Database, readMigrations } from '../../src/database/db.js';
 import { testEnv } from '../helpers/env.js';
 
 // MOCKED: in-memory SQLite and fake Discord objects only. Example URLs are test fixtures on example
@@ -375,5 +375,70 @@ describe('commands and permissions', () => {
     expect(env.db.pending()).toEqual([]);
     const cols = env.db.all<{ name: string }>("SELECT name FROM pragma_table_info('promotion_listings')");
     expect(cols.map((c) => c.name)).toEqual(expect.arrayContaining(['vote_url', 'description', 'public']));
+  });
+});
+
+describe('The Next Epoch YouTube rollout', () => {
+  const guildId = '1575022906973356113';
+  const channel = 'https://www.youtube.com/@TheNextEpochHQ';
+
+  it('updates only the official guild and preserves other links and listings', () => {
+    const db = new Database(':memory:');
+    try {
+      const migrations = readMigrations();
+      db.migrate(migrations.filter((m) => m.version < 31));
+      const registry = new SocialRegistry(db);
+      platforms(registry);
+      for (const platform of registry.all(G)) registry.add(guildId, platform, ADMIN);
+      const previousVersion = registry.version(guildId);
+      const untouched = registry.all(G);
+      const previous = registry.all(guildId).filter((p) => p.key !== 'grivio');
+      expect(db.migrate(migrations)).toEqual([31]);
+      expect(db.migrate(migrations)).toEqual([]);
+      expect(registry.version(guildId)).toBe(previousVersion + 1);
+      expect(registry.all(G)).toEqual(untouched);
+      expect(registry.all(guildId).filter((p) => !['grivio', 'youtube'].includes(p.key))).toEqual(previous);
+      expect(registry.get(guildId, 'grivio')?.enabled).toBe(false);
+      expect(registry.get(guildId, 'youtube')).toMatchObject({
+        url: channel,
+        category: 'social',
+        enabled: true,
+      });
+
+      const env = testEnv();
+      const view = model(env, { guildId, platforms: registry.all(guildId, { enabledOnly: true }) });
+      const look = new Look(G);
+      for (const payload of [
+        socialsPayload(look, view),
+        expansionAnnouncement(look, view, 1_700_000_000_000),
+      ]) {
+        const json = JSON.stringify(payload);
+        expect(json).toContain(channel);
+        expect(json).not.toMatch(/grivio|griv\.io/i);
+        for (const p of previous) expect(json).toContain(p.url);
+        expect(payload.allowedMentions).toEqual({ parse: [] });
+        expect(embedChars(payload.embeds)).toBeLessThanOrEqual(6000);
+        expect(payload.components[0]?.components[3]).toMatchObject({
+          style: ButtonStyle.Link,
+          url: channel,
+          emoji: { name: '🎬' },
+        });
+      }
+      expect(JSON.stringify(expansionAnnouncement(look, view, 1_700_000_000_000))).toContain(
+        'https://discordservers.com/server/1',
+      );
+    } finally {
+      db.close();
+    }
+  });
+
+  it('restricts manually configured YouTube links to the official host', () => {
+    const { db } = testEnv();
+    const registry = new SocialRegistry(db);
+    const input = { key: 'youtube', name: 'YouTube' };
+    expect(() => registry.add(G, { ...input, url: 'https://youtube.com.example.org/watch' }, ADMIN)).toThrow(
+      /youtube\.com/,
+    );
+    expect(registry.add(G, { ...input, url: channel }, ADMIN).url).toBe(channel);
   });
 });
