@@ -34,6 +34,12 @@
 
 EPOCH never collects passwords, Discord tokens, government identification or biometric data. Completing verification does not prove real-world identity.
 
+## Public artifact analysis
+
+Radar pins public distribution hosts and source paths, checks HTTPS and DNS results at connection time, and enforces the URL policy on every redirect. Its transport forwards only content negotiation and conditional request headers. Archive readers reject path traversal, links, encrypted members and special files. Compressed and unpacked bytes, individual entries, path depth, file count, parser heap and wall time all have independent bounds. The parser uses an empty environment and examines bytes as data.
+
+Radar hashes each download in transit and verifies available registry checksums. Unrecognized formats and partial analysis reduce coverage. Suspected credentials suppress excerpts, disqualify automatic publication and cause the raw artifact to be removed from the cache. Discord receives structured excerpts, and sends have mention parsing disabled except for the explicitly configured opt-in role. SQLite statements bind data, and revision decisions and publication reservations are guild-scoped.
+
 ## Reporting vulnerabilities
 
 Please open a private security advisory on the repository rather than a public issue.

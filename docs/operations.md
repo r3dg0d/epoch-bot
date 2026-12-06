@@ -335,3 +335,9 @@ and reminder state. The usual pre-migration SQLite backup covers these tables.
   resent automatically. Delivery records are retained for up to 90 days after the reminder was due.
 - If partner feed delivery becomes uncertain, receiving staff can reconcile against the original channel using
   the message ID or allow another attempt after confirming that the original post is absent.
+
+## EPOCH Radar on NixOS and Docker
+
+Set `services.epoch.settings.radar.enabled = true;` for a NixOS installation, or `RADAR_ENABLED=true` in the container environment. Both run Radar inside the existing EPOCH process, with the SQLite database and cache on persistent state. The NixOS state directory is normally `/var/lib/epoch`. The Docker image places the cache beside `/data/epoch.db` on the data volume.
+
+Use `epoch-check-radar --list` on NixOS or `node dist/scripts/check-radar.js --list` inside the Docker image to inspect approved source IDs. See [Radar operations](radar.md) for explicit Discord activation, rate limits, incident recovery and the artifact backup boundary.

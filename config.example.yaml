@@ -111,3 +111,18 @@ http:
   userAgent: EPOCH-bot/1.0
   timeoutMs: 20000
   maxResponseBytes: 5000000
+
+# Software intelligence. Server opt-in and publication mode are configured in /radar.
+radar:
+  enabled: false
+  maxConcurrentScans: 2
+  maxArtifactBytes: 32000000
+  maxExtractedBytes: 96000000
+  maxCacheBytes: 512000000
+  artifactRetentionDays: 30
+  evidenceRetentionDays: 365
+  npmIntervalMinutes: 15
+  pypiIntervalMinutes: 30
+  githubIntervalMinutes: 360
+  interpretation: false
+  # sources: [openai-npm, anthropic-npm, genai-npm, openai-pypi, openai-openapi, phi]

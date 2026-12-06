@@ -30,6 +30,7 @@ EPOCH provisions an entire Discord server with one command, verifies new members
 14. [Troubleshooting](#troubleshooting)
 15. [Development](#development)
 16. [Contributing](#contributing)
+17. [EPOCH Radar](#epoch-radar)
 
 Full command reference: **[docs/commands.md](docs/commands.md)** · Architecture: **[docs/architecture.md](docs/architecture.md)** · Security model: **[docs/security.md](docs/security.md)**
 
@@ -203,7 +204,7 @@ docker compose up -d --build
 docker compose logs -f
 ```
 
-The container runs as the unprivileged `node` user with a read-only root filesystem, no capabilities and `no-new-privileges`; data lives in `./data`.
+The container runs as the unprivileged `node` user with a read-only root filesystem, no capabilities and `no-new-privileges`; data lives in `./data`. Radar uses the same volume for SQLite and its private artifact cache. Set `RADAR_ENABLED=true` through the deployment environment or mount a YAML configuration to opt in to scanning. Publication also requires an explicit server configuration.
 
 ### Other Linux / plain Node
 
@@ -374,6 +375,10 @@ Check your sources against the live APIs at any time: `epoch-check-sources` (Nix
 - **Trackers:** 12 longitudinal trackers (AGI, ASI, recursive self-improvement, cellular reprogramming, human longevity trials, senolytics, BCIs, humanoid robotics, lunar infrastructure, Mars, fusion power, quantum error correction). They start empty, are versioned from published milestones, list standing limitations, and never carry completion percentages.
 - **Commands:** `/briefing daily|weekly|monthly|annual|preview|latest|schedule`, `/research query|paper|verify|related`, `/intel topic|search|timeline|compare|watchlist|trending`, `/source status|enable|disable` (plus the existing ones), `/epoch statistics|queue|health|budget|models|corrections`. See [docs/commands.md](docs/commands.md).
 - **Discovery layer:** arXiv, bioRxiv/medRxiv, PubMed, Europe PMC, ClinicalTrials.gov, OpenAlex, Semantic Scholar, Crossref, Hugging Face papers, lab/agency/journal RSS, Mastodon hashtags and Hacker News — free official endpoints, no X/Reddit scraping, no paid APIs.
+
+## EPOCH Radar
+
+Radar compares official public AI software packages, repositories and model metadata, then records reproducible model and capability observations. Discord administrators choose manual, hybrid, confirmed-only, or disabled publication. Hybrid sends qualified Radar Flash alerts and verified confirmations through a persistent delivery queue. See the [Radar guide](docs/radar.md) for opt-in, verification, review and operations.
 
 ## Custom emoji collection
 
