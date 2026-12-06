@@ -1,14 +1,15 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   chmodSync,
   copyFileSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  renameSync,
   rmSync,
   statSync,
-  unlinkSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -20,15 +21,31 @@ import type { ResourceStore } from '../provisioning/store.js';
 
 /** Full consistent SQLite snapshot (owner-only permissions). Keeps the newest `keep` files. */
 export function backupDatabase(db: Database, dir: string, keep = 14): string {
-  mkdirSync(resolve(dir), { recursive: true, mode: 0o700 });
-  const file = join(resolve(dir), `epoch-${new Date().toISOString().replace(/[:.]/g, '-')}.db`);
-  db.backupTo(file);
-  chmodSync(file, 0o600);
-  const files = readdirSync(dir)
-    .filter((f) => /^epoch-.*\.db$/.test(f))
-    .map((f) => ({ f, t: statSync(join(dir, f)).mtimeMs }))
-    .sort((a, b) => b.t - a.t);
-  for (const old of files.slice(keep)) unlinkSync(join(dir, old.f));
+  if (!Number.isSafeInteger(keep) || keep < 1) throw new RangeError('Keep at least one EPOCH backup.');
+  const directory = resolve(dir);
+  mkdirSync(directory, { recursive: true, mode: 0o700 });
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const name = `epoch-${timestamp}-${randomUUID()}.db`;
+  const file = join(directory, name);
+  // Write privately and publish by same-filesystem rename only after VACUUM and chmod succeed.
+  const staging = mkdtempSync(join(directory, '.epoch-backup-'));
+  try {
+    const snapshot = join(staging, 'snapshot.db');
+    db.backupTo(snapshot);
+    chmodSync(snapshot, 0o600);
+    renameSync(snapshot, file);
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
+  }
+  const files = readdirSync(directory, { withFileTypes: true })
+    .filter((entry) => entry.name !== name && entry.isFile() && /^epoch-.*\.db$/.test(entry.name))
+    .flatMap((entry) => {
+      const path = join(directory, entry.name);
+      const stat = lstatSync(path, { throwIfNoEntry: false });
+      return stat?.isFile() ? [{ path, t: stat.mtimeMs }] : [];
+    })
+    .sort((a, b) => b.t - a.t || b.path.localeCompare(a.path));
+  for (const old of files.slice(keep - 1)) rmSync(old.path, { force: true });
   return file;
 }
 
