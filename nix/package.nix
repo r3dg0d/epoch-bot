@@ -21,6 +21,10 @@ buildNpmPackage {
       ../src
       ../scripts
       ../tests
+      # Core's offline tests import these pure Bridge modules and check the shared wire protocol.
+      ../apps/epoch-bridge/src/server/events.ts
+      ../apps/epoch-bridge/src/server/protocol.ts
+      ../apps/epoch-bridge/src/server/publish.ts
       ../migrations
       ../presets
       ../assets/emojis
