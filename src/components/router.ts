@@ -1,3 +1,4 @@
+import { startStaffApplication } from '../commands/staffApplications.js';
 import { radarButton } from '../commands/radar.js';
 import { handleExploreButton, handleExploreSelect } from '../explore/discord.js';
 import { handleSharedButton } from '../features/contextMenus.js';
@@ -71,6 +72,7 @@ const SELECTABLE = {
 export async function handleButton(ctx: AppContext, i: ButtonInteraction<'cached'>): Promise<unknown> {
   const p = parseCustomId(i.customId);
   if (!p) return replyError(ctx, i, 'Unknown control.');
+  if (p.ns === 'staffapply') return startStaffApplication(ctx, i, p);
   if (p.ns === 'radar') return radarButton(ctx, i, p.action, intArg(p, 0));
   if (p.ns === 'explore') return handleExploreButton(ctx, i, p);
   if (p.ns === 'shared') return handleSharedButton(ctx, i, p);

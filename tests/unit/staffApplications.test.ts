@@ -1,0 +1,217 @@
+import {
+  ChannelType,
+  OverwriteType,
+  PermissionFlagsBits as P,
+  type ButtonInteraction,
+  type ChatInputCommandInteraction,
+  type Message,
+} from 'discord.js';
+import { describe, expect, it, vi } from 'vitest';
+import type { AppContext } from '../../src/context.js';
+import {
+  handleStaffApplicationDm,
+  normalizeAnswer,
+  privateOverwrites,
+  QUESTIONS,
+  startStaffApplication,
+  staffApplicationsCommand,
+} from '../../src/commands/staffApplications.js';
+
+const gid = '100000000000000001';
+const owner = '100000000000000002';
+const reviewer = '100000000000000003';
+const bot = '100000000000000004';
+const reviewId = '100000000000000005';
+const allow = new Set([owner, reviewer, bot]);
+const denyAll = { id: gid, type: OverwriteType.Role, allow: 0n, deny: P.ViewChannel };
+const allowReviewer = { id: reviewer, type: OverwriteType.Member, allow: P.ViewChannel, deny: 0n };
+
+describe('private staff applications', () => {
+  it('requires the everyone view denial and rejects any other viewers', () => {
+    expect(privateOverwrites(gid, allow, [denyAll, allowReviewer])).toBe(true);
+    expect(privateOverwrites(gid, allow, [allowReviewer])).toBe(false);
+    expect(privateOverwrites(gid, allow, [denyAll, { ...allowReviewer, type: OverwriteType.Role }])).toBe(
+      false,
+    );
+    expect(privateOverwrites(gid, allow, [denyAll, { ...allowReviewer, id: 'outsider' }])).toBe(false);
+  });
+  it('validates the role and limits answers', () => {
+    expect(normalizeAnswer(0, ' moderator ')).toBe('Moderator');
+    expect(normalizeAnswer(0, 'founder')).toBe('Co-founder');
+    expect(normalizeAnswer(0, 'admin')).toBeNull();
+    expect(normalizeAnswer(1, 'x'.repeat(801))).toBeNull();
+    expect(normalizeAnswer(2, '   ')).toBeNull();
+  });
+  it('asks five questions and sends only after the exact confirmation reply', async () => {
+    const f = fixture('100000000000000101');
+    await f.open();
+    expect(f.userSend.mock.calls[0]?.[0].content).toContain('Question 1');
+    await f.message('ignore unrelated standalone texts', null);
+    expect(f.reviewSend).not.toHaveBeenCalled();
+    await f.message('Founder', 'wrong-message');
+    expect(f.dmSend).not.toHaveBeenCalled();
+    let lastId = 'first';
+    for (const body of [
+      'Founder',
+      'Build constructive discussions.',
+      'I ran a community.',
+      'Weekends.',
+      'Separate and de-escalate. @everyone',
+    ]) {
+      await f.message(body, lastId);
+      lastId = `question-${f.dmSend.mock.calls.length}`;
+    }
+    expect(f.reviewSend).not.toHaveBeenCalled();
+    expect(f.dmSend.mock.calls.at(-1)?.[0].content).toContain('SUBMIT');
+    await f.message('SUBMIT', lastId);
+    expect(f.reviewSend).toHaveBeenCalledTimes(1);
+    const x = f.reviewSend.mock.calls[0]![0];
+    expect(x.allowedMentions).toEqual({ parse: [], repliedUser: false });
+    expect(x.embeds[0]!.data.fields).toHaveLength(QUESTIONS.length);
+    expect(x.embeds[0]!.data.fields[4]!.value).not.toContain('@everyone');
+    expect(f.dmSend.mock.calls.at(-1)?.[0].content).toContain('Application sent');
+    await f.message('SUBMIT', lastId);
+    expect(f.reviewSend).toHaveBeenCalledTimes(1);
+  });
+  it('can cancel a private draft without sending', async () => {
+    const f = fixture('100000000000000102');
+    await f.open();
+    await f.message('CANCEL', 'first');
+    expect(f.reviewSend).not.toHaveBeenCalled();
+    expect(f.dmSend.mock.calls.at(-1)?.[0].content).toContain('Draft discarded');
+  });
+  it('refuses to send if channel privacy changes after the applicant starts', async () => {
+    const f = fixture('100000000000000103');
+    await f.open();
+    let lastId = 'first';
+    for (const body of ['Either', 'Reasons', 'Experience', 'Weekends', 'De-escalate']) {
+      await f.message(body, lastId);
+      lastId = `question-${f.dmSend.mock.calls.length}`;
+    }
+    f.openReviewToEveryone();
+    await f.message('SUBMIT', lastId);
+    expect(f.reviewSend).not.toHaveBeenCalled();
+    expect(f.dmSend.mock.calls.at(-1)?.[0].content).toContain('wasn’t sent');
+  });
+  it('keeps DM failure private and does not create a submission', async () => {
+    const f = fixture('100000000000000104');
+    f.userSend.mockRejectedValueOnce(new Error('DMs closed'));
+    await f.open();
+    expect(f.interaction.editReply).toHaveBeenCalledWith(expect.stringContaining('couldn’t DM'));
+    expect(f.reviewSend).not.toHaveBeenCalled();
+  });
+  it('posts the embed without pings and notifies everyone once in its reply', async () => {
+    const f = fixture('100000000000000105');
+    const reply = vi.fn((_payload: { content: string; allowedMentions: unknown }) =>
+      Promise.resolve({ url: 'ping' }),
+    );
+    const send = vi.fn((_payload: { components: { toJSON: () => unknown }[]; allowedMentions: unknown }) =>
+      Promise.resolve({ url: 'panel', reply }),
+    );
+    const channel = { id: 'announcements', permissionsFor: () => ({ has: () => true }), send };
+    const i = {
+      id: '100000000000000106',
+      user: { id: owner },
+      guild: f.guild,
+      deferReply: vi.fn(),
+      editReply: vi.fn(),
+      options: {
+        getSubcommand: () => 'announce',
+        getChannel: (key: string) => (key === 'channel' ? channel : { id: reviewId }),
+        getUser: () => ({ id: reviewer, bot: false }),
+        getBoolean: () => true,
+      },
+    };
+    await staffApplicationsCommand.execute(
+      f.ctx,
+      i as unknown as ChatInputCommandInteraction<'cached'>,
+      {} as never,
+    );
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]?.[0].allowedMentions).toEqual({ parse: [], repliedUser: false });
+    expect(JSON.stringify(send.mock.calls[0]?.[0].components)).toContain('Apply for staff');
+    expect(reply).toHaveBeenCalledTimes(1);
+    expect(reply.mock.calls[0]?.[0].content).toMatch(/^@everyone /);
+    expect(reply.mock.calls[0]?.[0].allowedMentions).toEqual({ parse: ['everyone'], repliedUser: false });
+  });
+});
+
+function fixture(uid: string) {
+  let visible = false;
+  // Shape of the Discord objects is intentionally reduced to exactly what the handlers use.
+  const reviewSend = vi.fn(
+    (_payload: { embeds: { data: { fields: { value: string }[] } }[]; allowedMentions: unknown }) =>
+      Promise.resolve({ id: 'received' }),
+  );
+  const userSend = vi.fn((_payload: { content: string }) =>
+    Promise.resolve({ id: 'first', channelId: 'dm' }),
+  );
+  const dmSend = vi.fn((_payload: { content: string }) =>
+    Promise.resolve({ id: `question-${dmSend.mock.calls.length}` }),
+  );
+  const review = {
+    type: ChannelType.GuildText,
+    guildId: gid,
+    permissionsFor: () => ({ has: () => true }),
+    permissionOverwrites: {
+      cache: {
+        map: (fn: (o: unknown) => unknown) =>
+          (visible ? [allowReviewer] : [denyAll, allowReviewer]).map((o) =>
+            fn({ ...o, allow: { bitfield: o.allow }, deny: { bitfield: o.deny } }),
+          ),
+      },
+    },
+    send: reviewSend,
+  };
+  const guild = {
+    id: gid,
+    name: 'Fixture',
+    ownerId: owner,
+    channels: { fetch: vi.fn(() => Promise.resolve(review)) },
+    members: { me: { id: bot }, fetch: vi.fn(() => Promise.resolve({ user: { bot: false } })) },
+  };
+  const ctx = {
+    cfg: { branding: { serverName: 'Fixture', colors: { cyan: 123, danger: 1 } } },
+    client: { user: { id: bot }, guilds: { cache: new Map([[gid, guild]]) } },
+    limiter: { hit: () => ({ ok: true }) },
+  } as unknown as AppContext;
+  const interaction = {
+    user: { id: uid, send: userSend },
+    guild,
+    guildId: gid,
+    message: { author: { id: bot } },
+    deferReply: vi.fn(),
+    editReply: vi.fn(),
+  };
+  const open = () =>
+    startStaffApplication(ctx, interaction as unknown as ButtonInteraction<'cached'>, {
+      ns: 'staffapply',
+      action: 'open',
+      args: [reviewId, reviewer, owner],
+    });
+  const message = (content: string, ref: string | null) =>
+    handleStaffApplicationDm(ctx, {
+      id: '100000000000000331',
+      inGuild: () => false,
+      author: { id: uid, bot: false },
+      channelId: 'dm',
+      reference: ref && { messageId: ref },
+      content,
+      attachments: { size: 0 },
+      channel: { isSendable: () => true, send: dmSend },
+    } as unknown as Message);
+  return {
+    ctx,
+    guild,
+    review,
+    open,
+    message,
+    dmSend,
+    userSend,
+    reviewSend,
+    interaction,
+    openReviewToEveryone: () => {
+      visible = true;
+    },
+  };
+}

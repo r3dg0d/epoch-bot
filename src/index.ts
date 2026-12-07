@@ -91,6 +91,7 @@ async function main() {
       GatewayIntentBits.Guilds,
       GatewayIntentBits.GuildMembers, // privileged: join verification and raid detection
       GatewayIntentBits.GuildMessages,
+      GatewayIntentBits.DirectMessages, // staff applications are opt-in and bound to DM replies
       GatewayIntentBits.MessageContent, // privileged: anti-spam / link safety heuristics
       GatewayIntentBits.GuildModeration,
       GatewayIntentBits.GuildExpressions, // emoji deletions keep the emoji registry accurate
@@ -98,7 +99,7 @@ async function main() {
       GatewayIntentBits.GuildInvites, // invite create/delete keeps recruitment attribution accurate
     ],
     // Message partials let EPOCH notice when one of its managed panels is deleted, even if uncached.
-    partials: [Partials.GuildMember, Partials.Message],
+    partials: [Partials.GuildMember, Partials.Message, Partials.Channel],
     makeCache: Options.cacheWithLimits({
       ...Options.DefaultMakeCacheSettings,
       MessageManager: 50,

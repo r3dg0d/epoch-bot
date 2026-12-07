@@ -828,6 +828,15 @@ Admin: manage intelligence sources
 | `/source enable` — Enable a source | admin | `id` (integer) — Source ID (see /source list) |
 | `/source disable` — Disable a source | admin | `id` (integer) — Source ID (see /source list) |
 
+## /staff-applications
+
+[Owner] Preview or post the staff recruitment panel
+
+| Command | Level | Options |
+|---|---|---|
+| `/staff-applications preview` — Privately preview the recruitment embed | owner | — |
+| `/staff-applications announce` — Post an application button and optionally send one everyone reply | owner | `channel` (channel) — Public announcement destination<br>`review` (channel) — Dedicated private founder review channel<br>`reviewer` (user) — Other founder who can see the review channel<br>`notify?` (true/false) — Reply to the embed once with @everyone (default false) |
+
 ## /staff-tools
 
 Check permissions, configure channels and preview planned content
@@ -998,6 +1007,7 @@ Warn a member
 | Confirm / Cancel | /setup, /lockdown enable, /setup restore | only the issuing admin; single-use, expiring |
 | Approve / Reject | review items in staff log channels | moderators (curators for intelligence items) |
 | Read Original Source · View Related Research · Request Detailed Analysis · Discuss Discovery · Save to Research Library · Report Inaccuracy | intelligence announcements | members (rate-limited) |
+| Apply for staff | Recruitment announcement; opens an opt-in DM interview | server members |
 
 
 Radar controls on published cards open evidence and historical revisions, follow the identifier or raise a staff fact-check.

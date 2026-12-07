@@ -1,0 +1,8 @@
+# Staff applications over Discord DMs
+
+1. Create a dedicated private **text channel** for review. Deny `View Channel` to `@everyone`; grant the other founder and EPOCH access directly, not via a shared staff role. The other founder needs **Read Message History** and EPOCH needs **Send Messages** and **Embed Links**. The owner and Discord administrators bypass channel overrides, so this workflow cannot hide applications from existing administrators.
+2. As server owner, run `/staff-applications preview`. It is private and cannot collect responses.
+3. Run `/staff-applications announce channel:#announcements review:#staff-applications reviewer:@other-founder notify:true`. It posts the embed first and sends one actual reply with `@everyone`. Leave `notify` off for a pilot or to avoid pinging. EPOCH preflights the permissions. If the reply could not be confirmed, verify the channel before doing anything else; do not repost the panel.
+4. The member clicks **Apply for staff** and uses Discord's **Reply** on each of five messages. The bot ignores unrelated DMs. They must reply **SUBMIT** to the final question. **CANCEL** discards the in-memory copy; this does not delete their own messages from Discord. Drafts expire after 30 minutes or on restart. If DMs are closed, the member gets a private error.
+5. EPOCH checks membership and the review channel's current permissions again before forwarding answers as one no-ping embed. It does not assign roles, make decisions, or put drafts in the database. Review messages in Discord follow the server's channel retention practices.
+6. To stop new applications, remove the panel button or message. Revoke the bot's access to the review channel if you also need to stop in-progress drafts from being submitted.
