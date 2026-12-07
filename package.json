@@ -47,7 +47,7 @@
     "explore:art": "npm run build && node dist/scripts/generate-explore-art.js"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.14.0",
+    "@anthropic-ai/sdk": "1.17.0",
     "@resvg/resvg-js": "2.6.2",
     "croner": "11.0.1",
     "discord.js": "14.28.1",
@@ -69,7 +69,7 @@
     "@types/yauzl": "3.4.0",
     "eslint": "10.16.0",
     "pino-pretty": "13.2.0",
-    "prettier": "3.10.1",
+    "prettier": "3.10.2",
     "typescript-eslint": "8.74.0",
     "vitest": "5.1.2"
   }
