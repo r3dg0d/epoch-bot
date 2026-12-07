@@ -1,3 +1,4 @@
+import { onMemberWelcome } from '../community/memberWelcome.js';
 import { handleStaffApplicationDm } from '../commands/staffApplications.js';
 import { openReminder } from '../commands/personalTools.js';
 import { commandFeature, featureEnabled } from '../features/permissions.js';
@@ -6,6 +7,7 @@ import type { GuildSettings } from '../configuration/guildSettings.js';
 import {
   GuildScheduledEventStatus,
   MessageFlags,
+  MessageType,
   PermissionFlagsBits,
   type Client,
   type Guild,
@@ -287,6 +289,7 @@ async function fixLinks(ctx: AppContext, m: Message<true>, g: GuildSettings) {
 }
 
 async function onMessage(ctx: AppContext, m: Message) {
+  if (m.type === MessageType.UserJoin) return onMemberWelcome(ctx, m);
   if (!m.inGuild()) {
     await handleStaffApplicationDm(ctx, m).catch(() => undefined); // Never log answers or DM REST payloads.
     return;

@@ -77,6 +77,7 @@ export function canModerate(
 export const COMMAND_LEVELS: Record<string, Level> = {
   setup: 'admin',
   'staff-applications': 'owner',
+  'member-welcomes': 'owner',
   radar: 'admin',
   'radar.server': 'admin',
   'radar.publication-mode': 'admin',

@@ -1,3 +1,4 @@
+import { memberWelcomesCommand } from './memberWelcomes.js';
 import { staffApplicationsCommand } from './staffApplications.js';
 import { radarCommand } from './radar.js';
 import { contextMenus } from '../features/contextMenus.js';
@@ -34,6 +35,7 @@ import { verificationCommand, verifyCommand } from './verification.js';
 export const COMMANDS: Command[] = [
   setupCommand,
   staffApplicationsCommand,
+  memberWelcomesCommand,
   radarCommand,
   emojiCommand,
   ...expressionCommands,
