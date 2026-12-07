@@ -76,6 +76,7 @@ export function canModerate(
 /** Minimum level per command (server-side source of truth; Discord default permissions are only a UI hint). */
 export const COMMAND_LEVELS: Record<string, Level> = {
   setup: 'admin',
+  'staff-applications': 'owner',
   radar: 'admin',
   'radar.server': 'admin',
   'radar.publication-mode': 'admin',

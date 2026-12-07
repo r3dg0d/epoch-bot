@@ -1,3 +1,4 @@
+import { handleStaffApplicationDm } from '../commands/staffApplications.js';
 import { openReminder } from '../commands/personalTools.js';
 import { commandFeature, featureEnabled } from '../features/permissions.js';
 import { FixReplies, fixXLinks } from '../services/linkFixer.js';
@@ -286,6 +287,10 @@ async function fixLinks(ctx: AppContext, m: Message<true>, g: GuildSettings) {
 }
 
 async function onMessage(ctx: AppContext, m: Message) {
+  if (!m.inGuild()) {
+    await handleStaffApplicationDm(ctx, m).catch(() => undefined); // Never log answers or DM REST payloads.
+    return;
+  }
   // EPOCH Bridge: signed events posted by its webhook into the private ingest channel.
   if (m.inGuild() && m.webhookId && ctx.community.isBridgeMessage(m)) {
     await ctx.community.onBridgeMessage({
