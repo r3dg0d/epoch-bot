@@ -139,7 +139,13 @@ export function researcherLine(r: {
 
 export interface IntelDelivery {
   staff(guild: string, channel: string, embed: EmbedBuilder, pub: PublicationRow): Promise<string>;
-  publish(guild: string, channel: string, embed: EmbedBuilder, codename: CodenameRow): Promise<string>;
+  publish(
+    guild: string,
+    channel: string,
+    embed: EmbedBuilder,
+    codename: CodenameRow,
+    roles?: string[],
+  ): Promise<string>;
 }
 
 export class DiscordIntelDelivery implements IntelDelivery {
@@ -165,13 +171,21 @@ export class DiscordIntelDelivery implements IntelDelivery {
     ).id;
   }
 
-  async publish(guild: string, channel: string, embed: EmbedBuilder, codename: CodenameRow) {
+  async publish(
+    guild: string,
+    channel: string,
+    embed: EmbedBuilder,
+    codename: CodenameRow,
+    roles: string[] = [],
+  ) {
     const target = await this.channel(guild, channel);
     return (
       await target.send({
+        ...(roles.length ? { content: roles.map((id) => `<@&${id}>`).join(' ') } : {}),
         embeds: [embed],
         components: publicComponents(codename),
-        allowedMentions: { parse: [] },
+        // Only the opted-in Radar role can be pinged; never @everyone or users.
+        allowedMentions: { parse: [], roles },
       })
     ).id;
   }
@@ -187,6 +201,8 @@ export class IntelPublisher {
       channel: (guild: string) => string | undefined;
       present?: (guild: string) => boolean;
       reviews?: ReviewQueue;
+      /** The opt-in Radar Discoveries role to ping on publication, when the server has notifications on. */
+      role?: (guild: string) => string | undefined;
     },
   ) {}
 
@@ -253,11 +269,13 @@ export class IntelPublisher {
         continue;
       }
       try {
+        const role = this.opts.role?.(pub.guild_id);
         const id = await this.delivery.publish(
           pub.guild_id,
           channel,
           codenameEmbed(this.cfg, this.repo, c),
           c,
+          role ? [role] : [],
         );
         this.repo.markSent(pub.id, id, true);
       } catch {
