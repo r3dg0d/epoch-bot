@@ -95,8 +95,8 @@ beforeAll(() => {
 
 describe('collection', () => {
   it('has the full specified collection with valid, unique Discord names', () => {
-    expect(STATIC_EMOJIS).toHaveLength(126);
-    expect(ANIMATED_EMOJIS).toHaveLength(10);
+    expect(STATIC_EMOJIS).toHaveLength(132);
+    expect(ANIMATED_EMOJIS).toHaveLength(61);
     const names = COLLECTION.map((d) => d.name);
     expect(new Set(names).size).toBe(names.length);
     for (const n of names) expect(validateName(n)).toBeNull();
@@ -276,8 +276,8 @@ describe('presets and capacity', () => {
     expect(ESSENTIAL).toHaveLength(25);
     expect(STANDARD).toHaveLength(50);
     for (const n of STANDARD) expect(BY_NAME.get(n)?.animated, n).toBe(false);
-    expect(presetMembers('complete').static).toHaveLength(126);
-    expect(presetMembers('complete').animated).toHaveLength(10);
+    expect(presetMembers('complete').static).toHaveLength(132);
+    expect(presetMembers('complete').animated).toHaveLength(61);
     expect(
       ranked()
         .static.slice(0, 3)
@@ -297,7 +297,7 @@ describe('presets and capacity', () => {
   it('recommends the largest preset for the available capacity', () => {
     const none = new Set<string>();
     expect(recommend({ static: 250, animated: 250 }, none)).toMatchObject({ preset: 'complete', fits: true });
-    // Unboosted, empty: Standard fits exactly; Complete prioritised adds the 10 animated too.
+    // Unboosted, empty: Standard fits exactly; Complete prioritised adds 50 animated too.
     expect(recommend({ static: 50, animated: 50 }, none)).toMatchObject({ preset: 'complete', fits: false });
     expect(recommend({ static: 50, animated: 0 }, none)).toMatchObject({ preset: 'standard', fits: true });
     expect(recommend({ static: 30, animated: 0 }, none)).toMatchObject({ preset: 'essential', fits: true });
@@ -371,8 +371,9 @@ describe('installation', () => {
         .static.slice(0, 10)
         .map((d) => d.name),
     );
-    expect(plan.steps.filter((s) => s.animated)).toHaveLength(10);
-    expect(plan.skipped.filter((s) => s.reason === 'capacity')).toHaveLength(116);
+    expect(plan.steps.filter((s) => s.animated)).toHaveLength(50);
+    // 122 static and 11 animated do not fit the 50 + 50 unboosted slots.
+    expect(plan.skipped.filter((s) => s.reason === 'capacity')).toHaveLength(133);
   });
 
   it('stops uploading a kind when Discord reports the server is full', async () => {

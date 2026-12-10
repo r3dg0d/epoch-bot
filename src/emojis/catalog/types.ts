@@ -9,6 +9,7 @@ export const CATEGORIES = [
   'science',
   'reactions',
   'ein',
+  'mascot',
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
