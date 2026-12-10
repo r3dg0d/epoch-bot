@@ -138,7 +138,7 @@ The Next Epoch custom emoji collection
 | `/emoji preview` — Show the installation plan and the contact sheet, without changing anything | admin | `preset?` (text: essential \| standard \| complete) — Preset to preview<br>`target?` (text: server \| bot) — Server emojis (members can use them) or EPOCH’s own application emojis (bot messages only) |
 | `/emoji install` — Install a preset or specific emojis | admin | `preset?` (text: essential \| standard \| complete) — Preset<br>`names?` (text) — Comma-separated emoji names (instead of a preset)<br>`target?` (text: server \| bot) — Server emojis (members can use them) or EPOCH’s own application emojis (bot messages only) |
 | `/emoji sync` — Reconcile with Discord and update EPOCH emojis whose artwork changed | admin | `target?` (text: server \| bot) — Server emojis (members can use them) or EPOCH’s own application emojis (bot messages only) |
-| `/emoji list` — List the collection and what is installed | member | `category?` (text: branding \| intelligence \| transhumanism \| transcendence \| philosophy \| science \| reactions \| ein \| animated) — Category |
+| `/emoji list` — List the collection and what is installed | member | `category?` (text: branding \| intelligence \| transhumanism \| transcendence \| philosophy \| science \| reactions \| ein \| mascot \| animated) — Category |
 | `/emoji status` — Capacity, installed emojis, drift and the last run | moderator | `target?` (text: server \| bot) — Server emojis (members can use them) or EPOCH’s own application emojis (bot messages only) |
 | `/emoji remove` — Remove emojis EPOCH installed (never touches other emojis) | admin | `names` (text) — Comma-separated names, or "all" for every EPOCH-installed emoji<br>`target?` (text: server \| bot) — Server emojis (members can use them) or EPOCH’s own application emojis (bot messages only) |
 | `/emoji regenerate` — Re-render the collection from source and verify the packaged assets | admin | — |
@@ -430,6 +430,17 @@ Server-wide raid lockdown (reversible)
 | `/lockdown enable` — Lock all community channels | admin | `reason` (text) — Reason (recorded in the case) |
 | `/lockdown disable` — Restore pre-lockdown permissions | admin | — |
 | `/lockdown status` — Show lockdown status | admin | — |
+
+## /member-welcomes
+
+Manage the new-member sticker greetings
+
+| Command | Level | Options |
+|---|---|---|
+| `/member-welcomes enable` — Welcome new members in the server’s system messages channel | owner | — |
+| `/member-welcomes disable` — Pause automated welcomes | owner | — |
+| `/member-welcomes status` — Show the welcome channel and readiness | owner | — |
+| `/member-welcomes preview` — Privately preview a welcome using a fictional member | owner | — |
 
 ## /my-data
 
@@ -739,11 +750,11 @@ Moderator review queue
 
 ## /search
 
-Search Wikipedia, SearXNG, and X in parallel
+Research a question: plans searches, reads sources and answers with citations
 
 | Command | Level | Options |
 |---|---|---|
-| `/search` | member | `query` (text) — Topic or keywords to look up |
+| `/search` | member | `query` (text) — A question, topic or comparison to research<br>`mode?` (text: smart \| quick \| deep) — Smart (default) decides how deep to go |
 
 ## /setup
 
@@ -1016,7 +1027,4 @@ Warn a member
 | Confirm / Cancel | /setup, /lockdown enable, /setup restore | only the issuing admin; single-use, expiring |
 | Approve / Reject | review items in staff log channels | moderators (curators for intelligence items) |
 | Read Original Source · View Related Research · Request Detailed Analysis · Discuss Discovery · Save to Research Library · Report Inaccuracy | intelligence announcements | members (rate-limited) |
-| Apply for staff | Recruitment announcement; opens an opt-in DM interview | server members |
 
-
-Radar controls on published cards open evidence and historical revisions, follow the identifier or raise a staff fact-check.

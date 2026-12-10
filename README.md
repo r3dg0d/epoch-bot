@@ -340,11 +340,23 @@ EPOCH gathers context, each part switchable per server with `/config si`:
 - **Public X posts** are available through optional Xearch for recent developments, questions about an X account,
   and links to individual posts. Cited as `[X1]`. The Research watchlist and forecast checks also use Xearch.
   See [search and monitoring setup](docs/operations.md#xearch-and-searxng).
-- **Direct search** (`/search query:brain computer interface`) queries Wikipedia, SearXNG, and X in parallel.
-  Results are private and grouped by source. Select a source, then use **Previous** and **Next** to browse up to
-  16 results from that search. Each source keeps its page as you switch tabs. Results expire after ten minutes.
-  **Save a result to server knowledge** keeps its public excerpt and original link. Future `/ask` answers can
-  find it in the searchable knowledge base and cite it as `[KB-n]`. Only selected excerpts are saved.
+- **Research search** (`/search query:… mode:smart|quick|deep`). Results are private to the member.
+  - **Smart** (default) answers simple lookups directly (Wikipedia, SearXNG/Brave and X in parallel, plus a short
+    cited answer) and *researches* complex requests: comparisons, multi-part questions and long requests.
+  - **Research** means a model plans the request into targeted subqueries (strict JSON schema, sanitised and
+    grounded in the member's own words, with a model-free fallback). Each subquery goes only to the providers
+    that suit it: Wikipedia for background, the web for official docs, manuals, papers and news, X for community
+    opinion. Searches run in parallel with timeouts and retries. Off-topic results are filtered out, the most
+    relevant pages are read (robots.txt respected, SSRF-safe), and EPOCH writes an answer whose `[S1]` citations
+    are checked against what it actually retrieved.
+  - **Deep** reads more pages and runs one bounded round of follow-up searches for criteria the evidence does not
+    cover. **Quick** never calls a model.
+  - The reply updates in place while it works, then offers **Answer**, **Sources**, **Search plan** and
+    **Research deeper**, alongside the original Wikipedia / SearXNG / X tabs with **Previous** and **Next**.
+  - **Save a result to server knowledge** keeps a public excerpt and its link for future `[KB-n]` citations.
+  - Limits and budgets are in `si.search` (subqueries, concurrency, timeouts, pages read, follow-ups, cache, and
+    per-member, deep and per-server hourly limits). Planning and synthesis use the configured SI routes with
+    `requireZeroCost`, so they never add paid model spend.
 
 EPOCH lists only the sources an answer actually cites, with their real links, so a citation cannot point to a made-up
 source. Long answers are split across several messages instead of being cut off, and an answer that reaches the token

@@ -77,6 +77,20 @@ si:
     # searxngUrl: https://searx.example.org
     # searxngAllowPrivate: true # only for the host-configured instance
     results: 4
+  search: # /search research pipeline (defaults shown)
+    maxSubqueries: 6 # smart mode
+    deepMaxSubqueries: 10
+    concurrency: 4
+    providerTimeoutMs: 10000
+    timeoutMs: 45000 # whole request, smart mode
+    deepTimeoutMs: 90000
+    evidencePages: 3 # pages read per research request
+    deepEvidencePages: 6
+    followUpQueries: 3 # deep mode only, one round
+    cacheMinutes: 15
+    perUserPerHour: 10 # planned research per member
+    deepPerUserPerHour: 4
+    guildPerHour: 60
 
 # Optional public X search, shared by the assistant, Research, and forecast checker.
 xearch:
