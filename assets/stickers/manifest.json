@@ -10,14 +10,8 @@
     "size": 320,
     "maxBytes": 524288,
     "maxAnimatedMs": 5000,
-    "name": [
-      2,
-      30
-    ],
-    "description": [
-      2,
-      100
-    ],
+    "name": [2, 30],
+    "description": [2, 100],
     "tagsMax": 200
   },
   "stickers": [

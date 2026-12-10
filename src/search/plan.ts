@@ -36,17 +36,16 @@ const PROVIDER_WORDS: [RegExp, SearchProvider][] = [
 ];
 /** Small local models drop or rename fields: recover providers from the stated purpose, names from objects. */
 const providersField = z.preprocess(
-  (v) => (Array.isArray(v) ? v.map((x) => (typeof x === 'string' ? x.toLowerCase().trim() : x)) : v),
+  (v: unknown): unknown =>
+    Array.isArray(v) ? v.map((x: unknown) => (typeof x === 'string' ? x.toLowerCase().trim() : x)) : v,
   z
     .array(z.enum(['wikipedia', 'web', 'x']))
     .min(1)
     .max(3),
 );
 const nameList = z.preprocess(
-  (v) =>
-    Array.isArray(v)
-      ? v.map((x) => (x && typeof x === 'object' && 'name' in x ? (x as { name: unknown }).name : x))
-      : v,
+  (v: unknown): unknown =>
+    Array.isArray(v) ? v.map((x: unknown) => (x && typeof x === 'object' && 'name' in x ? x.name : x)) : v,
   z.array(text(80)).max(6).default([]),
 );
 const queryItem = z.preprocess(

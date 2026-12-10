@@ -75,6 +75,12 @@ export const ESSENTIAL: Record<ExpressionKind, string[]> = {
     'v-citation-needed',
     'robot-laugh',
     'v-accelerate',
+    // Kairo, the mascot, takes the slots unlocked at boost level 1.
+    'kairo-hello',
+    'kairo-yay',
+    'kairo-hmm',
+    'kairo-uh-oh',
+    'kairo-spark',
     'v-welcome',
     'v-its-over',
     'acceleration-boost',

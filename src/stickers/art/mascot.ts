@@ -11,7 +11,7 @@ import { caption } from './scene.js';
 const frameOf = (name: string) => {
   const d = mascotAnimated.find((a) => a.name === name);
   if (!d) throw new Error(`unknown Kairo animation ${name}`);
-  return d.drawFrame;
+  return (t: number) => d.drawFrame(t);
 };
 
 /** Kairo frame scaled into the upper part of the sticker, leaving room for the caption. */
@@ -41,7 +41,10 @@ const sticker = (
     delayMs: 70,
     loop: true,
     frame: (t) => ({
-      layers: [...place(draw(t)), caption(words, 128, 230, { maxW: 228, maxSize: 30, color: C.ivory, spacing: 0.04 })],
+      layers: [
+        ...place(draw(t)),
+        caption(words, 128, 230, { maxW: 228, maxSize: 30, color: C.ivory, spacing: 0.04 }),
+      ],
     }),
   };
 };
