@@ -33,6 +33,8 @@ import { CaseStore } from './moderation/cases.js';
 import { ReviewQueue } from './moderation/reviewQueue.js';
 import { ProvisioningService } from './provisioning/service.js';
 import { ResearchRepository } from './research/repository.js';
+import { checkForecastsOnX } from './forecast/xChecks.js';
+import { Xearch } from './integrations/xearch.js';
 import { IntelligenceService } from './research/service.js';
 import { RateLimiter } from './security/rateLimit.js';
 import { ActionTokens } from './security/tokens.js';
@@ -153,6 +155,7 @@ async function main() {
   }
   const research = new ResearchRepository(db);
   const publisher = new DiscordPublisher(client, cfg);
+  const xearch = cfg.xearch.command ? new Xearch(cfg.xearch) : undefined;
   const intelligence = new IntelligenceService(
     cfg,
     settings,
@@ -161,6 +164,8 @@ async function main() {
     publisher,
     log.child({ module: 'ein' }),
     research,
+    undefined,
+    xearch,
   );
   const scheduler = new Scheduler(db, log.child({ module: 'scheduler' }));
   const engagement = new EngagementService(db);
@@ -236,6 +241,7 @@ async function main() {
     research,
     radar,
     intelligence,
+    ...(xearch ? { xearch } : {}),
     scheduler,
     engagement,
     emoji: { registry: emojiRegistry, assets: emojiAssets },
@@ -346,6 +352,11 @@ async function main() {
   });
   scheduler.register('forecasts:sync', () => syncForecastCards(ctx), true);
   scheduler.register('forecasts:evidence', () => deliverForecastEvidence(ctx));
+  scheduler.register('forecasts:x-checks', async () => {
+    if (!xearch || !cfg.xearch.forecastChecks) return;
+    const added = await checkForecastsOnX(db, xearch, [...client.guilds.cache.keys()]);
+    if (added) log.info({ added }, 'forecast X leads added');
+  });
   scheduler.register('observatory:digests', () => deliverObservatoryDigests(ctx));
   scheduler.register('explore:weekly', async (_guildId, at) => {
     for (const g of client.guilds.cache.values())
@@ -402,6 +413,8 @@ async function main() {
     scheduler.ensure('global', 'tools:roundup', '0 18 * * 1', 'UTC');
     scheduler.ensure('global', 'forecasts:sync', '* * * * *', 'UTC');
     scheduler.ensure('global', 'forecasts:evidence', '* * * * *', 'UTC');
+    if (xearch && cfg.xearch.forecastChecks)
+      scheduler.ensure('global', 'forecasts:x-checks', '*/10 * * * *', 'UTC');
     scheduler.ensure('global', 'observatory:digests', '*/10 * * * *', 'UTC');
     scheduler.ensure('global', 'explore:weekly', '0 16 * * 1', 'UTC');
     scheduler.ensure('global', 'explore:reveal', '5 * * * *', 'UTC');
@@ -493,6 +506,7 @@ async function main() {
       log.warn({ signal }, 'shutdown drain timed out; unfinished work will recover at startup');
       process.exit(1);
     }, 20_000);
+    xearch?.stop();
     await Promise.allSettled([scheduler.stop(), intelligence.stop(), radar.stop(), work.stop()]);
     await client.destroy().catch(() => undefined);
     await restAgent.destroy().catch(() => undefined);

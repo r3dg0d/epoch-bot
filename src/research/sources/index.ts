@@ -10,6 +10,7 @@ import {
 } from './scholarly.js';
 import { hackerNewsAdapter, hfPapersAdapter } from './social.js';
 import type { SourceAdapter } from './types.js';
+import { xAccountAdapter } from './x.js';
 import { searxngAdapter, webpageAdapter } from './web.js';
 
 export const ADAPTERS: Record<string, SourceAdapter> = Object.fromEntries(
@@ -28,6 +29,7 @@ export const ADAPTERS: Record<string, SourceAdapter> = Object.fromEntries(
     searxngAdapter,
     hackerNewsAdapter,
     hfPapersAdapter,
+    xAccountAdapter,
   ].map((a) => [a.kind, a]),
 );
 

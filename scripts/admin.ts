@@ -1,3 +1,4 @@
+import { syncTrialDetentionAccess } from '../src/moderation/detention.js';
 /**
  * epoch-admin — operator CLI for the running deployment. Uses the bot's own services, database and
  * configuration, so every action is the same code path as the slash commands and is written to the
@@ -184,18 +185,22 @@ try {
     case 'repair': {
       const { plan, desired } = await provisioning.prepare(gw, { mode: 'repair' });
       console.log(summarizePlan(plan));
-      if (!plan.steps.length || !YES) {
+      if (!YES) {
         if (plan.steps.length) console.log('\nPlan only. Re-run with --yes to apply.');
         break;
       }
       if (plan.blockers.length) throw new Error('Blockers present; not applying.');
-      const report = await provisioning.apply(gw, plan, desired, ACTOR);
+      const report = plan.steps.length ? await provisioning.apply(gw, plan, desired, ACTOR) : null;
+      if (report?.status === 'completed' || !report) {
+        if (await syncTrialDetentionAccess(provisioning.store, guild))
+          console.log('Verified trial co-founder access to #detention.');
+      }
       const { plan: after } = await provisioning.prepare(gw, { mode: 'repair' });
-      audit(guildId, 'setup.repair', { steps: plan.steps.length, status: report.status });
+      audit(guildId, 'setup.repair', { steps: plan.steps.length, status: report?.status ?? 'completed' });
       console.log(
-        `\n${report.status} · ${JSON.stringify(report.counts)} · remaining drift ${after.steps.length}`,
+        `\n${report?.status ?? 'completed'} · ${JSON.stringify(report?.counts ?? {})} · remaining drift ${after.steps.length}`,
       );
-      if (report.status !== 'completed') code = 1;
+      if (report && report.status !== 'completed') code = 1;
       break;
     }
     case 'init': {

@@ -30,7 +30,7 @@ import { handleContextMenu } from '../features/contextMenus.js';
 import type { AppContext } from '../context.js';
 import { describeFinding } from '../moderation/antispam.js';
 import { recordCase, reviewButtons } from '../moderation/actions.js';
-import { atLeast, requiredLevel } from '../security/authz.js';
+import { atLeast, canUseLimitedModeration, requiredLevel } from '../security/authz.js';
 import type { WorkDrain } from '../services/drain.js';
 import { field, relTime, sanitizeInline, truncate } from '../services/embeds.js';
 
@@ -160,8 +160,18 @@ async function onInteraction(ctx: AppContext, i: Interaction) {
           (i.commandName === 'question-queue' && (sub === 'mark' || sub === 'accept' || sub === 'reopen')) ||
           (i.commandName === 'event-recap' && sub === 'post'));
       const who = needed !== 'member' || usesStaffAccess ? await freshActor(ctx, i) : actor;
-      if (!atLeast(who.level, needed))
+      const limitedModeration = canUseLimitedModeration(who.actor, i.commandName);
+      if (!atLeast(who.level, needed) && !limitedModeration)
         return void (await replyError(ctx, i, `This requires **${needed}** access.`));
+      if (
+        limitedModeration &&
+        !ctx.limiter.hit(`limited-moderation:${i.guildId}:${i.user.id}`, 5, 600_000).ok
+      )
+        return void (await replyError(
+          ctx,
+          i,
+          'Limited staff can take up to five moderation actions per ten minutes.',
+        ));
       const community = ctx.settings.get(i.guildId).community;
       if (community.commands.restrict && !atLeast(who.level, 'moderator')) {
         const target = redirectFor(

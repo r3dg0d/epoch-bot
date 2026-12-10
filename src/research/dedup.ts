@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { xStatusId } from '../integrations/xearch.js';
 import type { RawItem } from './sources/types.js';
 import { canonicalUrl, normalizeDoi, normalizeTitle } from './sources/text.js';
 
@@ -6,7 +7,14 @@ import { canonicalUrl, normalizeDoi, normalizeTitle } from './sources/text.js';
 export function dedupKeys(item: RawItem): { primary: string; titleKey: string } {
   const doi = normalizeDoi(item.doi);
   const arxiv = /arxiv\.org\/abs\/(\d{4}\.\d{4,5})/i.exec(item.url)?.[1];
-  const primary = doi ? `doi:${doi}` : arxiv ? `arxiv:${arxiv}` : `url:${canonicalUrl(item.url)}`;
+  const xId = item.sourceType === 'social' ? xStatusId(item.url) : undefined;
+  const primary = doi
+    ? `doi:${doi}`
+    : arxiv
+      ? `arxiv:${arxiv}`
+      : xId
+        ? `x:${xId}`
+        : `url:${canonicalUrl(item.url)}`;
   const titleKey =
     'title:' + createHash('sha256').update(normalizeTitle(item.title)).digest('hex').slice(0, 24);
   return { primary, titleKey };

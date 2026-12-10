@@ -1,7 +1,9 @@
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import type { Guild } from 'discord.js';
+import { DiscordGuildGateway } from '../../src/discord/guildGateway.js';
+import { describe, expect, it, vi } from 'vitest';
 import { BUILTIN_PROVIDERS } from '../../src/community/providers.js';
 import {
   BSKY_LIMIT,
@@ -330,4 +332,18 @@ describe('Bluesky credential storage', () => {
     expect(after.endsWith('BLUESKY_APP_PASSWORD=aaaa-bbbb-cccc-dddd\n')).toBe(true);
     expect(() => mergeEnv('', { BLUESKY_HANDLE: 'a\nINJECTED=1' })).toThrow();
   });
+});
+
+it('sends only editable roles to Discord when applying a hierarchy plan', async () => {
+  const setPositions = vi.fn().mockResolvedValue(undefined);
+  const cache = new Map([
+    ['integration', { editable: false }],
+    ['trial', { editable: true }],
+  ]);
+  const gateway = new DiscordGuildGateway({ roles: { cache, setPositions } } as unknown as Guild);
+  await gateway.setRolePositions([
+    { id: 'integration', position: 5 },
+    { id: 'trial', position: 4 },
+  ]);
+  expect(setPositions).toHaveBeenCalledWith([{ role: 'trial', position: 4 }]);
 });

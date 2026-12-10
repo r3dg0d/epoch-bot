@@ -1,4 +1,6 @@
 import type { Database } from '../database/db.js';
+import { xHandle } from '../integrations/xearch.js';
+import { X_SOURCE_KIND } from './sources/x.js';
 import { parseJson } from '../database/db.js';
 import { relatedResearch } from './related.js';
 import type { SourceRow } from './sources/types.js';
@@ -186,6 +188,17 @@ export class ResearchRepository {
 
   // ── Sources ───────────────────────────────────────────────────────────
   addSource(guildId: string, s: DefaultSource & { intervalMinutes?: number }): boolean {
+    const query = s.kind === X_SOURCE_KIND ? xHandle(s.query ?? '') : s.query;
+    if (
+      s.kind === X_SOURCE_KIND &&
+      (!query ||
+        this.db.get('SELECT 1 FROM ein_sources WHERE guild_id = ? AND kind = ? AND query = ?', [
+          guildId,
+          X_SOURCE_KIND,
+          query,
+        ]))
+    )
+      return false;
     return (
       this.db.run(
         `INSERT OR IGNORE INTO ein_sources (guild_id, name, kind, url, query, config, tier, priority, credibility, interval_minutes, next_poll_at, created_at)
@@ -195,7 +208,7 @@ export class ResearchRepository {
           s.name,
           s.kind,
           s.url ?? null,
-          s.query ?? null,
+          query ?? null,
           JSON.stringify(s.config ?? {}),
           s.tier,
           s.priority,
@@ -252,10 +265,11 @@ export class ResearchRepository {
     return this.db.run('DELETE FROM ein_sources WHERE guild_id = ? AND id = ?', [guildId, id]).changes === 1;
   }
 
-  dueSources(now: number) {
+  dueSources(now: number, xAccounts = false) {
     return this.db.all<SourceRow & { consecutive_failures: number }>(
-      'SELECT * FROM ein_sources WHERE enabled = 1 AND next_poll_at <= ? ORDER BY priority DESC LIMIT 10',
-      [now],
+      `SELECT * FROM ein_sources WHERE enabled = 1 AND next_poll_at <= ? AND kind ${xAccounts ? '=' : '!='} ?
+       ORDER BY ${xAccounts ? 'next_poll_at, priority DESC, id' : 'priority DESC, next_poll_at, id'}`,
+      [now, X_SOURCE_KIND],
     );
   }
 
@@ -294,7 +308,8 @@ export class ResearchRepository {
 
   recentTitles(guildId: string, sinceMs: number): Array<{ id: number; title: string }> {
     return this.db.all(
-      "SELECT id, title FROM ein_items WHERE guild_id = ? AND created_at > ? AND status NOT IN ('irrelevant', 'duplicate') ORDER BY id DESC LIMIT 3000",
+      `SELECT id, title FROM ein_items WHERE guild_id = ? AND created_at > ? AND status NOT IN ('irrelevant', 'duplicate')
+         AND NOT (source_type = 'social' AND url LIKE 'https://x.com/%/status/%') ORDER BY id DESC LIMIT 3000`,
       [guildId, sinceMs],
     );
   }

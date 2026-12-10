@@ -12,6 +12,7 @@ import { CID } from '../components/ids.js';
 import type { AppContext } from '../context.js';
 import { atLeast } from '../security/authz.js';
 import { absTime, field, relTime, sanitizeInline, truncate } from '../services/embeds.js';
+import { forecastXLeads } from './xChecks.js';
 import type { ForecastEvidence } from './community.js';
 import { evidenceLine, sourceAddress } from './communityViews.js';
 
@@ -26,10 +27,10 @@ export function resolutionInboxView(ctx: AppContext, guildId: string, page: numb
     visible
       .map((q) => {
         const newer = q.newer_evidence;
-        return `**#${q.id} · ${truncate(sanitizeInline(q.title), 120)}**\nClosed ${relTime(q.close_at)} · ${newer} evidence link${newer === 1 ? '' : 's'} since closing`;
+        return `**#${q.id} · ${truncate(sanitizeInline(q.title), 120)}**\n${q.status === 'closed' ? `Closed ${relTime(q.close_at)} · ${newer} evidence link${newer === 1 ? '' : 's'} since closing` : `Closes ${relTime(q.close_at)}`}${q.x_leads ? ` · ${q.x_leads} X lead${q.x_leads === 1 ? '' : 's'}` : ''}`;
       })
       .join('\n\n') ||
-      (page === 1 ? 'No closed forecasts are awaiting a ruling.' : 'No forecasts on this page.'),
+      (page === 1 ? 'No closed forecasts or open forecasts with X leads.' : 'No forecasts on this page.'),
   );
   embed.setFooter({
     text:
@@ -58,7 +59,8 @@ export function resolutionInboxView(ctx: AppContext, guildId: string, page: numb
 export function reviewResolution(ctx: AppContext, i: RepliableInteraction<'cached'>, id: number, page = 1) {
   const q = ctx.forecasts.get(id);
   if (!q || q.guild_id !== i.guildId) return replyError(ctx, i, 'Unknown forecast question.');
-  if (q.status !== 'closed') return replyError(ctx, i, 'This forecast is no longer awaiting resolution.');
+  if (q.status !== 'closed' && q.status !== 'open')
+    return replyError(ctx, i, 'This forecast is no longer awaiting resolution.');
 
   const embed = ok(ctx, `Resolve forecast #${q.id}`, sanitizeInline(q.title));
   field(embed, 'Original resolution criteria', sanitizeInline(q.criteria));
@@ -69,7 +71,7 @@ export function reviewResolution(ctx: AppContext, i: RepliableInteraction<'cache
       ? sourceAddress(q.criteria_source)
       : 'No separate reference was recorded. Check the original criteria.',
   );
-  field(embed, 'Closed', absTime(q.close_at), true);
+  field(embed, q.status === 'closed' ? 'Closed' : 'Closes', absTime(q.close_at), true);
 
   const addEvidence = (title: string, item: ForecastEvidence) =>
     field(
@@ -80,8 +82,19 @@ export function reviewResolution(ctx: AppContext, i: RepliableInteraction<'cache
   const recent = ctx.forecastCommunity.evidence(i.guildId, id, 3, 'after-close', (page - 1) * 2);
   const earlier = page === 1 ? ctx.forecastCommunity.evidence(i.guildId, id, 2, 'before-close') : [];
   if (recent.length) for (const item of recent.slice(0, 2)) addEvidence('Evidence since closing', item);
-  else field(embed, 'Evidence since closing', page === 1 ? 'None linked yet.' : 'No evidence on this page.');
+  else if (q.status === 'closed')
+    field(embed, 'Evidence since closing', page === 1 ? 'None linked yet.' : 'No evidence on this page.');
   for (const item of earlier) addEvidence('Recent evidence before closing', item);
+
+  if (page === 1) {
+    for (const lead of forecastXLeads(ctx.db, i.guildId, q.id)) {
+      field(
+        embed,
+        lead.designated ? 'X post from the designated source' : 'Possible evidence from X',
+        `[@${lead.handle} · ${new Date(lead.published_at).toISOString().slice(0, 10)}](<${lead.url}>)\n${truncate(sanitizeInline(lead.excerpt), 200)}`,
+      );
+    }
+  }
 
   const target = q.thread_id ?? (q.channel_id && q.message_id ? `${q.channel_id}/${q.message_id}` : null);
   if (target)

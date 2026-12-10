@@ -44,7 +44,8 @@
     "stickers:generate": "npm run build && node dist/scripts/generate-stickers.js",
     "stickers:check": "node dist/scripts/generate-stickers.js --check",
     "expressions:gallery": "npm run build && node dist/scripts/generate-expression-gallery.js",
-    "explore:art": "npm run build && node dist/scripts/generate-explore-art.js"
+    "explore:art": "npm run build && node dist/scripts/generate-explore-art.js",
+    "mascot:generate": "npm run build && node dist/scripts/generate-mascot.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.14.0",

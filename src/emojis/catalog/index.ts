@@ -2,6 +2,7 @@ import { animated } from './animated.js';
 import { branding } from './branding.js';
 import { ein } from './ein.js';
 import { intelligence } from './intelligence.js';
+import { mascotAnimated, mascotStatic } from './mascot.js';
 import { philosophy } from './philosophy.js';
 import { reactions } from './reactions.js';
 import { science } from './science.js';
@@ -21,9 +22,10 @@ export const STATIC_EMOJIS: StaticDef[] = [
   ...science,
   ...reactions,
   ...ein,
+  ...mascotStatic,
 ];
 
-export const ANIMATED_EMOJIS: AnimatedDef[] = animated;
+export const ANIMATED_EMOJIS: AnimatedDef[] = [...animated, ...mascotAnimated];
 
 export const COLLECTION: EmojiDef[] = [...STATIC_EMOJIS, ...ANIMATED_EMOJIS];
 

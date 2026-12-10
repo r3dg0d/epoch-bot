@@ -48,6 +48,13 @@ export const ESSENTIAL: Record<ExpressionKind, string[]> = {
     'accelerate',
     'we-are-so-back',
     'based',
+    // Kairo, the mascot, takes the slots unlocked at boost level 1.
+    'kairo-welcome',
+    'kairo-gm-humanity',
+    'kairo-more-compute',
+    'kairo-agi-achieved',
+    'kairo-let-it-cook',
+    'kairo-ascending',
     'human-approved',
     'citation-needed',
     'robot-laughing',
@@ -68,6 +75,12 @@ export const ESSENTIAL: Record<ExpressionKind, string[]> = {
     'v-citation-needed',
     'robot-laugh',
     'v-accelerate',
+    // Kairo, the mascot, takes the slots unlocked at boost level 1.
+    'kairo-hello',
+    'kairo-yay',
+    'kairo-hmm',
+    'kairo-uh-oh',
+    'kairo-spark',
     'v-welcome',
     'v-its-over',
     'acceleration-boost',
@@ -209,7 +222,7 @@ export class ExpressionCatalog {
       preset === 'essential'
         ? essential
         : preset === 'standard'
-          ? all.filter((a) => a.priority <= 2 && !a.animated)
+          ? all.filter((a) => (a.priority <= 2 && !a.animated) || essential.includes(a))
           : all;
     return [...new Set([...essential.filter((a) => pool.includes(a)), ...pool])].sort(
       (a, b) => rank(a) - rank(b),

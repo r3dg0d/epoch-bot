@@ -9,6 +9,7 @@ export interface Actor {
   permissions: bigint;
   roleIds: string[];
   highestRolePosition: number;
+  protectedStaffRoleIds?: readonly string[];
 }
 
 export interface StaffRoleIds {
@@ -44,6 +45,8 @@ export interface Target {
   isOwner: boolean;
   isBot: boolean;
   highestRolePosition: number;
+  roleIds?: readonly string[];
+  permissions?: bigint;
   /** false when the user is not (or no longer) a guild member — e.g. ban of a departed user. */
   isMember: boolean;
 }
@@ -63,6 +66,15 @@ export function canModerate(
   if (actor.userId === target.userId) return { ok: false, reason: 'You cannot moderate yourself.' };
   if (target.userId === botUserId) return { ok: false, reason: 'EPOCH cannot moderate itself.' };
   if (target.isOwner) return { ok: false, reason: 'The server owner cannot be moderated.' };
+  if (
+    actor.protectedStaffRoleIds &&
+    (target.isBot ||
+      ((target.permissions ?? 0n) &
+        (P.Administrator | P.ManageGuild | P.BanMembers | P.KickMembers | P.ModerateMembers)) !==
+        0n ||
+      actor.protectedStaffRoleIds.some((id) => target.roleIds?.includes(id)))
+  )
+    return { ok: false, reason: 'Limited staff cannot moderate another staff member.' };
   if (!target.isMember) return { ok: true };
   if (!actor.isOwner && target.highestRolePosition >= actor.highestRolePosition) {
     return { ok: false, reason: 'That member’s highest role is equal to or above yours.' };
@@ -241,6 +253,12 @@ export const COMMAND_LEVELS: Record<string, Level> = {
   exchange: 'moderator',
   'exchange.configure': 'admin',
 };
+
+const LIMITED_MODERATION_COMMANDS = new Set(['warn', 'detain', 'undetain', 'timeout', 'untimeout']);
+
+export function canUseLimitedModeration(actor: Actor, command: string): boolean {
+  return !!actor.protectedStaffRoleIds && LIMITED_MODERATION_COMMANDS.has(command);
+}
 
 export function requiredLevel(command: string, sub?: string | null): Level {
   return (sub ? COMMAND_LEVELS[`${command}.${sub}`] : undefined) ?? COMMAND_LEVELS[command] ?? 'member';

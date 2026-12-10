@@ -72,6 +72,7 @@ export interface ForecastProposal {
 
 export interface ResolutionInboxEntry extends Question {
   newer_evidence: number;
+  x_leads: number;
 }
 
 const EVIDENCE_SELECT = `SELECT e.*, q.guild_id, q.thread_id, i.title, i.url, i.flagged,
@@ -174,9 +175,13 @@ export class ForecastCommunity {
          SELECT COUNT(*) FROM forecast_evidence e JOIN ein_items i
            ON i.id = e.item_id AND i.guild_id = q.guild_id
          WHERE e.question_id = q.id AND e.attached_at >= q.close_at
-       ) AS newer_evidence
-       FROM forecast_questions q WHERE q.guild_id = ? AND q.status = 'closed'
-       ORDER BY q.close_at, q.id LIMIT ? OFFSET ?`,
+       ) AS newer_evidence, (
+         SELECT COUNT(*) FROM forecast_x_leads x WHERE x.question_id = q.id
+       ) AS x_leads
+       FROM forecast_questions q WHERE q.guild_id = ? AND (
+         q.status = 'closed' OR (q.status = 'open' AND x_leads > 0)
+       )
+       ORDER BY q.status, q.close_at, q.id LIMIT ? OFFSET ?`,
       [guild, limit, offset],
     );
   }

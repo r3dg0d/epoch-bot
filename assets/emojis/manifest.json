@@ -2,9 +2,9 @@
   "schema": 1,
   "collection": "The Next Epoch — custom emoji collection",
   "counts": {
-    "total": 136,
-    "static": 126,
-    "animated": 10
+    "total": 213,
+    "static": 132,
+    "animated": 81
   },
   "emojis": [
     {
@@ -122,7 +122,7 @@
       "hash": "1f3ca6625b8588e1325d6ac777f001b8cb1d16f77a190cb6d52cdf0803f2a23c",
       "bytes": 5909,
       "priority": 3,
-      "installRank": 81,
+      "installRank": 86,
       "presets": [
         "complete"
       ],
@@ -138,7 +138,7 @@
       "hash": "ec62b5623ed506277e7f163b3220da91a5dfac46472d38e23c02355e60f901f7",
       "bytes": 5860,
       "priority": 3,
-      "installRank": 82,
+      "installRank": 87,
       "presets": [
         "complete"
       ],
@@ -243,7 +243,7 @@
       "hash": "1f9d9b911c75a7df0ead7fb3f661c35069dba68cfeb874ada33bd2a1a01b9314",
       "bytes": 5377,
       "priority": 2,
-      "installRank": 51,
+      "installRank": 52,
       "presets": [
         "complete"
       ],
@@ -259,7 +259,7 @@
       "hash": "17105ea20ed482698ac76027c77e1d93d3abfcd87ac08f8b59287caa0a9d6ad5",
       "bytes": 3730,
       "priority": 2,
-      "installRank": 52,
+      "installRank": 53,
       "presets": [
         "complete"
       ],
@@ -275,7 +275,7 @@
       "hash": "233c7d19e324fc64fd0c2b4f4dabcdd9b38ccf019df9d163e0cd89f06b2e0574",
       "bytes": 2972,
       "priority": 3,
-      "installRank": 83,
+      "installRank": 88,
       "presets": [
         "complete"
       ],
@@ -291,7 +291,7 @@
       "hash": "027ddce04e4a9159759da9b89104f2838d51f206d0b3f827772beb6e7c73bc7c",
       "bytes": 3549,
       "priority": 3,
-      "installRank": 84,
+      "installRank": 89,
       "presets": [
         "complete"
       ],
@@ -307,7 +307,7 @@
       "hash": "2e85febed981c89afeb076164d6fedd80796f87879ee69c2016ce0fa36b4743a",
       "bytes": 2093,
       "priority": 2,
-      "installRank": 53,
+      "installRank": 54,
       "presets": [
         "complete"
       ],
@@ -340,7 +340,7 @@
       "hash": "ee80820069baf8323e67c26535015ca526d22b8562ff377ad143a2b15c1bb450",
       "bytes": 3787,
       "priority": 3,
-      "installRank": 85,
+      "installRank": 90,
       "presets": [
         "complete"
       ],
@@ -425,7 +425,7 @@
       "hash": "7c384688a716ac9d6b2df4dc98f19f8c1b392601ebcacf4eb3736598fb16363e",
       "bytes": 5769,
       "priority": 3,
-      "installRank": 86,
+      "installRank": 91,
       "presets": [
         "complete"
       ],
@@ -441,7 +441,7 @@
       "hash": "87892803f81109ed8925ad2e004a3fdeb6d0ce189f8d3e162ea5bd7af5d9f869",
       "bytes": 5821,
       "priority": 2,
-      "installRank": 54,
+      "installRank": 55,
       "presets": [
         "complete"
       ],
@@ -475,7 +475,7 @@
       "hash": "587fe4b194a4840f9d81e00139c524c626d8767c676231b0ddc3168f067ea365",
       "bytes": 7702,
       "priority": 2,
-      "installRank": 55,
+      "installRank": 56,
       "presets": [
         "complete"
       ],
@@ -509,7 +509,7 @@
       "hash": "3a5de5f7eb405b5e8ae58fac2f7b3584a614938d888129fb89e52957d5d507ed",
       "bytes": 7299,
       "priority": 2,
-      "installRank": 56,
+      "installRank": 57,
       "presets": [
         "complete"
       ],
@@ -525,7 +525,7 @@
       "hash": "5ecb16355460c15052593a404b7ecf33c363b65a7898a2021e1bd143a4b17df6",
       "bytes": 4683,
       "priority": 3,
-      "installRank": 87,
+      "installRank": 92,
       "presets": [
         "complete"
       ],
@@ -541,7 +541,7 @@
       "hash": "9a99a0eb9cb5e8418c4a90b0ab930a1bd19c3f51151b1efccf9be7dc054d696d",
       "bytes": 7422,
       "priority": 3,
-      "installRank": 88,
+      "installRank": 93,
       "presets": [
         "complete"
       ],
@@ -557,7 +557,7 @@
       "hash": "dd72eafcc587193d0a953a6be46e35841b7a5942710586050211076f2d9bcbb1",
       "bytes": 5122,
       "priority": 2,
-      "installRank": 57,
+      "installRank": 58,
       "presets": [
         "complete"
       ],
@@ -590,7 +590,7 @@
       "hash": "52a9db120e10518de981762b4e0c2d4e10e0bc99566a57c3392e109f7e8bc997",
       "bytes": 3022,
       "priority": 2,
-      "installRank": 58,
+      "installRank": 59,
       "presets": [
         "complete"
       ],
@@ -623,7 +623,7 @@
       "hash": "dcd26e2a744effbc00e77ae17ac18a9b243523fae5dcaf1b8f5bc8d16be66a8d",
       "bytes": 3322,
       "priority": 2,
-      "installRank": 59,
+      "installRank": 60,
       "presets": [
         "complete"
       ],
@@ -657,7 +657,7 @@
       "hash": "36825ea854673bddb8505406a2a4ca44564ae0df1efc6d4ab691db5459436739",
       "bytes": 7105,
       "priority": 2,
-      "installRank": 60,
+      "installRank": 61,
       "presets": [
         "complete"
       ],
@@ -690,7 +690,7 @@
       "hash": "5f4ef70b58bbc922c30bbe09451cfb0069a4fbbe140bf16527b766bd5a53c242",
       "bytes": 4975,
       "priority": 3,
-      "installRank": 89,
+      "installRank": 94,
       "presets": [
         "complete"
       ],
@@ -706,7 +706,7 @@
       "hash": "c07e08154794573e1ba4b39f35ad23955ba1c3535d0ed242c7ed63d2003cc662",
       "bytes": 2325,
       "priority": 2,
-      "installRank": 61,
+      "installRank": 62,
       "presets": [
         "complete"
       ],
@@ -722,7 +722,7 @@
       "hash": "f817104f8bd101639d644a2980b19f34c188115e1b517dee98fadda6708f9a4b",
       "bytes": 5236,
       "priority": 3,
-      "installRank": 90,
+      "installRank": 95,
       "presets": [
         "complete"
       ],
@@ -738,7 +738,7 @@
       "hash": "6a0ffb007214729265f336ecadb0dcb6652923b47c11b9893f3d75fc0f4d92e2",
       "bytes": 3163,
       "priority": 2,
-      "installRank": 62,
+      "installRank": 63,
       "presets": [
         "complete"
       ],
@@ -754,7 +754,7 @@
       "hash": "c6e24b681f38caab0e7b433f12d9960dfeefdf7b7e8738ee39f700ade6eed342",
       "bytes": 5049,
       "priority": 3,
-      "installRank": 91,
+      "installRank": 96,
       "presets": [
         "complete"
       ],
@@ -770,7 +770,7 @@
       "hash": "960c36f5a4586bf20cf282303b94357aedb137184043b5febdcb5485b7972299",
       "bytes": 6470,
       "priority": 3,
-      "installRank": 92,
+      "installRank": 97,
       "presets": [
         "complete"
       ],
@@ -786,7 +786,7 @@
       "hash": "76c186b71803688ca478dc96ca503e3e8e8efe7972bb5e0841e4f4435398d8c8",
       "bytes": 3285,
       "priority": 2,
-      "installRank": 63,
+      "installRank": 64,
       "presets": [
         "complete"
       ],
@@ -802,7 +802,7 @@
       "hash": "c1da1393647cb1aeb548f719b182eb3e6878e099b77c8946a4236b4f1cb3eca4",
       "bytes": 2598,
       "priority": 3,
-      "installRank": 93,
+      "installRank": 98,
       "presets": [
         "complete"
       ],
@@ -818,7 +818,7 @@
       "hash": "8d6fb424efdd6f039764bbc9760facc5389783617a0389edd836a9cf59ab32ad",
       "bytes": 5517,
       "priority": 3,
-      "installRank": 94,
+      "installRank": 99,
       "presets": [
         "complete"
       ],
@@ -834,7 +834,7 @@
       "hash": "755a35b48de0c127fc82b3bbc45464efeb09be3067206ee83a828c1c85389398",
       "bytes": 4099,
       "priority": 3,
-      "installRank": 95,
+      "installRank": 100,
       "presets": [
         "complete"
       ],
@@ -867,7 +867,7 @@
       "hash": "beab0436c124527b9ecd0fe8d8a619a8d5d963398bf803f6ce4b5fceac2ba4b5",
       "bytes": 5162,
       "priority": 3,
-      "installRank": 96,
+      "installRank": 101,
       "presets": [
         "complete"
       ],
@@ -883,7 +883,7 @@
       "hash": "e3cc1ec1eb07606a02599cd2bec22c6d9f14ad0a2e4f34ca8218ca3f15f73ab1",
       "bytes": 6207,
       "priority": 3,
-      "installRank": 97,
+      "installRank": 102,
       "presets": [
         "complete"
       ],
@@ -899,7 +899,7 @@
       "hash": "ce05155a1a45fb0b09c78e9bcb5f23db3e078a5a6b119be3dcad6cb9bd3a383b",
       "bytes": 8411,
       "priority": 3,
-      "installRank": 98,
+      "installRank": 103,
       "presets": [
         "complete"
       ],
@@ -915,7 +915,7 @@
       "hash": "15b7b62bed50dcc2799e1cd920371d6e48ee778d2872e82c168bddb84f619fe9",
       "bytes": 3161,
       "priority": 3,
-      "installRank": 99,
+      "installRank": 104,
       "presets": [
         "complete"
       ],
@@ -931,7 +931,7 @@
       "hash": "70664644045b03f938517283cdbd474d2caf49e8084e90ca42c9068ae134ec53",
       "bytes": 9034,
       "priority": 3,
-      "installRank": 100,
+      "installRank": 105,
       "presets": [
         "complete"
       ],
@@ -964,7 +964,7 @@
       "hash": "5ef88c5f69c6f58b4103a8ed39697e2cda6784ab50fc033bac2dbff863bdad20",
       "bytes": 2447,
       "priority": 2,
-      "installRank": 64,
+      "installRank": 65,
       "presets": [
         "complete"
       ],
@@ -980,7 +980,7 @@
       "hash": "88646c53d0c4da2b1dd0e229d34a4c2a8f714430f2cb13a5e9d969f19055cb57",
       "bytes": 3307,
       "priority": 3,
-      "installRank": 101,
+      "installRank": 106,
       "presets": [
         "complete"
       ],
@@ -996,7 +996,7 @@
       "hash": "89bd278e012d90505a056151fc42ad705555e3b9756f7114b1e208e6fd9feb11",
       "bytes": 12682,
       "priority": 3,
-      "installRank": 102,
+      "installRank": 107,
       "presets": [
         "complete"
       ],
@@ -1012,7 +1012,7 @@
       "hash": "8fc64b1bdaa5f6bdf1652230927596a063a6344d526141933ae4b2165f8652ff",
       "bytes": 1384,
       "priority": 2,
-      "installRank": 65,
+      "installRank": 66,
       "presets": [
         "complete"
       ],
@@ -1028,7 +1028,7 @@
       "hash": "892d5133f07075eb3f342974666c1e8d59a24b69f4c3b2d4c7658978e48d6033",
       "bytes": 4450,
       "priority": 2,
-      "installRank": 66,
+      "installRank": 67,
       "presets": [
         "complete"
       ],
@@ -1115,7 +1115,7 @@
       "hash": "867cd0b24044bdc6c2b188c94d79f32a39c5a0697595bbc378edb6d25564af36",
       "bytes": 4009,
       "priority": 2,
-      "installRank": 67,
+      "installRank": 68,
       "presets": [
         "complete"
       ],
@@ -1131,7 +1131,7 @@
       "hash": "1565cb6b257774d97a9d376d711825583bf413ca7c3cd9994523382a8872372d",
       "bytes": 3370,
       "priority": 2,
-      "installRank": 68,
+      "installRank": 69,
       "presets": [
         "complete"
       ],
@@ -1147,7 +1147,7 @@
       "hash": "5e7176ed00053bbc6aa634697e1d6731a9c2318fe49baf0e16c28b35b2b0333e",
       "bytes": 2714,
       "priority": 2,
-      "installRank": 69,
+      "installRank": 70,
       "presets": [
         "complete"
       ],
@@ -1163,7 +1163,7 @@
       "hash": "f4d61a2af0464b90d53a681f358ddf75a5aebf4b4e8aa6389ea108eeb6a2e62a",
       "bytes": 4855,
       "priority": 2,
-      "installRank": 70,
+      "installRank": 71,
       "presets": [
         "complete"
       ],
@@ -1179,7 +1179,7 @@
       "hash": "df513a4279dd2073d20d86600714ec025065bc90a08be79135ea4156989a8090",
       "bytes": 5233,
       "priority": 2,
-      "installRank": 71,
+      "installRank": 72,
       "presets": [
         "complete"
       ],
@@ -1195,7 +1195,7 @@
       "hash": "39bba55eb12c4fb4e49d24c6950547fddb64c522e34da9e666c37f0ebb32404c",
       "bytes": 6644,
       "priority": 3,
-      "installRank": 103,
+      "installRank": 108,
       "presets": [
         "complete"
       ],
@@ -1247,7 +1247,7 @@
       "hash": "d699e1ff62dda4a289547d03a12e786ccefa3eb34f38bcb1414abe0455ee3e36",
       "bytes": 3694,
       "priority": 2,
-      "installRank": 72,
+      "installRank": 73,
       "presets": [
         "complete"
       ],
@@ -1280,7 +1280,7 @@
       "hash": "a45e8f822ed396a039a0ff8df1ceb79e1157bdd65fd768dc29e8cb2c94deec12",
       "bytes": 9294,
       "priority": 2,
-      "installRank": 73,
+      "installRank": 74,
       "presets": [
         "complete"
       ],
@@ -1313,7 +1313,7 @@
       "hash": "2092487417bc14460a0182b9c6c722781635b1147b445995ca8fe8fd4c619a05",
       "bytes": 7994,
       "priority": 3,
-      "installRank": 104,
+      "installRank": 109,
       "presets": [
         "complete"
       ],
@@ -1329,7 +1329,7 @@
       "hash": "59b4b1afb1c9c9881adaa15fbc148d25eb46cc747751dacf5d27c80720502a57",
       "bytes": 1931,
       "priority": 2,
-      "installRank": 74,
+      "installRank": 75,
       "presets": [
         "complete"
       ],
@@ -1345,7 +1345,7 @@
       "hash": "33817819f296f2d97ca69e30ce559cb75b6183f26706c1c3d5cb321bd3ba74ac",
       "bytes": 5612,
       "priority": 2,
-      "installRank": 75,
+      "installRank": 76,
       "presets": [
         "complete"
       ],
@@ -1361,7 +1361,7 @@
       "hash": "287b58ca4b3794c946b96c616e361d8cd05b7d824b528fe10d4929ce7937f359",
       "bytes": 5631,
       "priority": 3,
-      "installRank": 105,
+      "installRank": 110,
       "presets": [
         "complete"
       ],
@@ -1571,7 +1571,7 @@
       "hash": "8d2a088274d7612cd6ac44a060dba1f919a1ec188a2881e378fbaffebe888ff1",
       "bytes": 4183,
       "priority": 2,
-      "installRank": 76,
+      "installRank": 77,
       "presets": [
         "complete"
       ],
@@ -1604,7 +1604,7 @@
       "hash": "f0b773163cb554f7ed6a5528126b427bb2150f9ad2776df0431c5d81186d6e8b",
       "bytes": 4856,
       "priority": 2,
-      "installRank": 77,
+      "installRank": 78,
       "presets": [
         "complete"
       ],
@@ -1620,7 +1620,7 @@
       "hash": "be059ce0eb240e6eda998275ec1e512131f5ac12655b7975f28de99cd7348861",
       "bytes": 4008,
       "priority": 2,
-      "installRank": 78,
+      "installRank": 79,
       "presets": [
         "complete"
       ],
@@ -1653,7 +1653,7 @@
       "hash": "ce74cfa384f7d7b819ccd1c214791f6a27d18238eaf911cce69124601d02838c",
       "bytes": 4529,
       "priority": 2,
-      "installRank": 79,
+      "installRank": 80,
       "presets": [
         "complete"
       ],
@@ -1686,7 +1686,7 @@
       "hash": "4c23c37d6d10c0e395130ce6e9ced4dc0e18afe9f69e8d76d6569384baed7f7e",
       "bytes": 6410,
       "priority": 2,
-      "installRank": 80,
+      "installRank": 81,
       "presets": [
         "complete"
       ],
@@ -1737,7 +1737,7 @@
       "hash": "b5ea1c04475f04e50f8cee354115df9dfd388cc4786656c749553464842ab189",
       "bytes": 4421,
       "priority": 3,
-      "installRank": 106,
+      "installRank": 111,
       "presets": [
         "complete"
       ],
@@ -1788,7 +1788,7 @@
       "hash": "baf70fc1083a4a563911f4c141443f2421990a735c73d558876fdec6c1661526",
       "bytes": 6065,
       "priority": 3,
-      "installRank": 107,
+      "installRank": 112,
       "presets": [
         "complete"
       ],
@@ -1804,7 +1804,7 @@
       "hash": "7567895f7d1cff301e11a4302170a7a4b3fe14994f7a24569cb595714bf3395b",
       "bytes": 5903,
       "priority": 3,
-      "installRank": 108,
+      "installRank": 113,
       "presets": [
         "complete"
       ],
@@ -1820,7 +1820,7 @@
       "hash": "ebba5b794041a57fd4f62df742fcca1ab844125525a7854bac95e27072e900e7",
       "bytes": 5005,
       "priority": 3,
-      "installRank": 109,
+      "installRank": 114,
       "presets": [
         "complete"
       ],
@@ -1836,7 +1836,7 @@
       "hash": "610275441bd5ca5bfa46bcb70ca13de7daab813e695b96c217f8e2426a170076",
       "bytes": 4798,
       "priority": 3,
-      "installRank": 110,
+      "installRank": 115,
       "presets": [
         "complete"
       ],
@@ -1852,7 +1852,7 @@
       "hash": "1554a81cd9e3bdeb3f80a6d6bc1e2f0457f89f8a1ae1400a40a72c4402aa89bf",
       "bytes": 4733,
       "priority": 4,
-      "installRank": 117,
+      "installRank": 123,
       "presets": [
         "complete"
       ],
@@ -1868,7 +1868,7 @@
       "hash": "5474d527801a45df9136b6a4bfbc074e5689c5f615b60f8e01d98bef0d0cad1c",
       "bytes": 5618,
       "priority": 4,
-      "installRank": 118,
+      "installRank": 124,
       "presets": [
         "complete"
       ],
@@ -1884,7 +1884,7 @@
       "hash": "6eec38b3c9e16740de73ea6ced2606f6b31c25f33c9870f69b9662b410b70b31",
       "bytes": 4257,
       "priority": 4,
-      "installRank": 119,
+      "installRank": 125,
       "presets": [
         "complete"
       ],
@@ -1900,7 +1900,7 @@
       "hash": "3615454466e678b6a1b51bbb8e79a8572c8d0d4c421e12d85847e86ba894a00f",
       "bytes": 4322,
       "priority": 3,
-      "installRank": 111,
+      "installRank": 116,
       "presets": [
         "complete"
       ],
@@ -1916,7 +1916,7 @@
       "hash": "8ca8a9e01735757f27a3882752f5bdd220a9c0b457e4869185f15198eadd3431",
       "bytes": 4218,
       "priority": 3,
-      "installRank": 112,
+      "installRank": 117,
       "presets": [
         "complete"
       ],
@@ -1932,7 +1932,7 @@
       "hash": "3ce19420551fddfca54e32b9727f396e5e6950f082b5fad887c3c29dfe822415",
       "bytes": 5098,
       "priority": 3,
-      "installRank": 113,
+      "installRank": 118,
       "presets": [
         "complete"
       ],
@@ -1948,7 +1948,7 @@
       "hash": "7a28c0a33c63f53f09461f77de1bbac18e185da4feca54967961196cf8252553",
       "bytes": 4018,
       "priority": 4,
-      "installRank": 120,
+      "installRank": 126,
       "presets": [
         "complete"
       ],
@@ -1964,7 +1964,7 @@
       "hash": "bb2c9ee1fe7d3c427b2b4971e1a8c6432f9a35496dcb99343a56acf38126ec8f",
       "bytes": 4254,
       "priority": 4,
-      "installRank": 121,
+      "installRank": 127,
       "presets": [
         "complete"
       ],
@@ -1980,7 +1980,7 @@
       "hash": "6f06e673595c7a4490865887cf63881c780faf061cdbc92d2931044ccc4fef8d",
       "bytes": 4392,
       "priority": 4,
-      "installRank": 122,
+      "installRank": 128,
       "presets": [
         "complete"
       ],
@@ -1996,7 +1996,7 @@
       "hash": "cf9a8d65694bf3014157e78bb5b6563458cacd1c38fc3165bbe67d1eee24c009",
       "bytes": 3695,
       "priority": 3,
-      "installRank": 114,
+      "installRank": 119,
       "presets": [
         "complete"
       ],
@@ -2012,7 +2012,7 @@
       "hash": "62ca29d4f8ef007a599db6b4dff6f1b07a01f8c8b8ebc198ab82bd8731316f83",
       "bytes": 3799,
       "priority": 3,
-      "installRank": 115,
+      "installRank": 120,
       "presets": [
         "complete"
       ],
@@ -2028,7 +2028,7 @@
       "hash": "29cdbec44cc49d0b574599fd7f480e683ced5457753c86bdebadca1ea7043145",
       "bytes": 3734,
       "priority": 3,
-      "installRank": 116,
+      "installRank": 121,
       "presets": [
         "complete"
       ],
@@ -2044,7 +2044,7 @@
       "hash": "195e8eaeb8915c90f93f13aafe7484c7c3d52fa0e98a0c28aa20b9994cd900bc",
       "bytes": 4044,
       "priority": 4,
-      "installRank": 123,
+      "installRank": 129,
       "presets": [
         "complete"
       ],
@@ -2060,7 +2060,7 @@
       "hash": "7656ab2ee41e63d52c00cf3b58beaa5a20dce159f42618e842356ab62d49234e",
       "bytes": 5742,
       "priority": 4,
-      "installRank": 124,
+      "installRank": 130,
       "presets": [
         "complete"
       ],
@@ -2076,7 +2076,7 @@
       "hash": "e08f8cfa82a65872919dfbb670920103170d4201cb2105c870e8dcc4c51e7b2a",
       "bytes": 5067,
       "priority": 4,
-      "installRank": 125,
+      "installRank": 131,
       "presets": [
         "complete"
       ],
@@ -2092,7 +2092,103 @@
       "hash": "05b50255a4240542c43dc1b5f2a3b0d458c9955ec3b6eb270ee4db1b1a3656d3",
       "bytes": 4564,
       "priority": 4,
-      "installRank": 126,
+      "installRank": 132,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo",
+      "description": "Kairo, The Next Epoch’s companion, smiling",
+      "category": "mascot",
+      "animated": false,
+      "sourcePath": "source/mascot/kairo.svg",
+      "assetPath": "generated/static/kairo.png",
+      "hash": "b6e9ce50069f72aa1424662cdd402c6ec747a6c3fee6ce806da8a7d1aaacae1f",
+      "bytes": 7220,
+      "priority": 1,
+      "installRank": 51,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_happy",
+      "description": "Kairo beaming with both hands up",
+      "category": "mascot",
+      "animated": false,
+      "sourcePath": "source/mascot/kairo_happy.svg",
+      "assetPath": "generated/static/kairo_happy.png",
+      "hash": "7adae2ebb91ebd04e454608479dea7802503d341769d81e8ca300fc206c34c8f",
+      "bytes": 7977,
+      "priority": 2,
+      "installRank": 82,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_hmm",
+      "description": "Kairo thinking it over, hand on chin",
+      "category": "mascot",
+      "animated": false,
+      "sourcePath": "source/mascot/kairo_hmm.svg",
+      "assetPath": "generated/static/kairo_hmm.png",
+      "hash": "fdba91c3c594b7722c3227e4bbd49aa4c607ad2b593abf2b728c4ed41169af10",
+      "bytes": 7238,
+      "priority": 2,
+      "installRank": 83,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_ok",
+      "description": "Kairo giving a thumbs up",
+      "category": "mascot",
+      "animated": false,
+      "sourcePath": "source/mascot/kairo_ok.svg",
+      "assetPath": "generated/static/kairo_ok.png",
+      "hash": "8ad00acf9ff7f5ca6509d7ae4a6d64524eaa78a40e517a93257b4ac46852cca4",
+      "bytes": 7577,
+      "priority": 2,
+      "installRank": 84,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_sus",
+      "description": "Kairo, unconvinced: one eyebrow raised",
+      "category": "mascot",
+      "animated": false,
+      "sourcePath": "source/mascot/kairo_sus.svg",
+      "assetPath": "generated/static/kairo_sus.png",
+      "hash": "4294d7e3b311491f963affe0d756448f91e892bdb6306b8476d728c9930e8921",
+      "bytes": 7320,
+      "priority": 2,
+      "installRank": 85,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_peace",
+      "description": "Kairo flashing a peace sign",
+      "category": "mascot",
+      "animated": false,
+      "sourcePath": "source/mascot/kairo_peace.svg",
+      "assetPath": "generated/static/kairo_peace.png",
+      "hash": "c2117de77d963e2938cdb5bf8c053086d181ccfa0c95bddb7006e37bfb1694d6",
+      "bytes": 7267,
+      "priority": 3,
+      "installRank": 122,
       "presets": [
         "complete"
       ],
@@ -2110,7 +2206,7 @@
       "hash": "f3b880b198e7abe10bf42be92d2f181c3beb80f12fb0e448374e787c2731f529",
       "bytes": 90478,
       "priority": 2,
-      "installRank": 1,
+      "installRank": 30,
       "presets": [
         "complete"
       ],
@@ -2128,7 +2224,7 @@
       "hash": "c73135c9218f0226b92bb74cd87416b366c7a485d68de2619e2152c4c8cbd951",
       "bytes": 82042,
       "priority": 2,
-      "installRank": 2,
+      "installRank": 31,
       "presets": [
         "complete"
       ],
@@ -2146,7 +2242,7 @@
       "hash": "8e838e2b302a31243e9dfb0d79d52337d9082707fd13a86e9eb2e2bf52a3d4a6",
       "bytes": 111284,
       "priority": 2,
-      "installRank": 3,
+      "installRank": 32,
       "presets": [
         "complete"
       ],
@@ -2164,7 +2260,7 @@
       "hash": "48660206105fc36d7f61ca042cf44b6dfc8bb53881f21a8d33495fdf8560071b",
       "bytes": 50214,
       "priority": 2,
-      "installRank": 4,
+      "installRank": 33,
       "presets": [
         "complete"
       ],
@@ -2182,7 +2278,7 @@
       "hash": "e4b68ed9c6cf930f585a520bb179461be81c5432173ceec50b80706c3f2a1212",
       "bytes": 66618,
       "priority": 2,
-      "installRank": 5,
+      "installRank": 34,
       "presets": [
         "complete"
       ],
@@ -2200,7 +2296,7 @@
       "hash": "20898a1fa9526560e2e67ec3c82b5312a0e0dcfeb368ff1d979ae869b315a63a",
       "bytes": 42881,
       "priority": 3,
-      "installRank": 10,
+      "installRank": 76,
       "presets": [
         "complete"
       ],
@@ -2218,7 +2314,7 @@
       "hash": "b4369fda85c22fe706b7523c87bce87f52be7edaff8abeefc7b08a8c374f41cd",
       "bytes": 104392,
       "priority": 2,
-      "installRank": 6,
+      "installRank": 35,
       "presets": [
         "complete"
       ],
@@ -2236,7 +2332,7 @@
       "hash": "df819b93dcafdf51f764d0ca578610bcde9573326996c359c1b3a3ff64a6e30a",
       "bytes": 68049,
       "priority": 2,
-      "installRank": 7,
+      "installRank": 36,
       "presets": [
         "complete"
       ],
@@ -2254,7 +2350,7 @@
       "hash": "5d8dbe4d8aa513e0b073af2db2b37d8b8b67f1df60d75a07d1996ebad9b00994",
       "bytes": 77548,
       "priority": 2,
-      "installRank": 8,
+      "installRank": 37,
       "presets": [
         "complete"
       ],
@@ -2272,7 +2368,1285 @@
       "hash": "841c93ecbcbd537a9a984d5a9eecae9c47b7e5975dc90d4f77fd586c95b95928",
       "bytes": 57480,
       "priority": 2,
+      "installRank": 38,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_idle",
+      "description": "Kairo hovering, its orbit spark circling and an occasional blink",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_idle/",
+      "assetPath": "generated/animated/kairo_idle.gif",
+      "hash": "1d896720f01dfbeb9a109c832094d867622b2f3d42f89b10d382cbb795807dc2",
+      "bytes": 79158,
+      "priority": 1,
+      "installRank": 1,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_wave",
+      "description": "Kairo waving hello",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_wave/",
+      "assetPath": "generated/animated/kairo_wave.gif",
+      "hash": "2a21451fcf89ae1339cf8ee138ddddc51490a9a0855adfcdc580c2e0c0ca6c04",
+      "bytes": 82684,
+      "priority": 1,
+      "installRank": 2,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_laugh",
+      "description": "Kairo laughing, shaking with it",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_laugh/",
+      "assetPath": "generated/animated/kairo_laugh.gif",
+      "hash": "d63ea0b12b0ece9a2379ced0aebb9e62f9a130f515e5cb17dbcab781010b5104",
+      "bytes": 85653,
+      "priority": 1,
+      "installRank": 3,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_think",
+      "description": "Kairo thinking, the question mark slowly turning",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_think/",
+      "assetPath": "generated/animated/kairo_think.gif",
+      "hash": "b01e049f499b3d9a940e1c13a1b68bf2db9e65cc888fc5b557a39d65899ada48",
+      "bytes": 82129,
+      "priority": 1,
+      "installRank": 4,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_celebrate",
+      "description": "Kairo celebrating under falling confetti",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_celebrate/",
+      "assetPath": "generated/animated/kairo_celebrate.gif",
+      "hash": "60cb01153bcf7f4b622d4f0dd825deda7ffefa55e86f28f1632d064758d605d6",
+      "bytes": 89157,
+      "priority": 1,
+      "installRank": 5,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_confused",
+      "description": "Kairo tilting its head left and right, puzzled",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_confused/",
+      "assetPath": "generated/animated/kairo_confused.gif",
+      "hash": "99594a8c039abcef47f28c7f94b4a1abaee03bb7e11c2b4d76ba65114ea5646c",
+      "bytes": 85405,
+      "priority": 1,
+      "installRank": 6,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_skeptical",
+      "description": "Kairo narrowing its eyes, not convinced yet",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_skeptical/",
+      "assetPath": "generated/animated/kairo_skeptical.gif",
+      "hash": "1ff73abb0642320e91592c7fca3411917931b3f9536e1301e13b5a294237cb7e",
+      "bytes": 79477,
+      "priority": 2,
+      "installRank": 39,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_shocked",
+      "description": "Kairo jumping back in shock",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_shocked/",
+      "assetPath": "generated/animated/kairo_shocked.gif",
+      "hash": "786f8783a272ebb9ac8c351cf7a3c0cc767e76511b644f74d1cc0d7c83d71e44",
+      "bytes": 87784,
+      "priority": 1,
+      "installRank": 7,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_sad",
+      "description": "Kairo sinking a little, its spark dimmed",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_sad/",
+      "assetPath": "generated/animated/kairo_sad.gif",
+      "hash": "cb7e6286886b10c0b7f763e721e4c1b6de5367299352646eefe501b51202501f",
+      "bytes": 79513,
+      "priority": 2,
+      "installRank": 40,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_cry",
+      "description": "Kairo crying streams of tears",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_cry/",
+      "assetPath": "generated/animated/kairo_cry.gif",
+      "hash": "1eedb494568618e63fa5db2b6632eb9c9ba2772b880956ce68bcdbd735505926",
+      "bytes": 84889,
+      "priority": 2,
+      "installRank": 41,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_excited",
+      "description": "Kairo bouncing with star-struck eyes",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_excited/",
+      "assetPath": "generated/animated/kairo_excited.gif",
+      "hash": "bf9d668c6dbff65f6c1d9ac8a8b1af3a98084acea9f89341d773287ee1a38861",
+      "bytes": 82098,
+      "priority": 1,
+      "installRank": 8,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_facepalm",
+      "description": "Kairo slowly bringing a hand to its screen",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_facepalm/",
+      "assetPath": "generated/animated/kairo_facepalm.gif",
+      "hash": "d87adbb63d1ad2197e529d75b77acc5ed8120239551c94671aa7efa6fd1c06c5",
+      "bytes": 79427,
+      "priority": 1,
       "installRank": 9,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_salute",
+      "description": "Kairo saluting, steady and proud",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_salute/",
+      "assetPath": "generated/animated/kairo_salute.gif",
+      "hash": "79ae92ca5a976422932b46783baa333a6e87ced34a248a9b8a7fb7b85232cedc",
+      "bytes": 79548,
+      "priority": 2,
+      "installRank": 42,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_computing",
+      "description": "Kairo computing: loading eyes and rising data bits",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_computing/",
+      "assetPath": "generated/animated/kairo_computing.gif",
+      "hash": "1404dbf0893000ddf5ca484d8d503790567d35b6973db53592c3c8bc6674be52",
+      "bytes": 81609,
+      "priority": 1,
+      "installRank": 10,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_overheating",
+      "description": "Kairo overheating: red screen, sweat and steam",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_overheating/",
+      "assetPath": "generated/animated/kairo_overheating.gif",
+      "hash": "cb4517d86533f3ef2e78b3f4536a06b0554f322c99a14497589f00f35bbf421b",
+      "bytes": 85547,
+      "priority": 1,
+      "installRank": 11,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_ascending",
+      "description": "Kairo ascending, thrusters blazing past speed lines",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_ascending/",
+      "assetPath": "generated/animated/kairo_ascending.gif",
+      "hash": "021398334a09003e98c3d3ea3d879dcb816441800084d96e5cef92f3118891f0",
+      "bytes": 83205,
+      "priority": 1,
+      "installRank": 12,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_love",
+      "description": "Kairo with heart eyes, hearts drifting up",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_love/",
+      "assetPath": "generated/animated/kairo_love.gif",
+      "hash": "65a5b2ba257f5095c0e86f55678af77bc549e14c535b1776fa082883120ba2db",
+      "bytes": 85845,
+      "priority": 1,
+      "installRank": 13,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_thumbs_up",
+      "description": "Kairo giving an enthusiastic thumbs up",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_thumbs_up/",
+      "assetPath": "generated/animated/kairo_thumbs_up.gif",
+      "hash": "df7398fa0121cab34915cced30432075271a738f69dc47b696b88a9c15d612f5",
+      "bytes": 80461,
+      "priority": 1,
+      "installRank": 14,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_thumbs_down",
+      "description": "Kairo giving a thumbs down",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_thumbs_down/",
+      "assetPath": "generated/animated/kairo_thumbs_down.gif",
+      "hash": "1e62b3ae982e530c8893409f789e42a53b95a0730dc950e7fb5b3476ec210cd7",
+      "bytes": 79817,
+      "priority": 2,
+      "installRank": 43,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_yes",
+      "description": "Kairo nodding yes, a check mark beside it",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_yes/",
+      "assetPath": "generated/animated/kairo_yes.gif",
+      "hash": "becec603d18dbc8f9b22d2c4345de39a33e6090854ef2dbc73ca8d9a2783a6e2",
+      "bytes": 87851,
+      "priority": 2,
+      "installRank": 44,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_no",
+      "description": "Kairo shaking its head no, a cross beside it",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_no/",
+      "assetPath": "generated/animated/kairo_no.gif",
+      "hash": "e9b3670984221b88df5d7e660071f41da289f8d22c483484ec3d69baf49ff3cd",
+      "bytes": 84666,
+      "priority": 2,
+      "installRank": 45,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_sleep",
+      "description": "Kairo asleep, Zs drifting up",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_sleep/",
+      "assetPath": "generated/animated/kairo_sleep.gif",
+      "hash": "fb87f2ccdd257f02f7647a6fc9a7a6dc6976d09e264a7177dd1310e64ecdda2e",
+      "bytes": 79041,
+      "priority": 2,
+      "installRank": 46,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_peek",
+      "description": "Kairo peeking up from below",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_peek/",
+      "assetPath": "generated/animated/kairo_peek.gif",
+      "hash": "4d1617dec9c0b2b41935abbeebff4d4d4f5a956c28e9e0871f5594c1ca6c8ff1",
+      "bytes": 66703,
+      "priority": 2,
+      "installRank": 47,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_dance",
+      "description": "Kairo dancing side to side with music notes",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_dance/",
+      "assetPath": "generated/animated/kairo_dance.gif",
+      "hash": "0873e92fdefc60841e288c84637f3cf82f3df8c66ce4cde87975a3ef7be4c24d",
+      "bytes": 86517,
+      "priority": 1,
+      "installRank": 15,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_clap",
+      "description": "Kairo clapping",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_clap/",
+      "assetPath": "generated/animated/kairo_clap.gif",
+      "hash": "74e9027b9f68cf616887ebc0b0fc51bb679d91c7c0110a58969ac17ae00c6ffd",
+      "bytes": 83300,
+      "priority": 1,
+      "installRank": 16,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_hype",
+      "description": "Kairo pumping a fist, fully hyped",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_hype/",
+      "assetPath": "generated/animated/kairo_hype.gif",
+      "hash": "5ff90722e8eca51e8c9d44d58c7bdc37ede12d92cd06b46bddc67856f2183ea7",
+      "bytes": 85811,
+      "priority": 1,
+      "installRank": 17,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_cooking",
+      "description": "Kairo letting it cook, flames behind it",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_cooking/",
+      "assetPath": "generated/animated/kairo_cooking.gif",
+      "hash": "d57ea08c7a6c0b33157043ae0c4424726c8954d5253ee1e7f5b9e6e26660bb22",
+      "bytes": 92535,
+      "priority": 1,
+      "installRank": 18,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_accelerate",
+      "description": "Kairo leaning into full acceleration",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_accelerate/",
+      "assetPath": "generated/animated/kairo_accelerate.gif",
+      "hash": "a954830075ad1fd4fd0ca9f4249ec54531a75124f91f6d0da4d0c70605cb9432",
+      "bytes": 85697,
+      "priority": 1,
+      "installRank": 19,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_agi",
+      "description": "Kairo at the intelligence explosion: the spark swelling into a star",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_agi/",
+      "assetPath": "generated/animated/kairo_agi.gif",
+      "hash": "c78086fa338388924c783959cfd92197a58c2e0084d7139fb8f55f9d210c74d5",
+      "bytes": 92687,
+      "priority": 1,
+      "installRank": 20,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_compute",
+      "description": "Kairo hugging a GPU, fans spinning: more compute",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_compute/",
+      "assetPath": "generated/animated/kairo_compute.gif",
+      "hash": "499fe284054a54dd9685dc815994ce8223e65de9d9ea1c2cf379aa736423e907",
+      "bytes": 84900,
+      "priority": 1,
+      "installRank": 21,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_galaxy_brain",
+      "description": "Kairo’s screen filled with a slowly turning galaxy",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_galaxy_brain/",
+      "assetPath": "generated/animated/kairo_galaxy_brain.gif",
+      "hash": "b039fe4d728a57f4b2aa053bc899387a76d437bcb027e86389faf9fd047d4e45",
+      "bytes": 91723,
+      "priority": 2,
+      "installRank": 48,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_typing",
+      "description": "Kairo typing away on a laptop",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_typing/",
+      "assetPath": "generated/animated/kairo_typing.gif",
+      "hash": "29c7f0ca10d1d702039409d59dccd29decc707ab4479c7b9fedb2b66c1edde5d",
+      "bytes": 76826,
+      "priority": 2,
+      "installRank": 49,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_coffee",
+      "description": "Kairo sipping coffee",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_coffee/",
+      "assetPath": "generated/animated/kairo_coffee.gif",
+      "hash": "b5b1acd682af7411c830e7e9e2cc2a7b534c4e2e729daac375da5809877e4d22",
+      "bytes": 86406,
+      "priority": 2,
+      "installRank": 50,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_popcorn",
+      "description": "Kairo watching the drama with popcorn",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_popcorn/",
+      "assetPath": "generated/animated/kairo_popcorn.gif",
+      "hash": "87d74a2159d218cbae356ec9fbcbd8753a966483ec30c67c838300e3e588e717",
+      "bytes": 81767,
+      "priority": 1,
+      "installRank": 22,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_sweat",
+      "description": "Kairo nervously sweating, fidgeting its hands",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_sweat/",
+      "assetPath": "generated/animated/kairo_sweat.gif",
+      "hash": "2691766e33d7110b209e551b253cd78bbe818b3ea6136903a257c88a425ae8b7",
+      "bytes": 79054,
+      "priority": 2,
+      "installRank": 51,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_wink",
+      "description": "Kairo winking",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_wink/",
+      "assetPath": "generated/animated/kairo_wink.gif",
+      "hash": "8d0f7d7d4a359a80b75e3a644a58dd5b5b05d51a98c31fd4136228b47662bf24",
+      "bytes": 80002,
+      "priority": 2,
+      "installRank": 52,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_dizzy",
+      "description": "Kairo dizzy, spiral eyes and a wobbling orbit",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_dizzy/",
+      "assetPath": "generated/animated/kairo_dizzy.gif",
+      "hash": "4204bdb3cfcc52b62b616a219185c952ed37de39683a25e521df3128c667f5a8",
+      "bytes": 84468,
+      "priority": 2,
+      "installRank": 53,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_heart",
+      "description": "Kairo holding out a gently beating heart",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_heart/",
+      "assetPath": "generated/animated/kairo_heart.gif",
+      "hash": "6a62dd86a5da43cce6a78a25f96be0fc682df4104e9cddc8ee257dd97299ddb6",
+      "bytes": 81990,
+      "priority": 2,
+      "installRank": 54,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_please",
+      "description": "Kairo pleading with big wide eyes",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_please/",
+      "assetPath": "generated/animated/kairo_please.gif",
+      "hash": "97d649885da45c7af4b8e93716faa577a09f6c0daa2d7718727655384b06b161",
+      "bytes": 78994,
+      "priority": 2,
+      "installRank": 55,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_shrug",
+      "description": "Kairo shrugging",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_shrug/",
+      "assetPath": "generated/animated/kairo_shrug.gif",
+      "hash": "2c9d75a8d70b5114452617a893f7814d8bea87e1461c733260be87656c10877f",
+      "bytes": 81622,
+      "priority": 2,
+      "installRank": 56,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_mind_blown",
+      "description": "Kairo’s mind blown: sparkles bursting outward",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_mind_blown/",
+      "assetPath": "generated/animated/kairo_mind_blown.gif",
+      "hash": "9fe449e2bf17d2f7e2c640b3effbbab5cdbe8d8b10b5105e808de2e94836f43b",
+      "bytes": 85751,
+      "priority": 1,
+      "installRank": 23,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_search",
+      "description": "Kairo scanning for sources with a magnifier",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_search/",
+      "assetPath": "generated/animated/kairo_search.gif",
+      "hash": "82350b47557ed9f5b75bef6e8891ac132ad2ad028528e6ad900bd5eda8688d1a",
+      "bytes": 83207,
+      "priority": 2,
+      "installRank": 57,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_science",
+      "description": "Kairo running an experiment, the flask bubbling",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_science/",
+      "assetPath": "generated/animated/kairo_science.gif",
+      "hash": "5f6cbcb2e03a8dbb9a5914821cc9cd9fe0d4b7017bce36430fb4fd0a59e7b203",
+      "bytes": 86259,
+      "priority": 2,
+      "installRank": 58,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_welcome",
+      "description": "Kairo waving The Next Epoch flag in welcome",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_welcome/",
+      "assetPath": "generated/animated/kairo_welcome.gif",
+      "hash": "588396cc404632b65d96d2abbe17055e338ff9aad1238f30e54f17c73a17f510",
+      "bytes": 85501,
+      "priority": 1,
+      "installRank": 24,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_gm",
+      "description": "Kairo stretching awake as the sun rises behind it",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_gm/",
+      "assetPath": "generated/animated/kairo_gm.gif",
+      "hash": "31b98ac27b14e93d5558536d2c7683799ccfe4f02d1f21ca4d43733007f89e6d",
+      "bytes": 84640,
+      "priority": 1,
+      "installRank": 25,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_angry",
+      "description": "Kairo fuming, steam venting",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_angry/",
+      "assetPath": "generated/animated/kairo_angry.gif",
+      "hash": "c40b28b787fee41c5b894d722fffe5afc9d077ccab6f471bfb76389f0e78e0b0",
+      "bytes": 79472,
+      "priority": 3,
+      "installRank": 77,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_notes",
+      "description": "Kairo taking notes",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_notes/",
+      "assetPath": "generated/animated/kairo_notes.gif",
+      "hash": "8f9513712b4aab122cf39d589b8d5562bc00973cd922a9126dcc80f411506c72",
+      "bytes": 83067,
+      "priority": 3,
+      "installRank": 78,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_upload",
+      "description": "Kairo uploading: data streaming up into its orbit",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_upload/",
+      "assetPath": "generated/animated/kairo_upload.gif",
+      "hash": "dce425f6460ed9133a374268e3cdd0eb981f325f1bedd16f5ebc8b5123cee3b6",
+      "bytes": 81853,
+      "priority": 2,
+      "installRank": 59,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_glitch",
+      "description": "Kairo glitching, then snapping back into focus",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_glitch/",
+      "assetPath": "generated/animated/kairo_glitch.gif",
+      "hash": "698319e935d20d27077caba06dafb9f1754874d34cb30acf128a2f473b327af6",
+      "bytes": 80400,
+      "priority": 3,
+      "installRank": 79,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_hug",
+      "description": "Kairo opening its arms for a hug",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_hug/",
+      "assetPath": "generated/animated/kairo_hug.gif",
+      "hash": "fd6ffbe793013ed735a53c9921f37b9835a3540c6e98628ef00c8fdae59808f9",
+      "bytes": 84664,
+      "priority": 2,
+      "installRank": 60,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_orbit",
+      "description": "Kairo’s spark completing a full orbit",
+      "category": "mascot",
+      "animated": true,
+      "frames": 36,
+      "frameDelayMs": 50,
+      "sourcePath": "source/mascot/kairo_orbit/",
+      "assetPath": "generated/animated/kairo_orbit.gif",
+      "hash": "4819128cea5928f637a7a497adcc452412442b0d4f93748bd5dd04666c41a91f",
+      "bytes": 87324,
+      "priority": 2,
+      "installRank": 61,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_eyes",
+      "description": "Kairo side-eyeing the conversation",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_eyes/",
+      "assetPath": "generated/animated/kairo_eyes.gif",
+      "hash": "90d46eb441cd256e835c1322da19a89c6de6f4fc64890b5a22f9013d680c630e",
+      "bytes": 75820,
+      "priority": 1,
+      "installRank": 26,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_cool",
+      "description": "Kairo sliding on sunglasses: based",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_cool/",
+      "assetPath": "generated/animated/kairo_cool.gif",
+      "hash": "f3492baa91d313de3c1c39b1bae04d3da14c330b2c1bd5a0bb4bebe9764031eb",
+      "bytes": 74086,
+      "priority": 1,
+      "installRank": 27,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_mic_drop",
+      "description": "Kairo dropping the mic",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_mic_drop/",
+      "assetPath": "generated/animated/kairo_mic_drop.gif",
+      "hash": "89ceb616c78bf1090f783939f5d4c91775f8c06b8b5abf1c54038478e8cee314",
+      "bytes": 81743,
+      "priority": 2,
+      "installRank": 62,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_spin",
+      "description": "Kairo doing a full happy spin",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_spin/",
+      "assetPath": "generated/animated/kairo_spin.gif",
+      "hash": "2b4f25d2c4ac4d839e0a2e4230be5d7f59140b9711b8404ae52c5a639137f96a",
+      "bytes": 96513,
+      "priority": 2,
+      "installRank": 63,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_jump",
+      "description": "Kairo jumping for joy with squash and stretch",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_jump/",
+      "assetPath": "generated/animated/kairo_jump.gif",
+      "hash": "a5b68e93ccfe5b438c110cee73eca6cbd5d82e8c2e118363a7801327e5af4381",
+      "bytes": 77641,
+      "priority": 2,
+      "installRank": 64,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_shy",
+      "description": "Kairo blushing and looking away",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_shy/",
+      "assetPath": "generated/animated/kairo_shy.gif",
+      "hash": "a4d847a23b73d7590876f6015ee0abdc419b64be41e2a6d7ebc3c5e944ec56d4",
+      "bytes": 79934,
+      "priority": 2,
+      "installRank": 65,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_pat",
+      "description": "Kairo getting a head pat",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_pat/",
+      "assetPath": "generated/animated/kairo_pat.gif",
+      "hash": "d5b78e71723a56578baa2663114dbc43266495f0c3c99d897cbf0ef530bd7b14",
+      "bytes": 83273,
+      "priority": 2,
+      "installRank": 66,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_lurk",
+      "description": "Kairo lurking in from the side",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_lurk/",
+      "assetPath": "generated/animated/kairo_lurk.gif",
+      "hash": "289d7cd86c86513207a77901baa99e425c8b520d292d26bb3949acc40752ed79",
+      "bytes": 60592,
+      "priority": 3,
+      "installRank": 80,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_money",
+      "description": "Kairo with dollar eyes, coins spinning around it",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_money/",
+      "assetPath": "generated/animated/kairo_money.gif",
+      "hash": "48668cf6dd34aac7c3568a5f750aa7df1786de3f437475798dc4b0c4b0d24ef2",
+      "bytes": 90125,
+      "priority": 2,
+      "installRank": 67,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_reading",
+      "description": "Kairo reading the paper, turning a page",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_reading/",
+      "assetPath": "generated/animated/kairo_reading.gif",
+      "hash": "bfdaf4d7c2dc74330b0f73ba1e4140460609acc2085772a922501d0a37385ef3",
+      "bytes": 79744,
+      "priority": 2,
+      "installRank": 68,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_music",
+      "description": "Kairo vibing with headphones on",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_music/",
+      "assetPath": "generated/animated/kairo_music.gif",
+      "hash": "a5c4213be5a2b000d8f445960f2ae1463995071d2154a611cd6baeea3120617e",
+      "bytes": 90581,
+      "priority": 2,
+      "installRank": 69,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_party",
+      "description": "Kairo in a party hat with confetti",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_party/",
+      "assetPath": "generated/animated/kairo_party.gif",
+      "hash": "ead5f0e337434f78e786489afa69dfe31e907870ba273b54d4783eccff8f62a8",
+      "bytes": 87233,
+      "priority": 1,
+      "installRank": 28,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_moon",
+      "description": "Kairo blasting off to the moon",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_moon/",
+      "assetPath": "generated/animated/kairo_moon.gif",
+      "hash": "906efbf65170502ee432d6fd0fb8c8c9bed8c3e201e65591f83d93b562e79735",
+      "bytes": 89983,
+      "priority": 1,
+      "installRank": 29,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_space",
+      "description": "Kairo floating weightless among the stars",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_space/",
+      "assetPath": "generated/animated/kairo_space.gif",
+      "hash": "d008911754c4978d622ccf07102d3f457303e26f2892934ff65fcbca54308c97",
+      "bytes": 80301,
+      "priority": 2,
+      "installRank": 70,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_dna",
+      "description": "Kairo holding a turning DNA helix: longevity",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_dna/",
+      "assetPath": "generated/animated/kairo_dna.gif",
+      "hash": "b26a15c8fa77b1f7a2600e8e3664a5d9e71bd83615165d2b95fcf2e6766e5a27",
+      "bytes": 89941,
+      "priority": 2,
+      "installRank": 71,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_brain",
+      "description": "Kairo holding up a glowing brain",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_brain/",
+      "assetPath": "generated/animated/kairo_brain.gif",
+      "hash": "5bbc027f497e0ba7e69a21044e064b9aba20eda307e8fbe5c0c123d65d08b51d",
+      "bytes": 82478,
+      "priority": 2,
+      "installRank": 72,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_neural",
+      "description": "Kairo at the centre of a firing neural network",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_neural/",
+      "assetPath": "generated/animated/kairo_neural.gif",
+      "hash": "25ad13cb40bd7997cec41f21f2281573b1d38611e1010828fa04e5da84b92f71",
+      "bytes": 97647,
+      "priority": 2,
+      "installRank": 73,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_debug",
+      "description": "Kairo debugging: a bug scurrying past the magnifier",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_debug/",
+      "assetPath": "generated/animated/kairo_debug.gif",
+      "hash": "2c1d0f76409d3b5eebf8d011df1f830b0ad228a6f08f47067810085de95f9ab4",
+      "bytes": 89787,
+      "priority": 2,
+      "installRank": 74,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_loading",
+      "description": "Kairo loading: a progress bar filling and resetting",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_loading/",
+      "assetPath": "generated/animated/kairo_loading.gif",
+      "hash": "e92a8a65b4e4c802d66b7f0f8b09721ee13b7452d1f649efed77bef173128215",
+      "bytes": 82181,
+      "priority": 3,
+      "installRank": 81,
+      "presets": [
+        "complete"
+      ],
+      "discordEmojiId": null
+    },
+    {
+      "name": "kairo_actually",
+      "description": "Kairo pushing up its glasses: well, actually",
+      "category": "mascot",
+      "animated": true,
+      "frames": 32,
+      "frameDelayMs": 60,
+      "sourcePath": "source/mascot/kairo_actually/",
+      "assetPath": "generated/animated/kairo_actually.gif",
+      "hash": "a2bace4928a63638c42643f54d2ee5a5584d83dd93982f56b6d2a20a53cd4bd2",
+      "bytes": 86768,
+      "priority": 2,
+      "installRank": 75,
       "presets": [
         "complete"
       ],

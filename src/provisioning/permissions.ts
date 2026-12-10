@@ -18,6 +18,7 @@ export interface RoleIds {
   restricted?: string;
   curator?: string;
   staff: string[];
+  limitedStaff?: string[];
   /** User IDs of server-listing bots present in the guild (see LISTING_BOTS). */
   listing?: string[];
 }
@@ -159,10 +160,12 @@ export function computeOverwrites(
       listing(LISTING_TALK);
       break;
     case 'staff':
+      ids.limitedStaff?.forEach((s) => add(s, or(VIEW, TALK, P.UseApplicationCommands), 0n));
       add(ids.everyone, 0n, P.ViewChannel);
       ids.staff.forEach((s) => add(s, or(VIEW, TALK), 0n));
       break;
     case 'staff-log':
+      ids.limitedStaff?.forEach((s) => add(s, VIEW, or(P.SendMessages, P.CreatePublicThreads)));
       add(ids.everyone, 0n, P.ViewChannel);
       ids.staff.forEach((s) => add(s, VIEW, or(P.SendMessages, P.CreatePublicThreads)));
       break;

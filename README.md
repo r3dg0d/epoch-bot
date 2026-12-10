@@ -46,7 +46,7 @@ Full command reference: **[docs/commands.md](docs/commands.md)** · Architecture
 | **Verification** | Unverified role on join → rules acknowledgement → randomized challenge (visual button challenge or an accessible text-only alternative) → Verified + Member. Challenges are CSPRNG-generated, HMAC-hashed, single-use, user-bound and expire. Configurable account age, attempts, cooldowns, manual review, raid detection and optional automatic (reversible) lockdown. No passwords, tokens, IDs or biometrics — ever. |
 | **Moderation** | Warn / timeout / kick / ban / unban / purge / lock / unlock / slowmode / report / case / history / appeal, numbered persistent cases, hierarchy checks, escalation (only reversible timeouts are automatic; anything heavier goes to the review queue), anti-spam (bursts, duplicates, mention spam, phishing-link heuristics), raid lockdown with exact permission snapshot/restore, one-click false-positive recovery. |
 | **EPOCH Intelligence** | Optional SI assistant: `/ask` `/explain` `/summarize` `/debate` `/forecast`. Per-user limits, budgets, channel allowlists, opt-out, prompt-injection boundaries. It has **no tools and no Discord privileges** — it can only return sanitised text. |
-| **Intelligence Network** | 12 source adapters (RSS/Atom, arXiv, PubMed, Europe PMC, Crossref, OpenAlex, Semantic Scholar, ClinicalTrials.gov, bioRxiv/medRxiv, GitHub releases, public web pages with robots.txt, SearXNG web search) → dedup → classification across 47 topics → evidence grading → optional SI analysis → significance scoring → routing → Discord embeds → FTS5 research library. Daily briefing, weekly *State of Civilization*, monthly report, corrections workflow, review queue for exceptional claims. |
+| **Intelligence Network** | 15 source adapters (RSS/Atom, arXiv, PubMed, Europe PMC, Crossref, OpenAlex, Semantic Scholar, ClinicalTrials.gov, bioRxiv/medRxiv, GitHub releases, public web pages with robots.txt, SearXNG web search, Hacker News, Hugging Face Papers, and X accounts) → dedup → classification across 47 topics → evidence grading → optional SI analysis → significance scoring → routing → Discord embeds → FTS5 research library. Daily briefing, weekly *State of Civilization*, monthly report, corrections workflow, review queue for exceptional claims. |
 | **Custom emojis** | 136 original emojis (126 static, 10 animated) drawn as vector code in the emblem's ivory-and-obsidian style, rendered to validated 128×128 PNG/GIF assets. `/emoji setup` detects free slots, recommends a preset and uploads after confirmation; reruns are idempotent and never touch other emojis. EPOCH's own messages use them with plain-text fallbacks. |
 | **Engagement** | Native Discord polls, scheduled events, anonymous suggestions, statistics, profiles, discussion topics, feedback. No streaks, no unsolicited DMs, no manipulative mechanics. |
 
@@ -335,7 +335,28 @@ EPOCH gathers context, each part switchable per server with `/config si`:
   curator can remove it.
 - **Research archive**: matching Intelligence Network records, cited as `[EIN-n]`.
 - **Web search** (`web-search`): Wikipedia by default (no key), or Brave Search (`BRAVE_SEARCH_API_KEY`) or a SearXNG
-  instance (`SEARXNG_URL`) with `SI_WEB_SEARCH`. Cited as `[W1]`.
+  instance (`SEARXNG_URL`) with `SI_WEB_SEARCH`. Tags show how the result was retrieved: `[WIKI1]` for Wikipedia,
+  `[BR1]` for Brave Search, and `[SX1]` for SearXNG. A Wikipedia page found through SearXNG carries an `[SX1]` tag.
+- **Public X posts** are available through optional Xearch for recent developments, questions about an X account,
+  and links to individual posts. Cited as `[X1]`. The Research watchlist and forecast checks also use Xearch.
+  See [search and monitoring setup](docs/operations.md#xearch-and-searxng).
+- **Research search** (`/search query:… mode:smart|quick|deep`). Results are private to the member.
+  - **Smart** (default) answers simple lookups directly (Wikipedia, SearXNG/Brave and X in parallel, plus a short
+    cited answer) and *researches* complex requests: comparisons, multi-part questions and long requests.
+  - **Research** means a model plans the request into targeted subqueries (strict JSON schema, sanitised and
+    grounded in the member's own words, with a model-free fallback). Each subquery goes only to the providers
+    that suit it: Wikipedia for background, the web for official docs, manuals, papers and news, X for community
+    opinion. Searches run in parallel with timeouts and retries. Off-topic results are filtered out, the most
+    relevant pages are read (robots.txt respected, SSRF-safe), and EPOCH writes an answer whose `[S1]` citations
+    are checked against what it actually retrieved.
+  - **Deep** reads more pages and runs one bounded round of follow-up searches for criteria the evidence does not
+    cover. **Quick** never calls a model.
+  - The reply updates in place while it works, then offers **Answer**, **Sources**, **Search plan** and
+    **Research deeper**, alongside the original Wikipedia / SearXNG / X tabs with **Previous** and **Next**.
+  - **Save a result to server knowledge** keeps a public excerpt and its link for future `[KB-n]` citations.
+  - Limits and budgets are in `si.search` (subqueries, concurrency, timeouts, pages read, follow-ups, cache, and
+    per-member, deep and per-server hourly limits). Planning and synthesis use the configured SI routes with
+    `requireZeroCost`, so they never add paid model spend.
 
 EPOCH lists only the sources an answer actually cites, with their real links, so a citation cannot point to a made-up
 source. Long answers are split across several messages instead of being cut off, and an answer that reaches the token

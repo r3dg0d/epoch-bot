@@ -5,6 +5,7 @@ import {
   overwritesEqual,
   type RoleIds,
 } from './permissions.js';
+import { LIMITED_STAFF_ROLE_KEYS } from '../templates/architecture.js';
 import type { DesiredState } from './desired.js';
 import { liveRoleOrder } from './roleOrder.js';
 import { automodKey, categoryKey, channelKey, messageKey, roleKey } from './store.js';
@@ -19,6 +20,8 @@ export interface PlanInput {
   /** Whether stored message IDs still resolve to a message (checked by the caller via the gateway). */
   messageAlive: (record: ManagedRecord) => boolean;
 }
+
+const limitedStaff = new Set<string>(LIMITED_STAFF_ROLE_KEYS);
 
 const norm = (s: string) => s.trim().toLowerCase();
 const compatibleKind = (a: SnapChannelKind, b: SnapChannelKind) => {
@@ -36,6 +39,7 @@ export const OVERWRITE_ROLE_KEYS = new Set([
   'founder',
   'administrator',
   'moderator',
+  ...LIMITED_STAFF_ROLE_KEYS,
   'verified',
   'restricted',
   'research-curator',
@@ -54,6 +58,7 @@ export function resolveRoleIds(
     ...(lookup('restricted') ? { restricted: lookup('restricted')! } : {}),
     ...(lookup('research-curator') ? { curator: lookup('research-curator')! } : {}),
     staff,
+    limitedStaff: LIMITED_STAFF_ROLE_KEYS.map(lookup).filter((x): x is string => !!x),
     ...(snapshot.listingBotIds?.length ? { listing: [...snapshot.listingBotIds].sort() } : {}),
   };
 }
@@ -102,7 +107,7 @@ export function plan(input: PlanInput): Plan {
       planned.set(spec.key, id);
       const live = rolesById.get(id)!;
       if (live.position >= snapshot.botHighestPosition) {
-        warnings.push(
+        (limitedStaff.has(spec.key) ? blockers : warnings).push(
           `Role ${live.name} sits above EPOCH's role and cannot be managed; move EPOCH's role higher.`,
         );
         unchanged++;
@@ -128,7 +133,7 @@ export function plan(input: PlanInput): Plan {
     }
     const adopt = snapshot.roles.find(
       (r) =>
-        norm(r.name) === norm(spec.name) &&
+        [spec.name, ...(spec.aliases ?? [])].some((name) => norm(r.name) === norm(name)) &&
         !r.managed &&
         r.id !== snapshot.everyoneRoleId &&
         !managedIds.has(r.id) &&
@@ -138,8 +143,8 @@ export function plan(input: PlanInput): Plan {
       claimed.add(adopt.id);
       planned.set(spec.key, adopt.id);
       if (adopt.position >= snapshot.botHighestPosition) {
-        warnings.push(
-          `Existing role ${adopt.name} is above EPOCH's role: it will be tracked but not edited.`,
+        (limitedStaff.has(spec.key) ? blockers : warnings).push(
+          `Existing role ${adopt.name} is above EPOCH's role and cannot be safely updated.`,
         );
       }
       steps.push({

@@ -46,6 +46,7 @@ export interface RoleSpec {
   hoist?: boolean;
   mentionable?: boolean;
   permissions: bigint[];
+  aliases?: string[];
   description?: string;
   /** Created only when its feature is enabled (see `optionalRoleKeys`). */
   optional?: 'contribution-roles' | 'radar';
@@ -315,6 +316,32 @@ export const ROLES: RoleSpec[] = [
   },
   { key: 'moderator', name: 'Moderator', group: 'staff', color: C.mod, hoist: true, permissions: MOD_PERMS },
   {
+    key: 'co-founder',
+    name: 'Co-founder',
+    aliases: ['Cofounder'],
+    group: 'staff',
+    color: C.founder,
+    hoist: true,
+    permissions: [],
+  },
+  {
+    key: 'co-founder-trial',
+    name: 'Co-founder (Trial)',
+    aliases: ['Cofounder (Trial)'],
+    group: 'staff',
+    color: C.founder,
+    hoist: true,
+    permissions: [],
+  },
+  {
+    key: 'moderator-trial',
+    name: 'Moderator (Trial)',
+    group: 'staff',
+    color: C.mod,
+    hoist: true,
+    permissions: [],
+  },
+  {
     key: 'research-curator',
     name: 'Research Curator',
     group: 'staff',
@@ -399,6 +426,7 @@ export function activeRoles(features: ReadonlySet<string> = new Set()): RoleSpec
 }
 
 export const ROLE_BY_KEY = new Map(ROLES.map((r) => [r.key, r]));
+export const LIMITED_STAFF_ROLE_KEYS = ['co-founder', 'co-founder-trial', 'moderator-trial'] as const;
 export const STAFF_ROLE_KEYS = ['founder', 'administrator', 'moderator'] as const;
 export const SELF_ASSIGNABLE_GROUPS: RoleGroup[] = ['interest', 'notification'];
 

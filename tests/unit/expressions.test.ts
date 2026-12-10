@@ -203,7 +203,7 @@ describe('committed manifests', () => {
         category: string;
       }>;
     };
-    expect(m.sounds.filter((s) => s.category !== 'voice')).toHaveLength(35);
+    expect(m.sounds.filter((s) => s.category !== 'voice')).toHaveLength(40);
     expect(m.sounds.filter((s) => s.category === 'voice')).toHaveLength(35);
     expect(new Set(m.sounds.map((s) => s.name.toLowerCase())).size).toBe(m.sounds.length);
     for (const s of m.sounds) {

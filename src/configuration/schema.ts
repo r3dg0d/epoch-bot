@@ -210,10 +210,50 @@ const siSchema = z.object({
       /** wikipedia needs no key; brave needs braveApiKey; searxng needs searxngUrl; none disables. */
       provider: z.enum(['wikipedia', 'brave', 'searxng', 'none']).default('wikipedia'),
       braveApiKey: z.string().optional(),
-      searxngUrl: z.string().url().optional(),
+      searxngUrl: z.url({ protocol: /^https?$/ }).optional(),
+      searxngAllowPrivate: boolish.optional(),
       results: intish(1, 8).default(4),
     })
     .default({ provider: 'wikipedia', results: 4 }),
+  /** /search research pipeline: planning, parallel searches, page reading and synthesis. */
+  search: z
+    .object({
+      maxSubqueries: intish(1, 12).default(6),
+      deepMaxSubqueries: intish(1, 16).default(10),
+      concurrency: intish(1, 8).default(4),
+      perProviderConcurrency: intish(1, 6).default(3),
+      providerTimeoutMs: intish(1000, 60_000).default(10_000),
+      timeoutMs: intish(5000, 180_000).default(45_000),
+      deepTimeoutMs: intish(5000, 300_000).default(90_000),
+      resultsPerQuery: intish(2, 16).default(6),
+      evidencePages: intish(0, 8).default(3),
+      deepEvidencePages: intish(0, 12).default(6),
+      followUpQueries: intish(0, 4).default(3),
+      synthesisSources: intish(3, 20).default(12),
+      cacheMinutes: intish(0, 1440).default(15),
+      /** Research (planned) searches per member per hour; quick searches are limited separately. */
+      perUserPerHour: intish(1, 200).default(10),
+      deepPerUserPerHour: intish(1, 100).default(4),
+      guildPerHour: intish(1, 2000).default(60),
+    })
+    .default({
+      maxSubqueries: 6,
+      deepMaxSubqueries: 10,
+      concurrency: 4,
+      perProviderConcurrency: 3,
+      providerTimeoutMs: 10_000,
+      timeoutMs: 45_000,
+      deepTimeoutMs: 90_000,
+      resultsPerQuery: 6,
+      evidencePages: 3,
+      deepEvidencePages: 6,
+      followUpQueries: 3,
+      synthesisSources: 12,
+      cacheMinutes: 15,
+      perUserPerHour: 10,
+      deepPerUserPerHour: 4,
+      guildPerHour: 60,
+    }),
   timeoutMs: intish(1000, 600_000).default(60_000),
 });
 
@@ -353,6 +393,16 @@ export const appConfigSchema = z.object({
   si: siSchema.default(siSchema.parse({})),
   radar: radarSchema.default(radarSchema.parse({})),
   research: z.object({ enabled: boolish.default(false) }).default({ enabled: false }),
+  xearch: z
+    .object({
+      command: z.string().regex(/^\//, 'expected an absolute executable path').optional(),
+      args: z.array(z.string()).max(16).default([]),
+      assistant: boolish.default(true),
+      monitoring: boolish.default(true),
+      forecastChecks: boolish.default(false),
+      pollsPerMinute: intish(1, 4).default(2),
+    })
+    .prefault({}),
   intelligence: intelligenceSchema.default(intelligenceSchema.parse({})),
   retention: retentionSchema.default(retentionSchema.parse({})),
   backups: z.object({ dir: z.string().default('./data/backups') }).default({ dir: './data/backups' }),

@@ -11,6 +11,7 @@ import {
 } from 'discord.js';
 import type { AppConfig } from '../configuration/schema.js';
 import { CID } from '../components/ids.js';
+import { xStatusId } from '../integrations/xearch.js';
 import { parseJson } from '../database/db.js';
 import {
   EVIDENCE_LABELS,
@@ -75,6 +76,7 @@ export function flashEmbed(cfg: AppConfig, ctx: PublishContext, guildId?: string
       : 'Not yet assessed.',
   );
   field(e, 'Primary sources', primarySources(ctx));
+  field(e, 'Discovery', discoveryPost(item));
   e.setFooter({ text: `EPOCH Intelligence Network · EIN-${item.id} · FLASH · Not medical advice` });
   return e;
 }
@@ -83,7 +85,7 @@ export function flashEmbed(cfg: AppConfig, ctx: PublishContext, guildId?: string
 function primarySources(ctx: PublishContext): string {
   const { item } = ctx;
   const ids = parseJson<Record<string, string>>(item.identifiers, {});
-  const lines = [`[${sanitizeInline(item.source_name)}](${item.url})`];
+  const lines = [primaryLink(item)];
   if (ids.doi) lines.push(`DOI [${ids.doi}](https://doi.org/${ids.doi})`);
   if (ids.pmid) lines.push(`PMID [${ids.pmid}](https://pubmed.ncbi.nlm.nih.gov/${ids.pmid}/)`);
   if (ids.nct) lines.push(`Trial [${ids.nct}](https://clinicaltrials.gov/study/${ids.nct})`);
@@ -91,6 +93,16 @@ function primarySources(ctx: PublishContext): string {
   for (const r of ctx.related ?? [])
     lines.push(`Also reported: [${truncate(sanitizeInline(r.source), 60)}](${r.url})`);
   return lines.join('\n');
+}
+
+function discoveryPost(item: ItemRow): string | null {
+  const post = parseJson<{ extra?: { discoveryPost?: string } }>(item.score_detail, {}).extra?.discoveryPost;
+  return typeof post === 'string' && xStatusId(post) ? `[View the original X post](<${post}>)` : null;
+}
+
+function primaryLink(item: ItemRow): string {
+  const label = discoveryPost(item) ? new URL(item.url).hostname : item.source_name;
+  return `[${sanitizeInline(label)}](${item.url})`;
 }
 
 export function itemEmbed(cfg: AppConfig, ctx: PublishContext, guildId?: string): EmbedBuilder {
@@ -172,7 +184,7 @@ export function itemEmbed(cfg: AppConfig, ctx: PublishContext, guildId?: string)
     e,
     'Source',
     [
-      `[${sanitizeInline(item.source_name)}](${item.url})`,
+      primaryLink(item),
       item.doi ? `DOI: [${item.doi}](https://doi.org/${item.doi})` : null,
       authors.length ? `${authors.slice(0, 3).join(', ')}${authors.length > 3 ? ' et al.' : ''}` : null,
       inst.length ? inst.slice(0, 2).join('; ') : null,
@@ -181,6 +193,7 @@ export function itemEmbed(cfg: AppConfig, ctx: PublishContext, guildId?: string)
       .join('\n'),
     true,
   );
+  field(e, 'Discovery', discoveryPost(item));
   e.setFooter({
     text: `EPOCH Intelligence Network · ${footerTag(item.id)} · ${analysis.method === 'si' ? 'SI-assisted summary' : 'Summary from source abstract'} · Not medical advice`,
   });

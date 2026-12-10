@@ -149,7 +149,11 @@ export class DiscordGuildGateway implements GuildGateway {
   }
 
   async setRolePositions(order: Array<{ id: string; position: number }>): Promise<void> {
-    await this.guild.roles.setPositions(order.map((o) => ({ role: o.id, position: o.position })));
+    // A full hierarchy plan includes integration-role slots, but Discord rejects
+    // requests that include those immutable roles, even when their order stays the same.
+    const editable = order.filter(({ id }) => this.guild.roles.cache.get(id)?.editable);
+    if (editable.length)
+      await this.guild.roles.setPositions(editable.map(({ id, position }) => ({ role: id, position })));
   }
 
   async createChannel(input: ChannelInput, reason: string): Promise<string> {

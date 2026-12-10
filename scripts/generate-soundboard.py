@@ -672,6 +672,76 @@ def _(rng):
     return reverb(b, 0.28, 1.1)
 
 
+# Kairo (mascot) ------------------------------------------------------------------
+# Kairo's "voice" is an original chirp language: a soft pulse tone through two vowel formants with
+# pitch glides (warm, vowel-like syllables rather than whistles or beeps), plus its orbit-spark bells.
+
+def kairo_syllable(f_start: float, f_end: float, dur: float, vowels, rng) -> np.ndarray:
+    """One Kairo syllable: gliding pitch, morphing vowel, soft attack and release."""
+    n = int(dur * SR)
+    f0 = np.geomspace(f_start, f_end, n)
+    v = formant_voice(f0, dur, vowels, rng)
+    return lowpass(v, 5200) * env_asr(n, 0.02, min(0.08, dur * 0.4))
+
+
+AH = (800, 1250, 1.0)
+EE = (330, 2300, 0.9)
+OO = (380, 900, 0.9)
+EH = (560, 1800, 0.95)
+
+
+@sound("kairo-hello", "Kairo Hello", "reaction", "Kairo chirping a cheerful hello", "kairo_wave", "👋", 1)
+def _(rng):
+    b = stereo(1.5)
+    at(b, pan(kairo_syllable(330, 470, 0.16, [EH, AH], rng), -0.1), 0.02, 0.55)
+    at(b, pan(kairo_syllable(420, 620, 0.24, [OO, EE], rng), 0.1), 0.22, 0.6)
+    at(b, pan(bell(note("E6"), 0.9, 0.7, 0.8), 0.35), 0.48, 0.16)
+    at(b, pan(bell(note("B6"), 1.0, 0.8, 0.8), 0.5), 0.56, 0.12)
+    return reverb(b, 0.18, 0.7)
+
+
+@sound("kairo-yay", "Kairo Yay", "reaction", "Kairo cheering with three bright chirps", "kairo_celebrate", "🎉", 1)
+def _(rng):
+    b = stereo(1.6)
+    for i, (f0, f1) in enumerate([(392, 523), (440, 587), (523, 784)]):
+        at(b, pan(kairo_syllable(f0, f1, 0.13 if i < 2 else 0.28, [EH, EE], rng), -0.3 + 0.3 * i), 0.02 + 0.15 * i, 0.55)
+    for i, nn in enumerate(["G6", "C7", "E7"]):
+        at(b, pan(bell(note(nn), 0.8, 0.6, 0.9), rng.uniform(-0.6, 0.6)), 0.55 + 0.06 * i, 0.1)
+    return reverb(b, 0.2, 0.8)
+
+
+@sound("kairo-hmm", "Kairo Hmm", "reaction", "Kairo thinking it over, with a curious uptick", "kairo_think", "🤔", 2)
+def _(rng):
+    b = stereo(1.9)
+    hum = kairo_syllable(196, 185, 0.7, [OO, OO], rng)
+    at(b, hum, 0.02, 0.45)
+    at(b, pan(kairo_syllable(220, 330, 0.22, [EH, EE], rng), 0.15), 0.8, 0.5)
+    for i in range(4):
+        at(b, pan(fm(note("C6") * (1 + 0.12 * i), 2.0, 0.6, 0.06, 0.04, 0.02), rng.uniform(-0.5, 0.5)), 1.15 + 0.07 * i, 0.08)
+    return reverb(b, 0.18, 0.8)
+
+
+@sound("kairo-uh-oh", "Kairo Uh Oh", "reaction", "Kairo noticing something went wrong", "kairo_sweat", "😬", 2)
+def _(rng):
+    b = stereo(1.4)
+    at(b, pan(kairo_syllable(440, 420, 0.16, [AH, AH], rng), -0.1), 0.02, 0.55)
+    at(b, pan(kairo_syllable(330, 262, 0.3, [OO, OO], rng), 0.1), 0.22, 0.55)
+    wob = osc(note("A4") * (1 + 0.03 * np.sin(2 * np.pi * 7 * t_of(0.35))), 0.35, "tri") * env_ad(int(0.35 * SR), 0.01, 0.25)
+    at(b, lowpass(wob, 2000), 0.58, 0.12)
+    return reverb(b, 0.16, 0.7)
+
+
+@sound("kairo-spark", "Kairo Spark", "reaction", "Kairo's orbit spark powering up", "kairo_orbit", "✨", 2)
+def _(rng):
+    b = stereo(2.2)
+    rise = sweep_filter(noise(0.9, rng), 300, 7000, 2.0, "bp") * env_asr(int(0.9 * SR), 0.6, 0.2)
+    at(b, rise, 0.0, 0.07)
+    for i, nn in enumerate(["C5", "E5", "G5", "B5", "D6", "G6"]):
+        at(b, pan(bell(note(nn), 1.2, 0.9, 0.9), -0.6 + 0.24 * i), 0.1 + 0.09 * i, 0.2)
+    at(b, pan(kairo_syllable(523, 880, 0.18, [EH, EE], rng), 0.0), 0.72, 0.45)
+    return reverb(b, 0.26, 1.0)
+
+
 # Voice lines ---------------------------------------------------------------------
 
 VOICE_LINES = [

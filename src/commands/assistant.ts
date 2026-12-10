@@ -28,6 +28,7 @@ const REASONS: Record<string, string> = {
 const USED_LABELS = {
   chat: 'recent chat',
   web: 'web search',
+  x: 'X search',
   knowledge: 'knowledge base',
   archive: 'research archive',
 };

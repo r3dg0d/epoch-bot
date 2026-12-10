@@ -2,7 +2,9 @@ import type { Collection, Message } from 'discord.js';
 import type { AppConfig } from '../configuration/schema.js';
 import { archiveLookup } from '../community/assistantChannel.js';
 import type { AppContext } from '../context.js';
+import { xHandle, xStatusId } from '../integrations/xearch.js';
 import { stripHtml } from '../research/sources/text.js';
+import { searxngSearchUrl } from '../research/sources/web.js';
 import { safeFetch } from '../security/net.js';
 import { truncate } from '../services/embeds.js';
 import type { KnowledgeBase } from './knowledge.js';
@@ -10,7 +12,7 @@ import type { KnowledgeBase } from './knowledge.js';
 /**
  * Retrieval for EPOCH Intelligence. Before answering, EPOCH gathers (each optional and per-server
  * switchable): recent messages in the channel, matching passages from the community knowledge base,
- * public research-archive records, and web search results. Every source gets a tag ([W1], [KB-2],
+ * public research-archive records, and web search results. Every source gets a tag ([SX1], [KB-2],
  * [EIN-12]); the model is told to cite tags, and EPOCH lists only the sources the answer actually cites,
  * with their real links, so citations cannot be invented. All retrieved text is untrusted data.
  */
@@ -18,14 +20,14 @@ export interface Source {
   tag: string;
   title: string;
   url: string | null;
-  kind: 'web' | 'knowledge' | 'archive';
+  kind: 'web' | 'x' | 'knowledge' | 'archive';
 }
 
 export interface Retrieved {
   blocks: { label: string; text: string }[];
   sources: Source[];
   /** Which kinds of context were used, for the footer. */
-  used: ('chat' | 'web' | 'knowledge' | 'archive')[];
+  used: ('chat' | 'web' | 'x' | 'knowledge' | 'archive')[];
 }
 
 export const EMPTY_RETRIEVAL: Retrieved = { blocks: [], sources: [], used: [] };
@@ -47,26 +49,35 @@ export function searchTerms(question: string, max = 10): string {
     .join(' ');
 }
 
+const WEB_TAGS = { wikipedia: 'WIKI', searxng: 'SX', brave: 'BR' } as const;
+type WebProvider = keyof typeof WEB_TAGS;
+
 export interface WebResult {
+  provider: WebProvider;
   title: string;
   url: string;
   snippet: string;
 }
 
-type Http = (url: string, headers?: Record<string, string>) => Promise<{ status: number; body: string }>;
+type Http = (
+  url: string,
+  headers?: Record<string, string>,
+  allowPrivate?: boolean,
+) => Promise<{ status: number; body: string }>;
 
-const defaultHttp =
+export const searchHttp =
   (userAgent: string): Http =>
-  (url, headers) =>
+  (url, headers, allowPrivate) =>
     safeFetch(url, {
+      ...(allowPrivate ? { allowPrivate: true, maxRedirects: 0 } : {}),
       headers: { accept: 'application/json', ...headers },
       timeoutMs: 8000,
       maxBytes: 1_500_000,
       userAgent,
     });
 
-/** Web search through the configured provider. Never throws: a failed search just means no results. */
-export async function webSearch(
+/** Query the configured web provider. Propagates provider failure so search views can distinguish it from no hits. */
+export async function queryWeb(
   cfg: AppConfig['si']['webSearch'],
   query: string,
   http: Http,
@@ -74,41 +85,48 @@ export async function webSearch(
   const q = query.trim();
   if (!q || cfg.provider === 'none') return [];
   const n = cfg.results;
-  try {
-    if (cfg.provider === 'brave' && cfg.braveApiKey) {
-      const u = new URL('https://api.search.brave.com/res/v1/web/search');
-      u.searchParams.set('q', q);
-      u.searchParams.set('count', String(n));
-      const r = await http(u.toString(), { 'x-subscription-token': cfg.braveApiKey });
-      if (r.status !== 200) return [];
-      const j = JSON.parse(r.body) as {
-        web?: { results?: { title?: string; url?: string; description?: string }[] };
-      };
-      return clean(
-        (j.web?.results ?? []).map((x) => ({
-          title: x.title ?? '',
-          url: x.url ?? '',
-          snippet: x.description ?? '',
-        })),
-        n,
-      );
-    }
-    if (cfg.provider === 'searxng' && cfg.searxngUrl) {
-      const u = new URL('/search', cfg.searxngUrl);
-      u.searchParams.set('q', q);
-      u.searchParams.set('format', 'json');
-      const r = await http(u.toString());
-      if (r.status !== 200) return [];
-      const j = JSON.parse(r.body) as { results?: { title?: string; url?: string; content?: string }[] };
-      return clean(
-        (j.results ?? []).map((x) => ({ title: x.title ?? '', url: x.url ?? '', snippet: x.content ?? '' })),
-        n,
-      );
-    }
-    return await wikipedia(q, n, http);
-  } catch {
-    return [];
+  if (cfg.provider === 'brave' && cfg.braveApiKey) {
+    const u = new URL('https://api.search.brave.com/res/v1/web/search');
+    u.searchParams.set('q', q);
+    u.searchParams.set('count', String(n));
+    const r = await http(u.toString(), { 'x-subscription-token': cfg.braveApiKey });
+    if (r.status !== 200) throw new Error('Brave Search is unavailable.');
+    const j = JSON.parse(r.body) as {
+      web?: { results?: { title?: string; url?: string; description?: string }[] };
+    };
+    return clean(
+      (j.web?.results ?? []).map((x) => ({
+        title: x.title ?? '',
+        url: x.url ?? '',
+        snippet: x.description ?? '',
+      })),
+      n,
+      'brave',
+    );
   }
+  if (cfg.provider === 'searxng' && cfg.searxngUrl) {
+    const u = searxngSearchUrl(cfg.searxngUrl);
+    u.searchParams.set('q', q);
+    u.searchParams.set('format', 'json');
+    const r = await http(u.toString(), undefined, cfg.searxngAllowPrivate);
+    if (r.status !== 200) throw new Error('SearXNG is unavailable.');
+    const j = JSON.parse(r.body) as { results?: { title?: string; url?: string; content?: string }[] };
+    return clean(
+      (j.results ?? []).map((x) => ({ title: x.title ?? '', url: x.url ?? '', snippet: x.content ?? '' })),
+      n,
+      'searxng',
+    );
+  }
+  return await wikipedia(q, n, http);
+}
+
+/** Assistant retrieval continues when its web provider fails. */
+export async function webSearch(
+  cfg: AppConfig['si']['webSearch'],
+  query: string,
+  http: Http,
+): Promise<WebResult[]> {
+  return queryWeb(cfg, query, http).catch(() => []);
 }
 
 /** Wikipedia: search, then fetch plain-text introductions for the top hits. No API key needed. */
@@ -127,7 +145,7 @@ async function wikipedia(q: string, n: number, http: Http): Promise<WebResult[]>
   const find = async (query: string) => {
     s.searchParams.set('srsearch', query);
     const r = await http(s.toString());
-    if (r.status !== 200) return [];
+    if (r.status !== 200) throw new Error('Wikipedia search is unavailable.');
     return (
       (JSON.parse(r.body) as { query?: { search?: { title: string; snippet?: string }[] } }).query?.search ??
       []
@@ -166,12 +184,14 @@ async function wikipedia(q: string, n: number, http: Http): Promise<WebResult[]>
       snippet: extract.get(h.title) || h.snippet || '',
     })),
     n,
+    'wikipedia',
   );
 }
 
-function clean(results: WebResult[], n: number): WebResult[] {
+function clean(results: Omit<WebResult, 'provider'>[], n: number, provider: WebProvider): WebResult[] {
   return results
     .map((r) => ({
+      provider,
       title: stripHtml(r.title).trim(),
       url: r.url,
       snippet: truncate(stripHtml(r.snippet).trim(), 900),
@@ -216,7 +236,7 @@ export function formatChat(
 export function citedSources(text: string, sources: readonly Source[]): Source[] {
   const byTag = new Map(sources.map((s) => [s.tag, s]));
   const out: Source[] = [];
-  for (const m of text.matchAll(/\[(W\d+|KB-\d+|EIN-\d+)\]/g)) {
+  for (const m of text.matchAll(/\[([A-Z]+-?\d+)\]/g)) {
     const s = byTag.get(m[1]!);
     if (s && !out.includes(s)) out.push(s);
   }
@@ -227,6 +247,33 @@ export function sourcesList(sources: readonly Source[]): string {
   return sources
     .map((s) => `[${s.tag}] ${s.url ? `[${truncate(s.title, 90)}](<${s.url}>)` : truncate(s.title, 90)}`)
     .join('\n');
+}
+
+async function searchX(xearch: AppContext['xearch'], question: string, terms: string) {
+  if (!xearch) return [];
+  const url = question.match(/https?:\/\/[^\s<>]+/gi)?.find((value) => xStatusId(value));
+  const id = url && xStatusId(url);
+  if (id) {
+    const post = await xearch.post(id).catch(() => undefined);
+    return post ? [post] : [];
+  }
+  const handle = question.match(/(?:^|\s)@([a-z0-9_]{1,15})(?![a-z0-9_])/i)?.[1];
+  const latest =
+    /\b(latest|recent(?:ly)?|today|yesterday|this week|announc\w*|releas\w*|launch\w*|breakthrough\w*|new paper|updates?|news)\b/i.test(
+      question,
+    );
+  const onX = /\b(?:on|from|search) X\b|\b(?:Twitter|tweets?|X posts?)\b/i.test(question);
+  if (!latest && !onX && !handle) return [];
+  const subject = handle ? xHandle(handle) : undefined;
+  const query = subject
+    ? terms
+        .split(' ')
+        .filter((term) => term.toLowerCase() !== subject)
+        .join(' ')
+    : terms;
+  return xearch
+    .search(query || subject || '', { ...(subject ? { handle: subject } : {}), latest })
+    .catch(() => []);
 }
 
 export type RetrievalMode =
@@ -246,9 +293,11 @@ export interface GatherInput {
  * so nothing is retrieved for those modes.
  */
 export async function gather(
-  ctx: Pick<AppContext, 'cfg' | 'settings' | 'db' | 'research' | 'client'> & { knowledge: KnowledgeBase },
+  ctx: Pick<AppContext, 'cfg' | 'settings' | 'db' | 'research' | 'client' | 'xearch'> & {
+    knowledge: KnowledgeBase;
+  },
   input: GatherInput,
-  http: Http = defaultHttp(ctx.cfg.http.userAgent),
+  http: Http = searchHttp(ctx.cfg.http.userAgent),
 ): Promise<Retrieved> {
   if (input.mode === 'summarize' || input.mode === 'research') return EMPTY_RETRIEVAL;
   const g = ctx.settings.get(input.guildId).si;
@@ -301,9 +350,23 @@ export async function gather(
   });
 
   if (g.webSearch ?? true) {
-    const results = await webSearch(ctx.cfg.si.webSearch, searchTerms(input.question), http);
+    const terms = searchTerms(input.question.replace(/https?:\/\/\S+|[\w.+-]+@[\w.-]+\.[a-z]+/gi, ' '));
+    const [results, posts] = await Promise.all([
+      webSearch(ctx.cfg.si.webSearch, terms, http),
+      ctx.cfg.xearch.assistant ? searchX(ctx.xearch, input.question, terms) : [],
+    ]);
+    posts.forEach((post, n) => {
+      const tag = `X${n + 1}`;
+      const authorAndDate = `@${post.handle} on X · ${new Date(post.publishedAt).toISOString().slice(0, 10)}`;
+      out.sources.push({ tag, title: authorAndDate, url: post.url, kind: 'x' });
+      out.blocks.push({
+        label: `x-post ${tag}`,
+        text: `[${tag}] ${authorAndDate} — ${post.url}\n${truncate(post.text, 700)}`,
+      });
+    });
+    if (posts.length) out.used.push('x');
     results.forEach((r, n) => {
-      const tag = `W${n + 1}`;
+      const tag = `${WEB_TAGS[r.provider]}${n + 1}`;
       out.sources.push({ tag, title: r.title, url: r.url, kind: 'web' });
       out.blocks.push({ label: `web-result ${tag}`, text: `[${tag}] ${r.title} — ${r.url}\n${r.snippet}` });
     });

@@ -100,6 +100,13 @@ export class KnowledgeBase {
     return r ? toDoc(r) : undefined;
   }
 
+  checkLimits(guildId: string, userId: string, now: number): void {
+    if (this.addsToday(guildId, userId, now) >= MAX_ADDS_PER_DAY)
+      throw new Error(`You can add up to ${MAX_ADDS_PER_DAY} entries per day.`);
+    if (this.count(guildId) >= MAX_DOCS_PER_GUILD)
+      throw new Error('The knowledge base is full. Ask a curator to remove old entries.');
+  }
+
   add(
     guildId: string,
     doc: { title: string; url: string | null; text: string; addedBy: string },
@@ -108,6 +115,9 @@ export class KnowledgeBase {
     const chunks = chunkText(doc.text);
     if (!chunks.length) throw new Error('There was no readable text to add.');
     return this.db.tx(() => {
+      const existing = doc.url ? this.findByUrl(guildId, doc.url) : undefined;
+      if (existing) throw new Error(`That page is already entry #${existing.id}.`);
+      this.checkLimits(guildId, doc.addedBy, now);
       const id = this.db.run(
         'INSERT INTO si_knowledge (guild_id, title, url, added_by, chunks, created_at) VALUES (?, ?, ?, ?, ?, ?)',
         [guildId, doc.title.slice(0, 200), doc.url, doc.addedBy, chunks.length, now],
