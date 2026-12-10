@@ -94,9 +94,10 @@ function safeHits(rows: readonly Hit[]): Hit[] {
 }
 
 function display(text: string, max: number): string {
-  // Backslashes first, so escapes added below cannot be undone by text that ends in a backslash.
-  const plain = sanitizeInline(text.replace(/\s+/g, ' ').trim()).replace(/\\/g, '\\\\');
-  const escaped = escapeMarkdown(plain).replace(/\[|\]/g, '\\$&');
+  // Result text must never form a masked link: square brackets become parentheses, then Discord
+  // markdown (backslashes included) is escaped.
+  const plain = sanitizeInline(text.replace(/\s+/g, ' ').trim()).replace(/\[/g, '(').replace(/\]/g, ')');
+  const escaped = escapeMarkdown(plain);
   return truncate(escaped, max).replace(/\\+…$/, '…');
 }
 

@@ -347,3 +347,21 @@ describe('/search research mode', () => {
       expect(view.embeds[0]?.data.description).not.toContain(bad);
   });
 });
+
+describe('/search result text', () => {
+  it('never lets a result title or snippet form a masked link', async () => {
+    vi.spyOn(retrieval, 'queryWeb').mockResolvedValue([
+      {
+        provider: 'wikipedia',
+        title: 'Neural [click me](https://evil.example) \\] interfaces',
+        url: 'https://en.wikipedia.org/wiki/Neural',
+        snippet: 'see [here](https://evil.example/x)',
+      },
+    ]);
+    const { data, interaction } = slash('999999999999999999', 'neural interfaces');
+    await command.execute(context(vi.fn().mockResolvedValue([])), interaction, {} as never);
+    const text = data.editReply.mock.calls.at(-1)![0].embeds[0]?.data.description ?? '';
+    expect(text).not.toMatch(/\[click me\]\(|\[here\]\(/);
+    expect(text).toContain('(click me)');
+  });
+});
