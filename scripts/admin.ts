@@ -31,6 +31,7 @@ import { Client, Events, GatewayIntentBits } from 'discord.js';
 import { CommunityHub } from '../src/community/hub.js';
 import { publishYouTubeLaunch, YOUTUBE_GUILD } from '../src/community/youtubeLaunch.js';
 import { KAIRO_NOTIFICATION, kairoLaunchPayload, publishKairoLaunch } from '../src/community/kairoLaunch.js';
+import { astraReportPayload, postAstraReport } from '../src/radar/manualReport.js';
 import { implementedCommands } from '../src/commands/index.js';
 import { GuildSettingsStore } from '../src/configuration/guildSettings.js';
 import { loadConfig, requireRuntimeCredentials } from '../src/configuration/load.js';
@@ -61,7 +62,7 @@ const [cmd, ...rest] = positional;
 const YES = flag('--yes');
 const ACTOR = 'epoch-admin';
 
-const USAGE = `usage: epoch-admin <status | repair [--yes] | init <channel-key...> [--yes] | announcement refresh [--yes] | youtube-launch [--yes] | kairo-launch [--yes] | invite <source...> [--yes] | enable <key> [--yes] | forecasts publish [--yes] | bluesky verify|test-draft | backup | restore-drill <snapshot.db> | watchdog-work <heartbeat>> [--guild <id>]`;
+const USAGE = `usage: epoch-admin <status | repair [--yes] | init <channel-key...> [--yes] | announcement refresh [--yes] | youtube-launch [--yes] | kairo-launch [--yes] | radar-astra-report [--yes] | invite <source...> [--yes] | enable <key> [--yes] | forecasts publish [--yes] | bluesky verify|test-draft | backup | restore-drill <snapshot.db> | watchdog-work <heartbeat>> [--guild <id>]`;
 if (!cmd || flag('--help')) {
   console.log(USAGE);
   process.exit(cmd ? 0 : 2);
@@ -136,10 +137,13 @@ try {
   const guildId =
     opt('--guild') ?? (client.guilds.cache.size === 1 ? client.guilds.cache.firstKey() : undefined);
   if (!guildId) throw new Error('EPOCH is in several servers: pass --guild <id>.');
-  if ((cmd === 'youtube-launch' || cmd === 'kairo-launch') && guildId !== YOUTUBE_GUILD)
+  if (
+    (cmd === 'youtube-launch' || cmd === 'kairo-launch' || cmd === 'radar-astra-report') &&
+    guildId !== YOUTUBE_GUILD
+  )
     throw new Error('This launch is restricted to The Next Epoch.');
   const guild = await client.guilds.fetch(guildId);
-  const oneTime = cmd === 'youtube-launch' || cmd === 'kairo-launch';
+  const oneTime = cmd === 'youtube-launch' || cmd === 'kairo-launch' || cmd === 'radar-astra-report';
   if (!oneTime) {
     await syncAppEmojis(ready);
     await syncGuildEmojis(guild);
@@ -284,6 +288,23 @@ try {
       console.log(`Notification reply: ${url}/${receipt.notification_id}`);
       console.log(`Discord confirmed @everyone mention: ${receipt.mentioned_everyone ? 'yes' : 'no'}`);
       if (!receipt.mentioned_everyone) code = 1;
+      break;
+    }
+    case 'radar-astra-report': {
+      const channelId = provisioning.store.channelId(guildId, 'ai-radar');
+      if (!channelId) throw new Error('No provisioned #ai-radar channel.');
+      const url = `https://discord.com/channels/${guildId}/${channelId}`;
+      if (!YES) {
+        const e = (
+          astraReportPayload().embeds![0] as { toJSON(): { title?: string; description?: string } }
+        ).toJSON();
+        console.log(`Plan only: post this embed (no mentions) in ${url}. Re-run with --yes.\n`);
+        console.log(`# ${e.title}\n\n${e.description}`);
+        break;
+      }
+      const id = await postAstraReport(guild, channelId);
+      audit(guildId, 'radar.manual-report', { message: id });
+      console.log(`Report: ${url}/${id}`);
       break;
     }
     case 'bluesky': {
