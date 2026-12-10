@@ -15,6 +15,7 @@ import { apngInfo, encodeApng } from './apng.js';
 import { ANIMATED } from './art/animated.js';
 import { BRANDED } from './art/branded.js';
 import { FUTURISM } from './art/futurism.js';
+import { MASCOT_STICKERS } from './art/mascot.js';
 import { REACTIONS } from './art/reactions.js';
 import { FONT_FILES, stickerSvg } from './art/scene.js';
 import { SI } from './art/si.js';
@@ -30,7 +31,7 @@ export const DISCORD_STICKER = {
 } as const;
 
 export const STATIC_STICKERS: StickerDef[] = [...BRANDED, ...SI, ...FUTURISM, ...REACTIONS];
-export const ANIMATED_STICKERS: AnimatedStickerDef[] = ANIMATED;
+export const ANIMATED_STICKERS: AnimatedStickerDef[] = [...ANIMATED, ...MASCOT_STICKERS];
 
 export interface StickerIssue {
   slug: string;
