@@ -59,8 +59,7 @@ const kairoConcept: Concept = {
   key: 'kairo',
   name: 'Kairo',
   archetype: 'Compact hovering companion',
-  personality:
-    'Curious, upbeat and a little earnest. Shows up early, asks good questions, celebrates other people’s breakthroughs.',
+  personality: 'Curious, upbeat and a little earnest. Asks good questions; cheers other people’s wins.',
   palette: [
     { name: 'Ivory shell', hex: C.ivory },
     { name: 'Screen', hex: '#141A22' },

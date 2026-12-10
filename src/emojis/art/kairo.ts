@@ -435,22 +435,22 @@ export function kairoSide(): Layer[] {
     0.9,
   );
   return [
-    [path('M20 36 L108 30', { stroke: KAIRO.ring, w: W.mid })],
+    [path('M22 37 L106 25', { stroke: KAIRO.ring, w: W.thin, keyScale: 0.8 })],
     [path(shellSide, { fill: C.ivory }), rect(46, 54, 10, 22, 5, { fill: C.platinum })],
     [
       path('M80 48 Q96 66 86 86 Q78 80 77 66Z', { fill: KAIRO.screen, nokey: true }),
       rect(84, 58, 4, 12, 2, { fill: KAIRO.eye, nokey: true }),
       path('M42 92 Q62 110 84 94 Q76 106 60 108 Q46 104 42 92Z', { fill: C.platinum, nokey: true }),
     ],
-    [sparkle(64, 13, 6.5, KAIRO.spark)],
-    [circle(72, 88, 9.5, { fill: C.ivory })],
+    [sparkle(100, 31, 7, KAIRO.spark)],
+    [circle(80, 96, 9.5, { fill: C.ivory })],
   ];
 }
 
 /** Rear view (for the reference sheet): no screen; a vent and the ring's far side in front. */
 export function kairoBack(): Layer[] {
   return [
-    [path(ringArc(0, 180, 10), { stroke: KAIRO.ring, w: W.mid })],
+    [path(ringArc(0, 180, 14), { stroke: KAIRO.ring, w: W.thin, keyScale: 0.8 })],
     [
       rect(23, 52, 9, 20, 4.5, { fill: C.platinum }),
       rect(96, 52, 9, 20, 4.5, { fill: C.platinum }),
@@ -462,8 +462,8 @@ export function kairoBack(): Layer[] {
       rect(50, 74, 28, 4, 2, { fill: C.silver, nokey: true }),
       circle(64, 93, 3.4, { fill: KAIRO.ringLight, nokey: true }),
     ],
-    [path(ringArc(180, 360, 10), { stroke: KAIRO.ring, w: W.mid })],
-    [sparkle(64, 18, 6.5, KAIRO.spark)],
+    [path(ringArc(180, 360, 14), { stroke: KAIRO.ring, w: W.thin, keyScale: 0.8 })],
+    [sparkle(...ringPoint(150, 14), 7, KAIRO.spark)],
     [circle(24, 84, 9.5, { fill: C.ivory }), circle(104, 84, 9.5, { fill: C.ivory })],
   ];
 }
