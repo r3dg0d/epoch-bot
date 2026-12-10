@@ -1,5 +1,7 @@
 # EPOCH Radar
 
+For researcher findings, codenames and primary-source correlation, see [Radar Intel](radar-intel.md).
+
 Radar compares official public AI software distributions over time. It records the publisher, version, artifact and file SHA-256, exact path and byte location, selected tokens, predecessor, rule version and editorial history in SQLite. An artifact can establish that a reference exists. Production access and launch timing require separate official evidence.
 
 ## Enable scanning and publication

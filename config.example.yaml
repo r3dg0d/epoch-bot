@@ -149,4 +149,15 @@ radar:
   pypiIntervalMinutes: 30
   githubIntervalMinutes: 360
   interpretation: false
+  # Radar Intel: researcher findings (X via Xearch, TestingCatalog, kingy.ai), model lists, docs,
+  # arenas, app versions, trademarks and public repositories. See docs/radar-intel.md.
+  # Optional keys for provider /models lists: RADAR_OPENAI_API_KEY, RADAR_ANTHROPIC_API_KEY,
+  # RADAR_GEMINI_API_KEY, RADAR_XAI_API_KEY, RADAR_MISTRAL_API_KEY, RADAR_DEEPSEEK_API_KEY; GITHUB_TOKEN
+  # raises the GitHub API rate limit.
+  intel:
+    enabled: true
+    ocr: true
+    ocrPerTick: 4
+    maxSourcesPerTick: 8
+    xPollsPerTick: 2
   # sources: [openai-npm, anthropic-npm, genai-npm, openai-pypi, openai-openapi, phi]

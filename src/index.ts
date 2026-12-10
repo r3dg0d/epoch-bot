@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 import { DiscordRadarDelivery, RadarPublisher } from './radar/publisher.js';
 import { RadarService } from './radar/service.js';
+import { TesseractOcr } from './radar/intel/ocr.js';
+import { DiscordIntelDelivery, IntelPublisher } from './radar/intel/publish.js';
+import { IntelService } from './radar/intel/service.js';
 import { deliverReminders, postCommunityRoundup } from './features/communityJobs.js';
 import { pollSavedLinks, pollSourceWatches } from './features/researchTools.js';
 import { featureEnabled } from './features/permissions.js';
@@ -234,6 +237,13 @@ async function main() {
     role: (guild) => store.roleId(guild, 'notify-radar'),
     present: (guild) => client.guilds.cache.has(guild),
   });
+  const radarIntel = new IntelService(cfg, db, log.child({ module: 'radar-intel' }), {
+    http: safeFetch,
+    ...(xearch
+      ? { xearch: { account: (h, n) => xearch.account(h, n), search: (q, o) => xearch.search(q, o) } }
+      : {}),
+    ocr: new TesseractOcr(cfg.http.userAgent),
+  });
   const ctx: AppContext = {
     cfg,
     db,
@@ -258,6 +268,7 @@ async function main() {
     assistant: new Assistant(db, cfg, settings, gateway),
     research,
     radar,
+    radarIntel,
     intelligence,
     ...(xearch ? { xearch } : {}),
     scheduler,
@@ -486,6 +497,13 @@ async function main() {
     }
     if (stopping) return;
     radar.register(scheduler, () => radarPublisher.tick());
+    const intelPublisher = new IntelPublisher(cfg, radarIntel.repo, new DiscordIntelDelivery(client), {
+      staffChannel: (guild) => store.channelId(guild, 'radar-review'),
+      channel: (guild) => radar.repo.guild(guild)?.channel_id ?? store.channelId(guild, 'ai-radar'),
+      present: (guild) => client.guilds.cache.has(guild),
+      reviews: ctx.reviews,
+    });
+    radarIntel.register(scheduler, () => intelPublisher.tick());
     scheduler.start();
     radar.kick();
     if (cfg.intelligence.enabled) intelligence.start();
@@ -497,7 +515,11 @@ async function main() {
         60_000,
         () => {
           const g = client.guilds.cache.first();
-          return { ...(g ? community.integrationHealth(g.id) : {}), radar: radar.health() };
+          return {
+            ...(g ? community.integrationHealth(g.id) : {}),
+            radar: radar.health(),
+            radarIntel: radarIntel.health(),
+          };
         },
         () => {
           const health = workHealth(db, client.guilds.cache.keys());
@@ -526,7 +548,13 @@ async function main() {
       process.exit(1);
     }, 20_000);
     xearch?.stop();
-    await Promise.allSettled([scheduler.stop(), intelligence.stop(), radar.stop(), work.stop()]);
+    await Promise.allSettled([
+      scheduler.stop(),
+      intelligence.stop(),
+      radar.stop(),
+      radarIntel.stop(),
+      work.stop(),
+    ]);
     await client.destroy().catch(() => undefined);
     await restAgent.destroy().catch(() => undefined);
     db.close();

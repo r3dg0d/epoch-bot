@@ -14,6 +14,11 @@ export interface RadarSource {
   independentTechnicalOrigin?: boolean;
   sourceMaps?: boolean;
   document?: { file: string; format: 'json' | 'text' };
+  /**
+   * Set for distributions that are not openly licensed: scanning them is "proprietary-static" analysis
+   * and runs only if the permissions registry allows it for this provider.
+   */
+  proprietary?: { provider: string };
 }
 
 function source(
@@ -30,6 +35,7 @@ function source(
     independentTechnicalOrigin?: boolean;
     sourceMaps?: boolean;
     document?: RadarSource['document'];
+    proprietary?: RadarSource['proprietary'];
   } = {},
 ): RadarSource {
   return {
@@ -46,14 +52,17 @@ function source(
     independentTechnicalOrigin: options.independentTechnicalOrigin,
     sourceMaps: options.sourceMaps,
     document: options.document,
+    ...(options.proprietary ? { proprietary: options.proprietary } : {}),
   };
 }
 
 /** Checked-in approval pins each distribution to its upstream. Dispatch never accepts a URL from Discord. */
 export const RADAR_SOURCES: readonly RadarSource[] = [
+  // "SEE LICENSE IN README.md": proprietary, so gated by the permissions registry (restricted today).
   source('npm', 'claude-code', 'Anthropic', '@anthropic-ai/claude-code', 'anthropics/claude-code', {
     lineage: 'anthropic-claude-code',
     independentTechnicalOrigin: true,
+    proprietary: { provider: 'anthropic' },
   }),
   source('npm', 'anthropic-npm', 'Anthropic', '@anthropic-ai/sdk', 'anthropics/anthropic-sdk-typescript', {
     lineage: 'anthropic-sdk',

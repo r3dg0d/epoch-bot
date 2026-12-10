@@ -1,4 +1,5 @@
 import type { RadarService } from './radar/service.js';
+import type { IntelService } from './radar/intel/service.js';
 import type { Xearch } from './integrations/xearch.js';
 import type { RateLimitTracker } from './discord/rateLimits.js';
 import type { KnowledgeBase } from './intelligence/knowledge.js';
@@ -50,6 +51,7 @@ export interface AppContext {
   assistant: Assistant;
   research: ResearchRepository;
   radar: RadarService;
+  radarIntel?: IntelService;
   intelligence: IntelligenceService;
   xearch?: Xearch;
   scheduler: Scheduler;

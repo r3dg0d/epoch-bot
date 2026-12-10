@@ -12,6 +12,14 @@ import { reconcile } from './reconciliation.js';
 import { parseArtifact } from './parser.js';
 import { metadataUrl, RADAR_SOURCES, type RadarSource } from './registry.js';
 import { RadarRepository, type VersionRow } from './repository.js';
+import { allowed } from './intel/permissions.js';
+
+/** Why a package source may not be scanned (permissions registry), or null when it may. */
+export function radarSourceGate(source: RadarSource): string | null {
+  if (!source.proprietary) return null;
+  const permission = allowed(source.proprietary.provider, 'proprietary-static');
+  return permission.ok ? null : permission.why;
+}
 
 const minute = 60_000;
 const day = 24 * 60 * minute;
@@ -74,8 +82,13 @@ export class RadarService {
       new ArtifactCache(join(dirname(resolve(cfg.database.path)), 'radar-artifacts'), cfg.radar);
     this.sources = new Map(network.sources.map((source) => [source.id, source]));
     this.startedAt = clock();
-    const chosen = cfg.radar.sources ?? network.sources.filter((s) => s.defaultEnabled).map((s) => s.id);
-    for (const id of chosen) if (!this.sources.has(id)) throw new Error(`unknown Radar source: ${id}`);
+    const requested = cfg.radar.sources ?? network.sources.filter((s) => s.defaultEnabled).map((s) => s.id);
+    for (const id of requested) if (!this.sources.has(id)) throw new Error(`unknown Radar source: ${id}`);
+    const chosen = requested.filter((id) => {
+      const why = radarSourceGate(this.sources.get(id)!);
+      if (why) log.warn({ source: id, why }, 'Radar source gated by the permissions registry');
+      return !why;
+    });
     if (cfg.radar.enabled) this.repo.seed(network.sources, new Set(chosen));
   }
 

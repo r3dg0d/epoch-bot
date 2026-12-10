@@ -636,6 +636,25 @@ Radar intelligence
 | `/radar interpret` — Private SI interpretation | moderator | `event` (integer) — Discovery ID<br>`revision` (integer) — Revision |
 | `/radar report` — Radar reports | member | `period` (text: daily \| weekly \| monthly) — Reporting window |
 
+## /radar-intel
+
+Radar Intel: researcher findings, codenames and their lifecycle
+
+| Command | Level | Options |
+|---|---|---|
+| `/radar-intel latest` — Latest tracked codenames and models | member | `page?` (integer) — Page<br>`released?` (true/false) — Include released models |
+| `/radar-intel codename` — Lifecycle, evidence and attribution | member | `codename` (text) — Model, codename or alias |
+| `/radar-intel researchers` — Tracked researchers and reliability | member | `status?` (text: active \| candidate \| retired) — Filter |
+| `/radar-intel sources` — Monitored sources and their health | member | `page?` (integer) — Page |
+| `/radar-intel permissions` — Per-provider, per-technique permissions registry | member | — |
+| `/radar-intel review` — Pending community reports (staff) | moderator | — |
+| `/radar-intel add-researcher` — Track a researcher (staff) | admin | `id` (text) — Short id, e.g. an X handle<br>`name` (text) — Display name<br>`url` (text) — Profile or site URL (https)<br>`x-handle?` (text) — Follow this X account |
+| `/radar-intel researcher-status` — Activate, demote or retire a researcher (staff) | admin | `researcher` (text) — Researcher<br>`status` (text: active \| candidate \| retired) — New status |
+| `/radar-intel alias` — Link an alias or official name to a codename (staff) | moderator | `codename` (text) — Model, codename or alias<br>`alias` (text) — Alias or official name<br>`official?` (true/false) — This is the official release name |
+| `/radar-intel debunk` — Mark a codename debunked (staff) | moderator | `codename` (text) — Model, codename or alias<br>`reason` (text) — Audit reason |
+| `/radar-intel scan` — Poll a source now (staff) | moderator | `source` (text) — Intel source |
+| `/radar-intel source-toggle` — Pause or resume a source (staff) | admin | `source` (text) — Intel source<br>`enabled` (true/false) — Enabled |
+
 ## /reading-club
 
 Nominate research and join guided paper discussions
@@ -746,7 +765,7 @@ Moderator review queue
 
 | Command | Level | Options |
 |---|---|---|
-| `/review list` — Open review items | moderator | `kind?` (text: verification \| automod \| escalation \| intelligence \| radar \| report \| appeal \| channel-suggestion \| case-submission) — Filter |
+| `/review list` — Open review items | moderator | `kind?` (text: verification \| automod \| escalation \| intelligence \| radar \| radar-intel \| report \| appeal \| channel-suggestion \| case-submission) — Filter |
 
 ## /search
 

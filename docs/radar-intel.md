@@ -1,0 +1,134 @@
+# EPOCH Radar Intel
+
+Radar scans openly licensed packages for model strings. Radar Intel covers what package scanning cannot
+see: findings that researchers, reverse engineers and leak trackers publish from proprietary apps and web
+apps. It also covers the primary sources that confirm or refute those findings. Radar Intel never opens
+proprietary app internals itself. It reads what other people chose to publish, attributes it, and checks
+it against independent and official evidence.
+
+Radar Intel runs whenever `radar.enabled` is true. Turn it off with `radar.intel.enabled: false`.
+
+## What it watches
+
+| Class      | Sources                                                                                                                                   | Signal                    |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| Researcher | TestingCatalog RSS, kingy.ai RSS, curated X accounts, X discovery searches (via Xearch)                                                   | community report          |
+| Primary    | OpenRouter model list; provider `/models` APIs (with your own keys)                                                                       | released                  |
+| Primary    | OpenAI News, Google DeepMind and Google AI blog feeds; the Claude and Gemini model docs; the Amazon Bedrock availability page              | announced                 |
+| Primary    | Design Arena registry                                                                                                                     | arena listing             |
+| Primary    | Commits to BerriAI/litellm, vercel/ai, openai/openai-openapi and huggingface/transformers (identifiers added, not moved)                    | code                      |
+| Primary    | iOS release notes (iTunes lookup API); APKMirror per-app release feeds (no downloads)                                                     | app release               |
+| Primary    | USPTO trademark filings by OpenAI, Anthropic and xAI                                                                                      | trademark                 |
+| Radar      | Radar's own package-string detections (`radar_events`)                                                                                   | concrete evidence         |
+
+Adding a monitoring method means writing one fetcher (`src/radar/intel/fetchers.ts`) and listing its
+sources (`src/radar/intel/sources.ts`). Pacing, permissions, extraction, repost detection, lifecycle
+and publication apply to every source without changes.
+
+### Optional keys
+
+| Variable                                                                                                                            | Enables                                   |
+| ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `RADAR_OPENAI_API_KEY`, `RADAR_ANTHROPIC_API_KEY`, `RADAR_GEMINI_API_KEY`, `RADAR_XAI_API_KEY`, `RADAR_MISTRAL_API_KEY`, `RADAR_DEEPSEEK_API_KEY` | that provider's `/models` list            |
+| `GITHUB_TOKEN`                                                                                                                      | a higher GitHub API rate limit            |
+| Xearch (`xearch.command`)                                                                                                           | X accounts and discovery searches         |
+
+A source with a missing key or integration stays idle, and `/radar-intel sources` shows the reason.
+
+## Pipeline
+
+1. **Fetch.** Each source runs at its own cadence. TestingCatalog and OpenRouter run every 5 minutes, X
+   accounts every 12 minutes, trademarks every 6 hours. Each pass contacts a host once at most and
+   keeps per-host spacing. APKMirror's 3 s crawl delay is honoured, and robots.txt is checked for every
+   feed and docs page. HTTP 429 and Retry-After pause the host. Failures back off exponentially.
+2. **Baseline.** A source's first successful poll is recorded silently, so existing posts and model
+   lists do not flood the review queue.
+3. **Extract.** Model ids and display names are normalised: "GPT-6.3 Astra" becomes `gpt-6.3-astra`, and `claude-opus-5-5` becomes `claude-opus-5.5`. The hyphenated spelling
+   is kept as an alias.
+   Codenames come from patterns such as "codenamed X", `MCID_X`, `claude-x-eap` and `FEATURE_MODE_X`.
+   Feature flags and `/v1/...` endpoints are extracted too. Each mention is attributed to the lab named
+   nearest to it.
+4. **Screenshots.** Images attached to researcher posts are read with Tesseract when it is installed.
+   The Nix package puts it on the bot's PATH. Images are fetched over HTTPS with private networks
+   blocked, read from a private temporary file and deleted. They are never re-hosted. Text found this
+   way counts as concrete evidence.
+5. **Originals and reposts.** An item counts as a repost when it is:
+   - a retweet;
+   - a quote of another account's post;
+   - a credited relay ("via @x", "h/t @x");
+   - a link to another tracked researcher's site;
+   - identical or near-identical text (word 4-gram Jaccard ≥ 0.55);
+   - or a re-used screenshot.
+
+   Reposts are shown but never add corroboration.
+6. **Discovery.** Accounts that tracked researchers credit, and authors found by the discovery searches,
+   become candidate researchers. Candidates count at half weight until staff activate them.
+7. **Lifecycle.** Each model or codename moves through these stages:
+
+   | Stage        | Meaning                                                                                                        |
+   | ------------ | -------------------------------------------------------------------------------------------------------------- |
+   | rumored      | one report                                                                                                     |
+   | sighted      | concrete evidence: screenshot text, a flag or endpoint, a Radar package string, a commit, an arena listing     |
+   | corroborated | two independent originals, or one original plus a primary source                                              |
+   | announced    | the provider's blog, docs or trademark filing names it                                                         |
+   | released     | it appears in a model list                                                                                     |
+   | stale        | no new evidence for 120 days                                                                                   |
+   | debunked     | staff decision                                                                                                 |
+
+   A model id that embeds a tracked codename joins it, so `claude-nougat-eap` joins `nougat`. Staff can
+   link official names with `/radar-intel alias`.
+8. **Reliability.** Each researcher's reliability is the mean of a Beta posterior over their original
+   findings:
+   - a finding counts as confirmed when the model is announced or released;
+   - it counts as refuted when it goes stale or is debunked;
+   - a stale finding that is released later is re-credited as confirmed.
+
+   Seeds start neutral (1:1). Established trackers start at 2:1 and speculative accounts at 1:3.
+   Confidence combines independent researchers weighted by reliability with bonuses for primary
+   evidence.
+9. **Review and publication.** A meaningful stage advance creates a pending community report for each
+   Radar server. It appears in `#radar-review` with **Publish** and **Reject** buttons, and in
+   `/review list kind:radar-intel`. A single report is only proposed when it comes from a researcher
+   with a good record. Trademark filings and docs pages alone never trigger a report: there must be a
+   researcher finding, a Radar package string, a code commit, app release notes or an arena listing behind it. Approved reports go to the Radar channel and include:
+   - the stage and confidence;
+   - the first original reporter, linked;
+   - independent originals, primary sources and reposts, listed separately;
+   - the lifecycle.
+
+   Anything not yet listed or announced carries the line "Community report: not confirmed by the
+   provider."
+
+## Permissions registry
+
+`src/radar/intel/permissions.ts` records, per provider and technique, whether Radar may run it. Each
+entry carries the clause or robots rule it is based on and the date it was checked. `/radar-intel
+permissions` shows the registry.
+
+| Status            | Meaning                                                    | Effect                                     |
+| ----------------- | ---------------------------------------------------------- | ------------------------------------------ |
+| permitted         | published for this use (licence, public API, public feed)  | runs                                       |
+| restricted        | a clause we read restricts it                              | never runs                                 |
+| robots-disallowed | robots.txt disallows the path                              | never runs                                 |
+| unverified        | the terms could not be read                                | public reads only; not treated as a ban    |
+
+Proprietary distributions in Radar's package registry are gated by the same registry. The Claude Code
+npm package (`SEE LICENSE IN README.md`) is restricted by Anthropic's terms. It is therefore no longer
+scanned, and `/radar sources` shows why.
+
+This is a reading of published terms, not legal advice. Re-check entries periodically.
+
+## Commands
+
+| Command                                                             | Access     |
+| ------------------------------------------------------------------- | ---------- |
+| `/radar-intel latest`, `codename`, `researchers`, `sources`, `permissions` | members    |
+| `/radar-intel review`, `alias`, `debunk`, `scan`                    | moderators |
+| `/radar-intel add-researcher`, `researcher-status`, `source-toggle` | admins     |
+
+## Attribution
+
+The Design Arena registry, USPTO query, iTunes lookup, Bedrock availability page and app list are
+adapted from [ModelWatcher](https://github.com/CloudWaddie/ModelWatcher) (MIT). See
+`THIRD_PARTY_NOTICES.md`. ModelWatcher's browser automation for getting past bot detection, its
+third-party X mirrors and its URL probing were deliberately not adopted.

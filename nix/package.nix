@@ -4,6 +4,7 @@
   buildNpmPackage,
   nodejs_26,
   autoPatchelfHook,
+  tesseract,
 }:
 
 buildNpmPackage {
@@ -37,6 +38,7 @@ buildNpmPackage {
       ../assets/soundboard/manifest.json
       ../assets/mascot/reference/kairo-hero.png
       ../config.example.yaml
+      ../THIRD_PARTY_NOTICES.md
     ];
   };
 
@@ -56,6 +58,8 @@ buildNpmPackage {
       makeWrapper ${lib.getExe nodejs_26} $out/bin/epoch-$tool \
         --add-flags $out/lib/node_modules/epoch-bot/dist/scripts/$tool.js
     done
+    # Radar Intel reads text in publicly published screenshots with Tesseract (optional at runtime).
+    wrapProgram $out/bin/epoch-bot --suffix PATH : ${lib.makeBinPath [ tesseract ]}
   '';
 
   meta = {

@@ -763,6 +763,7 @@ export const reviewCommand: Command = {
                 'escalation',
                 'intelligence',
                 'radar',
+                'radar-intel',
                 'report',
                 'appeal',
                 'channel-suggestion',
