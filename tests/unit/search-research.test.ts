@@ -683,3 +683,24 @@ describe('small-model plans are repaired and grounded', () => {
     expect(kept.map((h) => h.title).sort()).toEqual(['Aurora', 'Bazzite']);
   });
 });
+
+describe('citation normalisation', () => {
+  it('splits grouped citations before validating them', () => {
+    const hit = (n: number) => ({
+      n,
+      hit: {
+        title: `t${n}`,
+        url: `https://e.example/${n}`,
+        snippet: '',
+        provider: 'web' as const,
+        queryIds: [],
+        retrievedAt: 0,
+        score: 1,
+        sourceType: 'web' as const,
+      },
+    });
+    const v = validateCitations('Mice lived longer [S1, S2]; humans unclear [S2; S9].', [hit(1), hit(2)]);
+    expect(v.text).toBe('Mice lived longer [S1][S2]; humans unclear [S2].');
+    expect(v.used.map((c) => c.n)).toEqual([1, 2]);
+  });
+});

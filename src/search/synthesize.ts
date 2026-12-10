@@ -18,6 +18,7 @@ Rules:
 - Separate what the sources state (facts) from your reasonable inferences ("Inference:") and from opinions (X posts and forums are opinions/anecdotes: say so). Note when sources disagree or are outdated.
 - If the sources do not cover something the member asked, say so plainly under "Open questions".
 - Discord markdown. Discord does NOT render tables: for comparisons use one bold heading per criterion with a short bullet per subject, then "Strengths & weaknesses", "Caveats", and a short evidence-based "Bottom line".
+- Start directly with the answer: no greeting, no self-introduction, no restating your role.
 - Be direct and useful. Aim for 1,500–3,000 characters for comparisons, under 1,200 for simple questions.`;
 
 export function sourceBlock(cited: readonly Cited[]): string {
@@ -54,7 +55,14 @@ export function validateCitations(
   const urls = new Set(cited.map((c) => c.hit.url));
   let removed = 0;
   const used = new Set<Cited>();
-  let out = text.replace(/\[S(\d+)\]/g, (m, d: string) => {
+  // Normalise grouped citations ("[S6, S8]", "[S2; S3]") into separate tags first.
+  const grouped = text.replace(/\[(S\d+(?:\s*[,;]\s*S?\d+)+)\]/g, (_m, inner: string) =>
+    inner
+      .split(/\s*[,;]\s*/)
+      .map((t) => `[S${t.replace(/^S/, '')}]`)
+      .join(''),
+  );
+  let out = grouped.replace(/\[S(\d+)\]/g, (m, d: string) => {
     const c = byN.get(Number(d));
     if (!c) {
       removed++;

@@ -128,7 +128,17 @@ export async function research(
   } else {
     progress({ stage: 'planning' });
     const fallback = heuristicPlan(query, c, { maxQueries: maxQ, providers });
-    const subjects = fallback.entities.map((e) => e.name);
+    // Only list-like requests name separate subjects worth enforcing; elsewhere the heuristic split is noise.
+    const listy = c.intent === 'comparison' || c.intent === 'multi-part';
+    const subjects = listy
+      ? fallback.entities
+          .map((e) => e.name)
+          .filter(
+            (n) =>
+              n.split(/\s+/).length <= 4 &&
+              !/^(?:how|what|why|which|who|when|where|is|are|does|do)\b/i.test(n),
+          )
+      : [];
     plan =
       (deps.llm ? await llmPlan(deps.llm, query, c, { maxQueries: maxQ, providers, subjects }) : null) ??
       fallback;
