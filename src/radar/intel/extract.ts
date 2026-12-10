@@ -48,6 +48,25 @@ export function canonicalId(id: string): string {
   return id.toLowerCase().replace(/(?<=-)(\d)-(\d)(?=$|-[a-z])/g, '$1.$2');
 }
 
+/**
+ * Undo common OCR confusions in a screenshot identifier: in a word segment, 0/1/5 read for o/l/s
+ * ("gpt-5.6-s0l" → "gpt-5.6-sol"). Version numbers and short segments ("r1", "o3", "a35b") stay.
+ */
+export function fixOcrIdentifier(id: string): string {
+  return id
+    .split('-')
+    .map((seg, i) =>
+      i > 0 &&
+      seg.length >= 3 &&
+      (seg.match(/[a-z]/g)?.length ?? 0) >= 2 &&
+      /^[a-z015]+$/.test(seg) &&
+      /[015]/.test(seg)
+        ? seg.replace(/0/g, 'o').replace(/1/g, 'l').replace(/5/g, 's')
+        : seg,
+    )
+    .join('-');
+}
+
 export function labOf(identifier: string): string | null {
   return FAMILIES.find(([, rx]) => rx.test(identifier))?.[0] ?? null;
 }

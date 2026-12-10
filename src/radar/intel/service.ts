@@ -12,7 +12,7 @@ import { HttpError } from '../../security/net.js';
 import { robotsAllows } from '../../research/sources/web.js';
 import { WorkDrain } from '../../services/drain.js';
 import type { Scheduler } from '../../services/scheduler.js';
-import { extractMentions, type Mention } from './extract.js';
+import { extractMentions, fixOcrIdentifier, type Mention } from './extract.js';
 import { FETCHERS } from './fetchers.js';
 import { reportable, STAGE_ORDER, STALE_AFTER_MS, type Stage } from './lifecycle.js';
 import type { Ocr } from './ocr.js';
@@ -252,10 +252,16 @@ export class IntelService {
     const prior: PriorItem[] = row.class === 'researcher' ? this.repo.priorItems(14 * day) : [];
     const touched = new Map<number, number>();
     const created = new Set<number>();
-    const ocrQueue: Array<{ id: number; images: string[]; lab: string | null }> = [];
+    // Codenames touched by genuinely new items. Feeds also return older posts and commits (X returns
+    // the past week; commit walks start days back); those are recorded as evidence but never reported
+    // as new. An item is fresh when published after the previous poll (with slack) or in the last day.
+    const fresh = new Set<number>();
+    const freshSince = Math.min(this.clock() - day, (row.last_success ?? this.clock()) - 6 * 3_600_000);
+    const ocrQueue: Array<{ id: number; images: string[]; lab: string | null; fresh: boolean }> = [];
     const ordered = [...items].sort((a, b) => (a.publishedAt ?? 0) - (b.publishedAt ?? 0));
     for (const item of ordered) {
       if (this.repo.exists(row.id, item.externalId)) continue;
+      const isFresh = !baseline && (item.publishedAt ?? this.clock()) >= freshSince;
       const text = [item.title && !item.text.startsWith(item.title) ? item.title : '', item.text]
         .filter(Boolean)
         .join('\n');
@@ -326,7 +332,8 @@ export class IntelService {
       const lab = def.lab ?? null;
       // Codenames first, so model ids that embed them ("claude-nougat-eap") join the codename.
       textMentions.sort((a, b) => Number(b.kind === 'codename') - Number(a.kind === 'codename'));
-      for (const m of textMentions) this.record(id, { ...m, lab: m.lab ?? lab }, 'text', touched, created);
+      for (const m of textMentions)
+        this.record(id, { ...m, lab: m.lab ?? lab }, 'text', touched, created, isFresh ? fresh : null);
       for (const m of structured)
         this.record(
           id,
@@ -334,11 +341,12 @@ export class IntelService {
           'structured',
           touched,
           created,
+          isFresh ? fresh : null,
         );
       if (item.images?.length && this.cfg.radar.intel.ocr && row.class === 'researcher')
-        ocrQueue.push({ id, images: item.images.slice(0, 2), lab });
+        ocrQueue.push({ id, images: item.images.slice(0, 2), lab, fresh: isFresh });
     }
-    await this.readScreenshots(ocrQueue, touched, created);
+    await this.readScreenshots(ocrQueue, touched, created, fresh);
     const changes: IntelChange[] = [];
     for (const [codename, itemId] of touched) {
       const c0 = this.repo.codename(codename);
@@ -355,7 +363,7 @@ export class IntelService {
         to,
         score: c.score,
       });
-      if (!baseline) this.consider(codename, isNew ? null : change!.from, to, c.score);
+      if (fresh.has(codename)) this.consider(codename, isNew ? null : change!.from, to, c.score);
     }
     return changes;
   }
@@ -366,19 +374,22 @@ export class IntelService {
     via: 'text' | 'ocr' | 'structured',
     touched: Map<number, number>,
     created: Set<number>,
+    fresh: Set<number> | null,
   ) {
     if (!this.repo.addMention(itemId, m, via)) return;
     if (m.kind !== 'model' && m.kind !== 'codename') return;
     const codename = this.repo.resolve(m.identifier, m.kind, m.lab, itemId);
     this.repo.touch(codename.id, m.lab);
     touched.set(codename.id, itemId);
+    fresh?.add(codename.id);
     if (codename.created) created.add(codename.id);
   }
 
   private async readScreenshots(
-    queue: Array<{ id: number; images: string[]; lab: string | null }>,
+    queue: Array<{ id: number; images: string[]; lab: string | null; fresh: boolean }>,
     touched: Map<number, number>,
     created: Set<number>,
+    fresh: Set<number>,
   ) {
     const ocr = this.deps.ocr;
     if (!ocr || !queue.length || !(await ocr.available())) return;
@@ -397,8 +408,17 @@ export class IntelService {
       if (!texts.length) continue;
       const text = texts.join('\n');
       this.repo.setOcr(q.id, text);
-      for (const m of extractMentions(text))
-        this.record(q.id, { ...m, lab: m.lab ?? q.lab }, 'ocr', touched, created);
+      for (const m of extractMentions(text)) {
+        const identifier = m.kind === 'model' ? fixOcrIdentifier(m.identifier) : m.identifier;
+        this.record(
+          q.id,
+          { ...m, identifier, lab: m.lab ?? q.lab },
+          'ocr',
+          touched,
+          created,
+          q.fresh ? fresh : null,
+        );
+      }
     }
   }
 

@@ -263,6 +263,32 @@ export const INTEL_SOURCES: readonly IntelSourceDef[] = [
   providerList('xai', 'RADAR_XAI_API_KEY', 'xAI'),
   providerList('mistral', 'RADAR_MISTRAL_API_KEY', 'Mistral AI'),
   providerList('deepseek', 'RADAR_DEEPSEEK_API_KEY', 'DeepSeek'),
+  ...(
+    [
+      ['deepseek-ai', 'DeepSeek'],
+      ['Qwen', 'Alibaba Qwen'],
+      ['meta-llama', 'Meta AI'],
+      ['google', 'Google DeepMind'],
+      ['mistralai', 'Mistral AI'],
+      ['moonshotai', 'Moonshot AI'],
+      ['zai-org', 'Zhipu AI'],
+      ['MiniMaxAI', 'MiniMax'],
+      ['nvidia', 'NVIDIA'],
+      ['openai', 'OpenAI'],
+      ['microsoft', 'Microsoft'],
+    ] as const
+  ).map(([org, lab]): IntelSourceDef => ({
+    id: `hf-${org.toLowerCase()}`,
+    kind: 'huggingface-models',
+    class: 'primary',
+    name: `Hugging Face: ${org}`,
+    provider: 'huggingface',
+    technique: 'public-api',
+    signal: 'listed',
+    config: { org },
+    intervalMs: 30 * minute,
+    lab,
+  })),
   {
     id: 'arena-designarena',
     kind: 'designarena',

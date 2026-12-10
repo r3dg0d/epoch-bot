@@ -15,6 +15,7 @@ Radar Intel runs whenever `radar.enabled` is true. Turn it off with `radar.intel
 | Researcher | TestingCatalog RSS, kingy.ai RSS, curated X accounts, X discovery searches (via Xearch)                                                   | community report          |
 | Primary    | OpenRouter model list; provider `/models` APIs (with your own keys)                                                                       | released                  |
 | Primary    | OpenAI News, Google DeepMind and Google AI blog feeds; the Claude and Gemini model docs; the Amazon Bedrock availability page              | announced                 |
+| Primary    | Hugging Face models from 11 labs (deepseek-ai, Qwen, meta-llama, google, mistralai, moonshotai, zai-org, MiniMaxAI, nvidia, openai, microsoft) | released |
 | Primary    | Design Arena registry                                                                                                                     | arena listing             |
 | Primary    | Commits to BerriAI/litellm, vercel/ai, openai/openai-openapi and huggingface/transformers (identifiers added, not moved)                    | code                      |
 | Primary    | iOS release notes (iTunes lookup API); APKMirror per-app release feeds (no downloads)                                                     | app release               |
@@ -43,6 +44,11 @@ A source with a missing key or integration stays idle, and `/radar-intel sources
    feed and docs page. HTTP 429 and Retry-After pause the host. Failures back off exponentially.
 2. **Baseline.** A source's first successful poll is recorded silently, so existing posts and model
    lists do not flood the review queue.
+   After that, only fresh items can trigger a report. Fresh means published after the previous poll (with
+   6 hours of slack) or within the last day. Feeds also return older posts: X returns the past week, and commit
+   walks start days back. Those older items are kept as evidence but are never presented as new. Reports also
+   need a confidence of at least 35/100. Pending reports close automatically when the model is released,
+   goes stale or is debunked.
 3. **Extract.** Model ids and display names are normalised: "GPT-6.3 Astra" becomes `gpt-6.3-astra`, and `claude-opus-5-5` becomes `claude-opus-5.5`. The hyphenated spelling
    is kept as an alias.
    Codenames come from patterns such as "codenamed X", `MCID_X`, `claude-x-eap` and `FEATURE_MODE_X`.
@@ -51,7 +57,7 @@ A source with a missing key or integration stays idle, and `/radar-intel sources
 4. **Screenshots.** Images attached to researcher posts are read with Tesseract when it is installed.
    The Nix package puts it on the bot's PATH. Images are fetched over HTTPS with private networks
    blocked, read from a private temporary file and deleted. They are never re-hosted. Text found this
-   way counts as concrete evidence.
+   way counts as concrete evidence. Common OCR confusions in word segments are undone, so `s0l` becomes `sol`.
 5. **Originals and reposts.** An item counts as a repost when it is:
    - a retweet;
    - a quote of another account's post;

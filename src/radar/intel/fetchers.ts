@@ -349,6 +349,38 @@ const providerModels: IntelFetcher = {
   },
 };
 
+/** Open-weight releases: an organisation's public models on Hugging Face (released). */
+const huggingface: IntelFetcher = {
+  kind: 'huggingface-models',
+  description: "An organisation's public Hugging Face models",
+  host: () => 'huggingface.co',
+  async fetch(def, ctx) {
+    const org = cfgStr(def, 'org');
+    if (!/^[\w.-]{2,60}$/.test(org)) throw new Error('invalid organisation');
+    const rows = await json(
+      ctx,
+      `https://huggingface.co/api/models?author=${encodeURIComponent(org)}&sort=createdAt&direction=-1&limit=500`,
+      { maxBytes: 8_000_000 },
+    );
+    return {
+      items: (Array.isArray(rows) ? rows : []).map(record).flatMap((m): IntelItem[] => {
+        const id = str(m.id);
+        if (!id.includes('/') || m.private === true) return [];
+        return [
+          {
+            externalId: id,
+            url: `https://huggingface.co/${id}`,
+            title: id,
+            text: `${id} published on Hugging Face`,
+            publishedAt: parseDate(m.createdAt),
+            mentions: modelMentions(id, undefined, def.lab ?? null),
+          },
+        ];
+      }),
+    };
+  },
+};
+
 /** Design Arena's public model registry (method from ModelWatcher). */
 const designArena: IntelFetcher = {
   kind: 'designarena',
@@ -481,8 +513,17 @@ const uspto: IntelFetcher = {
 };
 
 export const FETCHERS: ReadonlyMap<string, IntelFetcher> = new Map(
-  [xAccount, xSearch, rss, github, openrouter, providerModels, designArena, itunes, docs, uspto].map((f) => [
-    f.kind,
-    f,
-  ]),
+  [
+    xAccount,
+    xSearch,
+    rss,
+    github,
+    openrouter,
+    providerModels,
+    huggingface,
+    designArena,
+    itunes,
+    docs,
+    uspto,
+  ].map((f) => [f.kind, f]),
 );

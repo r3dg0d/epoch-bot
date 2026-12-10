@@ -765,6 +765,46 @@ export class IntelRepository {
     );
   }
 
+  /** Claim a pending report for its staff card; only one delivery pass can win. */
+  claimStaff(id: number): boolean {
+    return (
+      this.db.run(
+        "UPDATE intel_publications SET staff_message = 'sending' WHERE id = ? AND state = 'pending' AND staff_message IS NULL",
+        [id],
+      ).changes === 1
+    );
+  }
+
+  /** Claim an approved report for publication; only one delivery pass can win. */
+  claimPublish(id: number): boolean {
+    return (
+      this.db.run(
+        "UPDATE intel_publications SET state = 'sent', message_id = 'sending' WHERE id = ? AND state = 'approved'",
+        [id],
+      ).changes === 1
+    );
+  }
+
+  /** Close pending reports for codenames that were released, went stale or were debunked meanwhile. */
+  withdrawSettled(): number {
+    const rows = this.db.all<{ id: number; queue_id: number | null }>(
+      `SELECT p.id, p.queue_id FROM intel_publications p JOIN intel_codenames c ON c.id = p.codename_id
+       WHERE p.state = 'pending' AND c.stage IN ('released', 'stale', 'debunked')`,
+    );
+    for (const r of rows) {
+      this.db.run(
+        "UPDATE intel_publications SET state = 'rejected', actor_id = 'radar-intel', decided_at = ? WHERE id = ?",
+        [this.clock(), r.id],
+      );
+      if (r.queue_id)
+        this.db.run(
+          "UPDATE review_queue SET status = 'dismissed', resolved_by = 'radar-intel', resolved_at = ? WHERE id = ? AND status = 'open'",
+          [this.clock(), r.queue_id],
+        );
+    }
+    return rows.length;
+  }
+
   setStaffMessage(id: number, message: string, queueId: number | null) {
     this.db.run(
       'UPDATE intel_publications SET staff_message = ?, queue_id = COALESCE(?, queue_id) WHERE id = ?',
