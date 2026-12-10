@@ -102,3 +102,23 @@ describe('Kairo mascot announcement', () => {
     }
   });
 });
+
+describe('Kairo announcement robustness', () => {
+  it('creates its receipt table when a migration was skipped', async () => {
+    const db = new Database(':memory:');
+    try {
+      db.migrate();
+      db.run('DROP TABLE kairo_launch_receipt');
+      const f = fixture();
+      expect(await publishKairoLaunch(db, f.guild, 'channel')).toMatchObject({ phase: 'done' });
+    } finally {
+      db.close();
+    }
+  });
+
+  it('ships the hero image in the npm package (what the Nix build installs)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const files = (JSON.parse(readFileSync('package.json', 'utf8')) as { files: string[] }).files;
+    expect(files).toContain('assets/mascot/reference/kairo-hero.png');
+  });
+});

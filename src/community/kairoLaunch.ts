@@ -61,8 +61,26 @@ type Receipt = {
   mentioned_everyone: number | null;
 };
 
+/**
+ * The receipt table, created here if missing: migration numbers from parallel branches can collide, and
+ * a skipped migration must never stop this one-off from running safely.
+ */
+function ensureReceipt(db: Database) {
+  db.run(`CREATE TABLE IF NOT EXISTS kairo_launch_receipt (
+    guild_id TEXT PRIMARY KEY,
+    channel_id TEXT NOT NULL,
+    phase TEXT NOT NULL CHECK (phase IN ('posting', 'posted', 'notifying', 'done')),
+    announcement_id TEXT,
+    notification_id TEXT,
+    mentioned_everyone INTEGER
+  )`);
+}
+
 export async function publishKairoLaunch(db: Database, guild: Guild, channelId: string) {
   if (guild.id !== YOUTUBE_GUILD) throw new Error('This announcement is restricted to The Next Epoch.');
+  ensureReceipt(db);
+  // Fail before posting anything if the art did not ship.
+  readFileSync(kairoHeroPath());
   const current = () => db.get<Receipt>('SELECT * FROM kairo_launch_receipt WHERE guild_id = ?', [guild.id]);
   const row = current();
   if (row && row.channel_id !== channelId)
