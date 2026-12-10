@@ -345,6 +345,10 @@ const radarSchema = z
     maxArtifactBytes: intish(1_000_000, 64_000_000).default(32_000_000),
     maxExtractedBytes: intish(1_000_000, 160_000_000).default(96_000_000),
     maxCacheBytes: intish(1_000_000, 8_000_000_000).default(512_000_000),
+    /** Native platform builds (e.g. the Codex CLI binary) are streamed, not cached: compressed transfer cap. */
+    maxNativeBytes: intish(1_000_000, 1_000_000_000).default(400_000_000),
+    /** Unpacked bytes scanned per native build. */
+    maxNativeUnpackedBytes: intish(1_000_000, 4_000_000_000).default(1_500_000_000),
     artifactRetentionDays: intish(1, 365).default(30),
     evidenceRetentionDays: intish(30, 3650).default(365),
     npmIntervalMinutes: intish(5, 1440).default(15),

@@ -63,6 +63,7 @@ Migrations run on start-up after an automatic database backup.
 | `init <channel-key…> [--yes]` | Update EPOCH's managed messages in those channels |
 | `announcement refresh [--yes]` | Re-render the community-expansion announcement in place |
 | `youtube-launch [--yes]` | Post the official Beyond Biology launch embed and one native `@everyone` reply |
+| `kairo-launch [--yes]` | Post the Kairo mascot announcement (embed with Kairo's art) and one native `@everyone` reply in #announcements; without `--yes` it prints the full text |
 | `invite <source…> [--yes]` | Permanent tracked invite per recruitment source, landing in #welcome |
 | `backup` | Consistent database backup now |
 | `restore-drill <snapshot.db>` | Verify and migrate a private temporary copy |

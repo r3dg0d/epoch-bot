@@ -1,3 +1,4 @@
+import { NATIVE_PLATFORM, platformOf } from './native.js';
 import { compare, prerelease, valid } from 'semver';
 import { z } from 'zod';
 import { fetchPublicStream } from '../security/net.js';
@@ -112,9 +113,14 @@ export function discover(source: RadarSource, payload: unknown): Discovery {
         if (release.data.deprecated) deprecated.push(version);
         const { tarball, integrity } = release.data.dist;
         if (!integrity || !allowed(source, tarball)) continue;
-        const tag = prerelease(version)?.[0];
-        const lane =
+        // Platform builds (native binaries): every platform carries the same strings, so one is scanned,
+        // in its own lane so its diffs are never taken against the small JavaScript wrapper package.
+        const platform = platformOf(version);
+        if (platform && platform !== NATIVE_PLATFORM) continue;
+        const tag = prerelease(platform ? version.slice(0, -platform.length - 1) : version)?.[0];
+        const base =
           tag === undefined ? 'stable' : `pre-${typeof tag === 'string' ? tag.toLowerCase() : 'number'}`;
+        const lane = platform ? `${base}/${platform}` : base;
         versions.push({
           version,
           lane,

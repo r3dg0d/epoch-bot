@@ -22,6 +22,7 @@ COPY migrations ./migrations
 COPY presets ./presets
 COPY assets/emojis ./assets/emojis
 COPY assets/explore ./assets/explore
+COPY assets/mascot/reference/kairo-hero.png ./assets/mascot/reference/kairo-hero.png
 RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME ["/data"]

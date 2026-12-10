@@ -6,6 +6,7 @@ import { type AppConfig } from '../configuration/schema.js';
 import { robotsAllows } from '../research/sources/web.js';
 import { fetchPublicStream, HttpError } from '../security/net.js';
 import { type RadarVersion } from './adapters.js';
+import { digestNativeTarball } from './native.js';
 import { permitArtifact, type RadarSource } from './registry.js';
 
 const digestName = /^[a-f0-9]{64}$/;
@@ -199,5 +200,64 @@ export class ArtifactCache {
       this.reservations -= allowance;
       await unlink(temporary).catch(() => undefined);
     }
+  }
+
+  /**
+   * Native platform build: stream the package through the binary scanner instead of caching it, verify
+   * the registry digest on the way, and cache only the small JSON digest for the normal analyzer.
+   */
+  async digestNative(
+    source: RadarSource,
+    version: RadarVersion,
+    limits: { transferBytes: number; unpackedBytes: number },
+    signal?: AbortSignal,
+  ) {
+    const check = integrityCheck(version.integrity);
+    if (!check) throw new Error('registry integrity required');
+    const expected = createHash(check.alg);
+    let raw = 0;
+    const result = await this.transfer(
+      version.url,
+      {
+        permit: (url) => permitArtifact(source, url),
+        maxBytes: limits.transferBytes,
+        timeoutMs: 300_000,
+        signal,
+      },
+      (body) =>
+        digestNativeTarball(body, { unpackedBytes: limits.unpackedBytes, maxIds: 20_000 }, (chunk) => {
+          raw += chunk.length;
+          expected.update(chunk);
+        }),
+    );
+    if (result.status !== 200 || !raw || !result.value) throw new Error('artifact returned no bytes');
+    if (expected.digest(check.encoding) !== check.expected) throw new Error('registry digest mismatch');
+    const json = Buffer.from(
+      JSON.stringify({ models: result.value.models, strings: result.value.strings }, null, 1) + '\n',
+    );
+    await this.ready();
+    const digest = createHash('sha256').update(json).digest('hex');
+    const temporary = join(this.directory, `.part-${randomUUID()}`);
+    const handle = await open(temporary, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, 0o600);
+    try {
+      await handle.writeFile(json);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    const release = this.pin(digest);
+    try {
+      await rename(temporary, this.path(digest));
+    } catch (err) {
+      release();
+      await unlink(temporary).catch(() => undefined);
+      throw err;
+    }
+    return {
+      digest,
+      bytes: json.length,
+      release,
+      scanned: { files: result.value.files, unpackedBytes: result.value.unpackedBytes },
+    };
   }
 }

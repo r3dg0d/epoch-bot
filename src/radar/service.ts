@@ -7,6 +7,7 @@ import { WorkDrain } from '../services/drain.js';
 import type { Scheduler } from '../services/scheduler.js';
 import { ArtifactCache } from './artifacts.js';
 import { fetchMetadata } from './adapters.js';
+import { NATIVE_PLATFORM, platformOf } from './native.js';
 import { reconcile } from './reconciliation.js';
 import { parseArtifact } from './parser.js';
 import { metadataUrl, RADAR_SOURCES, type RadarSource } from './registry.js';
@@ -209,18 +210,27 @@ export class RadarService {
     try {
       let snapshot = this.repo.snapshot(digest, source.lab);
       if (!(snapshot && digest)) {
-        const artifact = await this.cache.obtain(
-          source,
-          {
-            version: version.version,
-            lane: version.lane,
-            url: version.url,
-            integrity: version.integrity,
-            format: version.format,
-            publishedAt: version.published_at,
-          },
-          this.controller.signal,
-        );
+        const descriptor = {
+          version: version.version,
+          lane: version.lane,
+          url: version.url,
+          integrity: version.integrity,
+          format: version.format,
+          publishedAt: version.published_at,
+        };
+        // Native platform builds are streamed through the binary scanner; only a digest is cached.
+        const native = source.kind === 'npm' && platformOf(version.version) === NATIVE_PLATFORM;
+        const artifact = native
+          ? await this.cache.digestNative(
+              source,
+              descriptor,
+              {
+                transferBytes: this.cfg.radar.maxNativeBytes,
+                unpackedBytes: this.cfg.radar.maxNativeUnpackedBytes,
+              },
+              this.controller.signal,
+            )
+          : await this.cache.obtain(source, descriptor, this.controller.signal);
         digest = artifact.digest;
         release = artifact.release;
         this.repo.markAcquired(version, digest, artifact.bytes);
@@ -229,12 +239,12 @@ export class RadarService {
           (await this.network.analyze(
             [
               this.cache.path(digest),
-              version.format,
+              native ? 'json' : version.format,
               source.lab,
               {
                 extractedBytes: this.cfg.radar.maxExtractedBytes,
                 sourceMaps: source.sourceMaps,
-                singleFile: source.document?.file,
+                singleFile: native ? `native/${NATIVE_PLATFORM}/model-strings.json` : source.document?.file,
               },
             ],
             this.controller.signal,

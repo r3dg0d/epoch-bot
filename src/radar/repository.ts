@@ -280,13 +280,33 @@ export class RadarRepository {
             .slice(0, 4);
           for (const v of result.versions) seen.add(identity(v));
         }
+        // A lane this source has never had (e.g. native platform builds, newly scanned) starts from its
+        // newest release as a silent baseline, like a first poll, instead of queueing its whole history.
+        const newLaneTips = new Set<RadarVersion>();
+        if (row.last_success !== null) {
+          const known = new Set(
+            this.db
+              .all<{ lane: string }>('SELECT DISTINCT lane FROM radar_versions WHERE source = ?', [row.id])
+              .map((r) => r.lane),
+          );
+          const tips = new Map<string, RadarVersion>();
+          for (const v of versions) if (!known.has(v.lane)) tips.set(v.lane, v);
+          if (tips.size) {
+            for (const tip of tips.values()) newLaneTips.add(tip);
+            versions = versions.filter((v) => {
+              if (known.has(v.lane) || newLaneTips.has(v)) return true;
+              seen.add(identity(v));
+              return false;
+            });
+          }
+        }
         const queued =
           this.db.get<{ count: number }>(
             "SELECT count(*) AS count FROM radar_versions WHERE source = ? AND status IN ('queued','running')",
             [row.id],
           )?.count ?? 0;
         for (const v of versions.slice(0, Math.max(0, Math.min(18, maxQueue - queued)))) {
-          const baseline = row.last_success === null;
+          const baseline = row.last_success === null || newLaneTips.has(v);
           this.db.run(
             `INSERT OR IGNORE INTO radar_versions(source, version, lane, url, integrity, format, published_at, discovered_at, baseline)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
