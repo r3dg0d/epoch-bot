@@ -136,6 +136,14 @@ export class EmojiRegistry {
     );
   }
 
+  /** Live progress while a run is going (so status commands are accurate mid-run). */
+  progressRun(id: number, completed: number, failed: number) {
+    this.db.run(
+      "UPDATE emoji_runs SET completed = ?, failed = ?, updated_at = ? WHERE id = ? AND status = 'running'",
+      [completed, failed, this.clock(), id],
+    );
+  }
+
   lastRun(scope: string) {
     return this.db.get<{
       id: number;

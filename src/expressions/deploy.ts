@@ -178,6 +178,14 @@ export class ExpressionRegistry {
     );
   }
 
+  /** Live progress while a run is going (so status commands are accurate mid-run). */
+  progressRun(id: number, completed: number, failed: number, deferred: number): void {
+    this.db.run(
+      "UPDATE expression_runs SET completed = ?, failed = ?, deferred = ?, updated_at = ? WHERE id = ? AND status = 'running'",
+      [completed, failed, deferred, this.clock(), id],
+    );
+  }
+
   lastRun(guildId: string, kind: ExpressionKind) {
     return this.db.get<{
       id: number;
@@ -444,6 +452,7 @@ export async function executeExpressionPlan(
           error: ((e as Error).message ?? String(e)).slice(0, 200),
         });
     }
+    registry.progressRun(runId, report.done.length, report.failed.length, report.deferred.length);
     await o.onProgress?.(n, plan.steps.length);
   }
   // Verify against live state.

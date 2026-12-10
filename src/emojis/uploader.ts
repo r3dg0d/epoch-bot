@@ -326,6 +326,7 @@ export async function executeEmojiPlan(
           }
         }
         report.done.push({ step, ...(emojiId ? { emojiId } : {}) });
+        registry.progressRun(runId, report.done.length, report.failed.length);
         await opts.onProgress?.(report.done.length + report.failed.length, plan.steps.length, step);
         break;
       } catch (err) {
@@ -341,6 +342,7 @@ export async function executeEmojiPlan(
           if (landed && entry) {
             registry.markInstalled(gw.scope, step.name, landed.id, entry.hash, entry.animated, opts.actorId);
             report.done.push({ step, emojiId: landed.id });
+            registry.progressRun(runId, report.done.length, report.failed.length);
             await opts.onProgress?.(report.done.length + report.failed.length, plan.steps.length, step);
             break;
           }
@@ -354,6 +356,7 @@ export async function executeEmojiPlan(
         report.failed.push({ step, error: msg });
         if (code !== undefined && CAPACITY_CODES.has(code)) full[kind] = true;
         if (code !== undefined && PERMISSION_CODES.has(code)) fatal = true;
+        registry.progressRun(runId, report.done.length, report.failed.length);
         await opts.onProgress?.(report.done.length + report.failed.length, plan.steps.length, step);
         break;
       }

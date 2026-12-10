@@ -4,7 +4,8 @@ import { RadarService } from './radar/service.js';
 import { deliverReminders, postCommunityRoundup } from './features/communityJobs.js';
 import { pollSavedLinks, pollSourceWatches } from './features/researchTools.js';
 import { featureEnabled } from './features/permissions.js';
-import { Client, Events, GatewayIntentBits, Options, Partials, Routes } from 'discord.js';
+import { Client, Events, GatewayIntentBits, Options, Partials, RESTEvents, Routes } from 'discord.js';
+import { RateLimitTracker } from './discord/rateLimits.js';
 import { commandPayload, implementedCommands } from './commands/index.js';
 import { GuildSettingsStore } from './configuration/guildSettings.js';
 import type { ConfigError } from './configuration/load.js';
@@ -110,6 +111,23 @@ async function main() {
     }),
     sweepers: { ...Options.DefaultSweeperSettings, messages: { interval: 3600, lifetime: 1800 } },
     allowedMentions: { parse: [] },
+  });
+  // Discord rate-limit waits on emoji, sticker and sound uploads are logged and shown in /emoji status,
+  // /sticker status and /soundboard status (discord.js waits them out silently).
+  const rateLimits = new RateLimitTracker();
+  client.rest.on(RESTEvents.RateLimited, (info) => {
+    const wait = rateLimits.note(info);
+    if (wait && wait.until - Date.now() > 5_000)
+      log.warn(
+        {
+          kind: wait.kind,
+          scope: wait.scope,
+          route: wait.route,
+          global: wait.global,
+          waitMs: wait.until - Date.now(),
+        },
+        'Discord rate limit: uploads paused until the limit resets',
+      );
   });
 
   const roleOps = new DiscordMemberRoles(client);
@@ -262,6 +280,7 @@ async function main() {
     following: new Following(db),
     readingClubs: new ReadingClubs(db),
     knowledge: new KnowledgeBase(db),
+    rateLimits,
     startedAt: Date.now(),
   };
 

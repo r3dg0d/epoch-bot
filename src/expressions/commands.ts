@@ -1,3 +1,4 @@
+import { waitLine } from '../discord/rateLimits.js';
 /**
  * /sticker, /soundboard and /expressions — install and maintain The Next Epoch stickers and
  * soundboard sounds. Administrator-only. Every change is shown as a plan first and runs only after the
@@ -335,7 +336,12 @@ function statusEmbed(ctx: AppContext, guildId: string, kinds: ExpressionKind[]) 
         `${installed.length} installed · ${ctx.expressions.catalog.of(kind).length} in the collection`,
         missing.length ? `${missing.length} missing (deleted on Discord): ${list(missing, 8)}` : null,
         outdated.length ? `${outdated.length} outdated — run /${LABEL[kind].cmd} repair` : null,
-        last ? `Last run: ${last.action} · ${last.status} · ${relTime(last.created_at)}` : 'No runs yet.',
+        last
+          ? `Last run: ${last.action} · ${last.status} · ${last.completed}/${last.planned}${last.deferred ? ` (${last.deferred} deferred)` : ''} · ${relTime(last.created_at)}`
+          : 'No runs yet.',
+        last?.status === 'running' && ctx.rateLimits?.current(guildId, kind)
+          ? waitLine(ctx.rateLimits.current(guildId, kind)!)
+          : null,
       ]
         .filter(Boolean)
         .join('\n'),
