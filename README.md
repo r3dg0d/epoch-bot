@@ -401,7 +401,7 @@ Check your sources against the live APIs at any time: `epoch-check-sources` (Nix
 
 ## EPOCH Radar
 
-Radar compares official public AI software packages, repositories and model metadata, then records reproducible model and capability observations. Discord administrators choose manual, hybrid, confirmed-only, or disabled publication. Hybrid sends qualified Radar Flash alerts and verified confirmations through a persistent delivery queue. See the [Radar guide](docs/radar.md) for opt-in, verification, review and operations.
+Radar compares official public AI software packages, repositories and model metadata, then records reproducible model and capability observations. Discord administrators choose manual, hybrid, confirmed-only, or disabled publication. Hybrid sends qualified Radar Flash alerts and verified confirmations through a persistent delivery queue. See the [Radar guide](docs/radar.md) for opt-in, verification, review and operations. Radar Intel adds researcher findings, codename lifecycle tracking, reliability scoring and primary-source correlation; see the [Radar Intel guide](docs/radar-intel.md).
 
 ## Custom emoji collection
 

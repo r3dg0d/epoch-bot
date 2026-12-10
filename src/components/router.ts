@@ -1,5 +1,6 @@
 import { startStaffApplication } from '../commands/staffApplications.js';
 import { radarButton } from '../commands/radar.js';
+import { decideIntelReport, intelButton } from '../commands/radarIntel.js';
 import { handleExploreButton, handleExploreSelect } from '../explore/discord.js';
 import { handleSharedButton } from '../features/contextMenus.js';
 import { handleSearchButton, handleSearchSave } from '../commands/search.js';
@@ -75,6 +76,7 @@ export async function handleButton(ctx: AppContext, i: ButtonInteraction<'cached
   if (!p) return replyError(ctx, i, 'Unknown control.');
   if (p.ns === 'staffapply') return startStaffApplication(ctx, i, p);
   if (p.ns === 'radar') return radarButton(ctx, i, p.action, intArg(p, 0));
+  if (p.ns === 'intel') return intelButton(ctx, i, p.action, intArg(p, 0));
   if (p.ns === 'explore') return handleExploreButton(ctx, i, p);
   if (p.ns === 'search') return handleSearchButton(ctx, i, p);
   if (p.ns === 'shared') return handleSharedButton(ctx, i, p);
@@ -276,6 +278,8 @@ async function handleReview(
   const who = await freshActor(ctx, i);
   const needed = item.kind === 'intelligence' || item.kind === 'case-submission' ? 'curator' : 'moderator';
   if (!atLeast(who.level, needed)) return replyError(ctx, i, `This requires **${needed}** access.`);
+  if (item.kind === 'radar-intel' && typeof item.payload.publication === 'number')
+    return decideIntelReport(ctx, i, item.payload.publication, decision === 'approve');
   if (item.kind === 'radar' && /^\d+\/\d+$/.test(item.subjectId))
     return replyError(
       ctx,

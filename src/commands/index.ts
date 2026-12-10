@@ -1,6 +1,7 @@
 import { memberWelcomesCommand } from './memberWelcomes.js';
 import { staffApplicationsCommand } from './staffApplications.js';
 import { radarCommand } from './radar.js';
+import { radarIntelCommand } from './radarIntel.js';
 import { contextMenus } from '../features/contextMenus.js';
 import { exploreCommands } from './explore.js';
 import { forecastPracticeCommand, researchToolsCommand } from './researchTools.js';
@@ -38,6 +39,7 @@ export const COMMANDS: Command[] = [
   staffApplicationsCommand,
   memberWelcomesCommand,
   radarCommand,
+  radarIntelCommand,
   emojiCommand,
   ...expressionCommands,
   initializeCommand,

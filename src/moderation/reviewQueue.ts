@@ -7,6 +7,7 @@ export type ReviewKind =
   | 'escalation'
   | 'intelligence'
   | 'radar'
+  | 'radar-intel'
   | 'report'
   | 'appeal'
   | 'channel-suggestion'

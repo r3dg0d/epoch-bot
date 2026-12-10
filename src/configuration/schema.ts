@@ -359,6 +359,17 @@ const radarSchema = z
       .max(100)
       .optional(),
     interpretation: boolish.default(false),
+    /** Radar Intel: researcher findings and primary sources (needs radar.enabled). */
+    intel: z
+      .strictObject({
+        enabled: boolish.default(true),
+        /** Read text in publicly published screenshots with Tesseract when it is installed. */
+        ocr: boolish.default(true),
+        ocrPerTick: intish(0, 20).default(4),
+        maxSourcesPerTick: intish(1, 20).default(8),
+        xPollsPerTick: intish(0, 10).default(2),
+      })
+      .default({ enabled: true, ocr: true, ocrPerTick: 4, maxSourcesPerTick: 8, xPollsPerTick: 2 }),
   })
   .refine((cfg) => cfg.maxCacheBytes >= cfg.maxArtifactBytes, {
     path: ['maxCacheBytes'],

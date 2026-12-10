@@ -30,6 +30,22 @@ export interface XPost {
   text: string;
   publishedAt: number;
   links: string[];
+  /** Photos attached to the post (X's image CDN only), when Xearch reports them. */
+  images?: string[];
+}
+
+/** Photo URLs from the media fields Xearch may include; only X's own image CDN is accepted. */
+function imagesOf(row: Json): string[] {
+  const out = new Set<string>();
+  for (const key of ['media', 'photos', 'images', 'attachments'])
+    if (Array.isArray(row[key]))
+      for (const m of (row[key] as unknown[]).slice(0, 8)) {
+        const r = record(m);
+        for (const url of [m, r.url, r.media_url_https, r.media_url, r.preview_image_url, r.thumbnail_url])
+          if (typeof url === 'string' && /^https:\/\/pbs\.twimg\.com\/[\w/.-]+(?:\?[\w=&.-]*)?$/.test(url))
+            out.add(url);
+      }
+  return [...out].slice(0, 4);
 }
 
 export function xHandle(input: string): string | undefined {
@@ -67,6 +83,7 @@ function postOf(value: unknown): XPost | undefined {
     text: text.slice(0, 2000),
     publishedAt,
     links: [...links].filter((url) => url.startsWith('https://') && url.length <= 500).slice(0, 12),
+    ...(imagesOf(row).length ? { images: imagesOf(row) } : {}),
   };
 }
 

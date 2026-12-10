@@ -12,6 +12,7 @@ import { parseJson } from '../database/db.js';
 import { cleanText, strength } from '../radar/analysis.js';
 import { interpret } from '../radar/interpretation.js';
 import { radarEmbed } from '../radar/publisher.js';
+import { radarSourceGate } from '../radar/service.js';
 import type { EvidenceDetails, RadarCard } from '../radar/repository.js';
 import { atLeast, requiredLevel } from '../security/authz.js';
 import { absTime, field, relTime } from '../services/embeds.js';
@@ -331,8 +332,10 @@ export const radarCommand: Command = {
           rows
             .map((s) => {
               const def = ctx.radar.sources.get(s.id);
+              const gated = def ? radarSourceGate(def) : null;
               return (
-                `**${s.id}** · ${s.enabled ? (s.failures ? `failing (${s.failures})` : 'enabled') : 'disabled'} · ${def?.lab ?? ''}\n` +
+                `**${s.id}** · ${s.enabled ? (s.failures ? `failing (${s.failures})` : 'enabled') : gated ? 'gated by permissions registry' : 'disabled'} · ${def?.lab ?? ''}\n` +
+                (gated ? `${gated.slice(0, 200)}\n` : '') +
                 (def ? `[Ownership record](${def.ownership}) · ` : '') +
                 (s.error ?? (s.last_success ? `last poll ${relTime(s.last_success)}` : 'awaiting poll'))
               );
