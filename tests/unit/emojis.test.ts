@@ -96,7 +96,7 @@ beforeAll(() => {
 describe('collection', () => {
   it('has the full specified collection with valid, unique Discord names', () => {
     expect(STATIC_EMOJIS).toHaveLength(132);
-    expect(ANIMATED_EMOJIS).toHaveLength(61);
+    expect(ANIMATED_EMOJIS).toHaveLength(81);
     const names = COLLECTION.map((d) => d.name);
     expect(new Set(names).size).toBe(names.length);
     for (const n of names) expect(validateName(n)).toBeNull();
@@ -277,7 +277,7 @@ describe('presets and capacity', () => {
     expect(STANDARD).toHaveLength(50);
     for (const n of STANDARD) expect(BY_NAME.get(n)?.animated, n).toBe(false);
     expect(presetMembers('complete').static).toHaveLength(132);
-    expect(presetMembers('complete').animated).toHaveLength(61);
+    expect(presetMembers('complete').animated).toHaveLength(81);
     expect(
       ranked()
         .static.slice(0, 3)
@@ -372,8 +372,8 @@ describe('installation', () => {
         .map((d) => d.name),
     );
     expect(plan.steps.filter((s) => s.animated)).toHaveLength(50);
-    // 122 static and 11 animated do not fit the 50 + 50 unboosted slots.
-    expect(plan.skipped.filter((s) => s.reason === 'capacity')).toHaveLength(133);
+    // 122 static and 31 animated do not fit the 50 + 50 unboosted slots.
+    expect(plan.skipped.filter((s) => s.reason === 'capacity')).toHaveLength(153);
   });
 
   it('stops uploading a kind when Discord reports the server is full', async () => {

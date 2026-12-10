@@ -1616,13 +1616,13 @@
       "format": "apng",
       "file": "animated/kairo-agi-achieved.png",
       "source": "source/kairo-agi-achieved.frame0.svg",
-      "bytes": 205132,
-      "sha256": "f6fcbaed101107a9e610faa70147cdf94b78cb42ea8ab0d248ab76099f5f28ec",
+      "bytes": 201510,
+      "sha256": "1e300d9fab27f905acca2f82742026cc1c3f37cea544dc1892da865731d02503",
       "width": 320,
       "height": 320,
       "frames": 30,
       "durationMs": 2100,
-      "coverage": 0.358
+      "coverage": 0.359
     },
     {
       "slug": "kairo-let-it-cook",

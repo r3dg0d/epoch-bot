@@ -3,6 +3,7 @@
  * so proportions, colours and keylines match exactly across the set. Animations are pure functions
  * of phase t ∈ [0, 1) and loop seamlessly; motion is gentle (no strobing; the validator checks).
  */
+import { brainPath } from '../art/glyphs.js';
 import { IDLE_HANDS, KAIRO, kairo, sparkle, type Hand, type KairoPose } from '../art/kairo.js';
 import { C, W, circle, clipRect, ellipse, g, path, poly, rect, type El, type Layer } from '../art/kit.js';
 import { mix } from './animated.js';
@@ -421,7 +422,7 @@ export const mascotAnimated: AnimatedDef[] = [
       eyes: 'sad',
       mouth: 'frown',
       spark: 0.45,
-      orbit: t * 0.5,
+      orbit: t,
       thrust: 0.25,
       hands: [L(30, 96), R(98, 96)],
     }),
@@ -434,7 +435,7 @@ export const mascotAnimated: AnimatedDef[] = [
         eyes: 'closed',
         mouth: 'open',
         spark: 0.4,
-        orbit: t * 0.5,
+        orbit: t,
         thrust: 0.3,
         hands: [L(40, 74, 'open', 30), R(88, 74, 'open', -30)],
       }),
@@ -573,7 +574,7 @@ export const mascotAnimated: AnimatedDef[] = [
         eyes: 'closed',
         mouth: 'none',
         spark: 0.5,
-        orbit: t * 0.25,
+        orbit: t,
         thrust: 0.2,
         hands: [L(30, 96), R(98, 96)],
       }),
@@ -664,7 +665,7 @@ export const mascotAnimated: AnimatedDef[] = [
     return under(
       // Rays turning slowly behind Kairo, lengthening as the spark swells.
       [0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
-        const ang = ((i * 45 + t * 45) * Math.PI) / 180;
+        const ang = ((i * 45 + t * 90) * Math.PI) / 180;
         const r0 = 46;
         const r1 = 54 + 6 * s;
         return path(
@@ -698,7 +699,7 @@ export const mascotAnimated: AnimatedDef[] = [
       const pts: Array<[number, number]> = [];
       for (let i = 0; i <= 10; i++) {
         const r = 2 + i * 1.6;
-        const ang = ((a + t * 120 + i * 26) * Math.PI) / 180;
+        const ang = ((a + t * 360 + i * 26) * Math.PI) / 180;
         pts.push([64 + r * Math.cos(ang) * 1.3, 66 + r * Math.sin(ang)]);
       }
       return path(pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(2)} ${y.toFixed(2)}`).join(' '), {
@@ -959,4 +960,400 @@ export const mascotAnimated: AnimatedDef[] = [
 /** Galaxy arm colours. */
 function i3(a: number): string {
   return a === 0 ? C.mind : a === 120 ? KAIRO.eye : C.goldLight;
+}
+
+// ── Second set: community reactions and the topics The Next Epoch talks about ──────
+
+const shades = (y: number): El[] => [
+  path(
+    `M36 ${y} L92 ${y} L90 ${y + 9} Q84 ${y + 15} 74 ${y + 13} L64 ${y + 6} L54 ${y + 13} Q44 ${y + 15} 38 ${y + 9}Z`,
+    { fill: '#0E0E10' },
+  ),
+  path(`M42 ${y + 3} L50 ${y + 3}`, { stroke: '#FFFFFF', w: 2, nokey: true, opacity: 0.6 }),
+];
+
+const specs = (): El[] => [
+  circle(54, 64, 9, { stroke: C.gold, w: 3 }),
+  circle(74, 64, 9, { stroke: C.gold, w: 3 }),
+  path('M63 64 L65 64', { stroke: C.gold, w: 3 }),
+];
+
+const mic = (x: number, y: number, rot: number): El =>
+  g(`translate(${x} ${y}) rotate(${rot})`, [
+    rect(-3, 0, 6, 18, 3, { fill: C.graphite }),
+    circle(0, -2, 7, { fill: C.silver }),
+  ]);
+
+const book = (x: number, y: number, flip: number): El[] => [
+  path(`M${x} ${y + 12} L${x - 22} ${y + 8} L${x - 22} ${y - 12} L${x} ${y - 8}Z`, { fill: C.ivory }),
+  path(`M${x} ${y + 12} L${x + 22} ${y + 8} L${x + 22} ${y - 12} L${x} ${y - 8}Z`, { fill: C.ivory }),
+  ...[-4, 0, 4].map((dy) =>
+    path(`M${x - 18} ${y + dy - 2} L${x - 4} ${y + dy}`, { stroke: C.silver, w: 1.6, nokey: true }),
+  ),
+  path(
+    `M${x} ${y - 8} Q${x + 11 * Math.cos(Math.PI * flip)} ${y - 14} ${x + 22 * Math.cos(Math.PI * flip)} ${y - 12}`,
+    { stroke: C.silver, w: 2, nokey: true },
+  ),
+];
+
+const headphones = (bob: number): El[] => [
+  path(`M26 ${62 + bob} Q26 ${24 + bob} 64 ${24 + bob} Q102 ${24 + bob} 102 ${62 + bob}`, {
+    stroke: C.graphite,
+    w: W.mid,
+  }),
+  rect(18, 54 + bob, 14, 22, 6, { fill: C.mind }),
+  rect(96, 54 + bob, 14, 22, 6, { fill: C.mind }),
+];
+
+const partyHat = (sway: number): El[] => [
+  g(`rotate(${sway} 64 30)`, [
+    poly(
+      [
+        [52, 34],
+        [76, 34],
+        [64, 4],
+      ],
+      { fill: C.mind },
+    ),
+    path('M57 22 L71 22 M60 14 L68 14', { stroke: C.goldLight, w: 2.6, nokey: true }),
+    circle(64, 4, 4, { fill: C.goldLight }),
+  ]),
+];
+
+const moon = (x: number, y: number, r: number): El[] => [
+  circle(x, y, r, { fill: '#E9E3CF' }),
+  circle(x - r * 0.35, y - r * 0.2, r * 0.22, { fill: '#CFC7AE', nokey: true }),
+  circle(x + r * 0.3, y + r * 0.3, r * 0.15, { fill: '#CFC7AE', nokey: true }),
+];
+
+const helixDna = (x: number, y: number, t: number): El[] => {
+  const els: El[] = [];
+  for (let i = 0; i < 7; i++) {
+    const yy = y - 21 + i * 7;
+    const ph = TAU * (t + i / 7);
+    const a = x + 11 * Math.sin(ph);
+    const b = x - 11 * Math.sin(ph);
+    els.push(path(`M${a} ${yy} L${b} ${yy}`, { stroke: C.silver, w: 2, nokey: true }));
+    els.push(circle(a, yy, 3, { fill: C.bio, nokey: true }), circle(b, yy, 3, { fill: C.mind, nokey: true }));
+  }
+  return [rect(x - 16, y - 26, 32, 52, 10, { fill: '#1B2430', opacity: 0.0, nokey: true }), ...els];
+};
+
+const neuralNet = (t: number): El[] => {
+  const nodes: Array<[number, number]> = [
+    [14, 26],
+    [14, 58],
+    [114, 26],
+    [114, 58],
+    [30, 10],
+    [98, 10],
+  ];
+  const els: El[] = [];
+  nodes.forEach(([x, y], i) => {
+    const on = pulse((t + i / nodes.length) % 1);
+    els.push(path(`M${x} ${y} L64 ${36}`, { stroke: mix('#3A4552', KAIRO.eye, on), w: 2.2, nokey: true }));
+  });
+  nodes.forEach(([x, y], i) =>
+    els.push(circle(x, y, 5, { fill: mix(C.silver, C.goldLight, pulse((t + i / nodes.length) % 1)) })),
+  );
+  return els;
+};
+
+const bug = (x: number, y: number, t: number): El[] => [
+  ...[-1, 1].flatMap((s) =>
+    [0, 1, 2].map((i) =>
+      path(`M${x} ${y - 3 + i * 4} l${s * 9} ${-3 + i * 3 + 2 * sin(t, 4) * (i - 1)}`, {
+        stroke: C.graphite,
+        w: 2,
+      }),
+    ),
+  ),
+  ellipse(x, y + 1, 6.5, 8, { fill: C.alert }),
+  circle(x, y - 8, 4, { fill: C.graphite }),
+];
+
+const progressBar = (p: number, fillOpacity = 1): El[] => [
+  rect(30, 104, 68, 12, 6, { fill: C.graphite }),
+  ...(p > 0.02 && fillOpacity > 0.02
+    ? [rect(33, 107, Math.max(6, 62 * p), 6, 3, { fill: KAIRO.eye, nokey: true, opacity: fillOpacity })]
+    : []),
+];
+
+const coin = (x: number, y: number, phase: number): El[] => {
+  const w = Math.abs(Math.cos(TAU * phase));
+  return [
+    ellipse(x, y, 7 * Math.max(0.18, w), 7, { fill: C.gold }),
+    ellipse(x, y, 3.5 * Math.max(0.15, w), 3.5, { fill: C.goldLight, nokey: true }),
+  ];
+};
+
+mascotAnimated.push(
+  an('kairo_eyes', 1, 'Kairo side-eyeing the conversation', (t) =>
+    k({
+      ...hover(t, 0.6),
+      eyes: 'side',
+      look: [t < 0.25 || t >= 0.75 ? 5 : -5, 0],
+      mouth: 'flat',
+      hands: [L(46, 104), R(82, 104)],
+    }),
+  ),
+  an('kairo_cool', 1, 'Kairo sliding on sunglasses: based', (t) => {
+    const d = ease(clamp(1.6 * (0.5 + 0.5 * cos(t))));
+    return over(
+      k({
+        ...hover(t, 1),
+        eyes: 'squint',
+        mouth: 'smirk',
+        hands: [idleL, R(100, 56 + 10 * (1 - d), 'mitten')],
+      }),
+      shades(30 + 26 * d),
+    );
+  }),
+  an('kairo_mic_drop', 2, 'Kairo dropping the mic', (t) => {
+    // Hold, drop it out of frame, then a fresh mic fades into the hand: frame(1) ≡ frame(0).
+    const falling = t >= 0.3 && t < 0.75;
+    const f = falling ? (t - 0.3) / 0.45 : 0;
+    const back = t >= 0.75 ? clamp((t - 0.75) / 0.2) : 1;
+    return over(
+      k({ ...hover(t, 0.6), eyes: 'squint', mouth: 'smirk', hands: [idleL, R(104, 66, 'open', 20)] }),
+      falling
+        ? [mic(104, 74 + 70 * f * f, 160 * f)]
+        : back > 0.02
+          ? [g(`translate(0 0)`, [mic(104, 74, 0)])].map((m) => fadeEl(back, m))
+          : [],
+    );
+  }),
+  an('kairo_spin', 2, 'Kairo doing a full happy spin', (t) =>
+    // Starts mid-turn, with swoosh arcs, so the still frame reads as a spin rather than the idle pose.
+    over(
+      k({
+        tilt: 90 + 360 * t,
+        eyes: 'happy',
+        mouth: 'grin',
+        orbit: t,
+        thrust: 0.7,
+        hands: [L(20, 70), R(108, 70)],
+      }),
+      [
+        path('M14 96 A54 54 0 0 1 30 28', { stroke: C.silver, w: 3, nokey: true, opacity: 0.7 }),
+        path('M114 32 A54 54 0 0 1 98 100', { stroke: C.silver, w: 3, nokey: true, opacity: 0.7 }),
+      ],
+    ),
+  ),
+  an('kairo_jump', 2, 'Kairo jumping for joy with squash and stretch', (t) => {
+    const h = Math.max(0, sin(t));
+    const squash = t > 0.5 ? 1 - 0.14 * Math.sin(Math.PI * (t - 0.5) * 2) : 1 + 0.08 * h;
+    return k({
+      y: 6 - 14 * h,
+      stretch: squash,
+      eyes: 'happy',
+      mouth: 'open',
+      orbit: t,
+      thrust: 0.4 + 0.6 * h,
+      hands: [L(20, 64 - 10 * h), R(108, 64 - 10 * h)],
+    });
+  }),
+  an('kairo_shy', 2, 'Kairo blushing and looking away', (t) =>
+    k({
+      ...hover(t, 0.8),
+      tilt: -6 + 2 * sin(t),
+      eyes: 'happy',
+      look: [-4, 2],
+      mouth: 'smile',
+      blush: true,
+      hands: [L(54, 100, 'mitten'), R(74, 100, 'mitten')],
+    }),
+  ),
+  an('kairo_pat', 2, 'Kairo getting a head pat', (t) => {
+    const p = Math.abs(sin(t, 2));
+    return over(
+      k({
+        y: 2 * p,
+        stretch: 1 - 0.05 * p,
+        eyes: 'happy',
+        mouth: 'smile',
+        blush: true,
+        orbit: t,
+        thrust: 0.5,
+      }),
+      [g(`translate(0 ${-6 + 6 * p})`, patHand(64, 42))],
+    );
+  }),
+  an('kairo_lurk', 3, 'Kairo lurking in from the side', (t) => {
+    const s = ease(t < 0.5 ? t * 2 : 2 - t * 2);
+    return k({
+      x: 60 - 42 * s,
+      eyes: 'side',
+      look: [-4, 0],
+      mouth: 'none',
+      orbit: t,
+      thrust: 0.3,
+      hands: [L(30, 80)],
+    }).map((layer) => [clipRect(2, 0, 124, 128, layer)]);
+  }),
+  an('kairo_money', 2, 'Kairo with dollar eyes, coins spinning around it', (t) =>
+    over(
+      k({
+        ...hover(t, 1),
+        eyes: 'money',
+        mouth: 'grin',
+        hands: [L(22, 70, 'open', -20), R(106, 70, 'open', 20)],
+      }),
+      coin(18, 30 + 4 * sin(t), t),
+      coin(110, 34 - 4 * sin(t), t + 0.25),
+    ),
+  ),
+  an('kairo_reading', 2, 'Kairo reading the paper, turning a page', (t) =>
+    over(
+      k({ ...hover(t, 0.6), eyes: 'open', look: [0, 4], mouth: 'flat', hands: 'none' }),
+      book(64, 102, pulse(t)),
+      [circle(40, 108, 8.5, { fill: C.ivory }), circle(88, 108, 8.5, { fill: C.ivory })],
+    ),
+  ),
+  an('kairo_music', 2, 'Kairo vibing with headphones on', (t) => {
+    const b = 2 * Math.abs(sin(t, 2));
+    return over(
+      k({ y: b, tilt: 4 * sin(t), eyes: 'closed', mouth: 'smile', orbit: t, thrust: 0.5 }),
+      headphones(b),
+      note(112, 92 - 6 * pulse(t), KAIRO.eye),
+    );
+  }),
+  an('kairo_party', 1, 'Kairo in a party hat with confetti', (t) =>
+    under(
+      confetti(t),
+      over(
+        k({
+          y: -3 * Math.abs(sin(t, 2)),
+          eyes: 'happy',
+          mouth: 'grin',
+          blush: true,
+          orbit: t,
+          thrust: 0.7,
+          spark: 0,
+          hands: [L(18, 60), R(110, 60)],
+        }),
+        partyHat(6 * sin(t)),
+      ),
+    ),
+  ),
+  an('kairo_moon', 1, 'Kairo blasting off to the moon', (t) =>
+    under(
+      [
+        ...moon(104, 22, 14 + 2 * pulse(t)),
+        ...[0, 1, 2].map((i) =>
+          sparkle(14 + i * 22, 14 + ((i * 17) % 30), 3 + 2 * pulse(t + i / 3), C.goldLight, { nokey: true }),
+        ),
+      ],
+      k({
+        x: -2,
+        tilt: 18,
+        y: 4 + 3 * sin(t, 2),
+        eyes: 'star',
+        mouth: 'grin',
+        orbit: t * 2,
+        thrust: 1,
+        hands: [L(22, 96), R(98, 50, 'point', 40)],
+      }),
+    ),
+  ),
+  an('kairo_space', 2, 'Kairo floating weightless among the stars', (t) =>
+    under(
+      [0, 1, 2, 3, 4, 5].map((i) =>
+        sparkle(
+          10 + ((i * 41) % 108),
+          12 + ((i * 29) % 100),
+          2 + 2.5 * pulse(t + i / 6),
+          i % 2 ? C.goldLight : KAIRO.eye,
+          { nokey: true },
+        ),
+      ),
+      k({
+        x: 4 * sin(t),
+        y: 4 * cos(t),
+        tilt: 10 * sin(t),
+        eyes: 'happy',
+        mouth: 'o',
+        orbit: t,
+        thrust: 0,
+        hands: [L(18, 60 + 6 * sin(t)), R(110, 72 - 6 * sin(t))],
+      }),
+    ),
+  ),
+  an('kairo_dna', 2, 'Kairo holding a turning DNA helix: longevity', (t) =>
+    over(k({ ...hover(t, 0.8), eyes: 'star', mouth: 'smile', hands: [idleL] }), helixDna(106, 72, t), [
+      circle(102, 98, 8.5, { fill: C.ivory }),
+    ]),
+  ),
+  an('kairo_brain', 2, 'Kairo holding up a glowing brain', (t) =>
+    over(
+      k({ ...hover(t, 0.8), eyes: 'wide', mouth: 'open', hands: 'none' }),
+      [path(brainPath(42, 90, 44, 30), { fill: mix('#E7B8C8', '#F4D4E0', pulse(t)) })],
+      [circle(40, 112, 8.5, { fill: C.ivory }), circle(88, 112, 8.5, { fill: C.ivory })],
+    ),
+  ),
+  an('kairo_neural', 2, 'Kairo at the centre of a firing neural network', (t) =>
+    under(neuralNet(t), k({ ...hover(t, 0.8), eyes: 'loading', mouth: 'none', orbit: t * 2 })),
+  ),
+  an('kairo_debug', 2, 'Kairo debugging: a bug scurrying past the magnifier', (t) =>
+    over(
+      // Eyes track the bug across, then drift back while it is out of sight; the bug fades at both ends.
+      k({
+        ...hover(t, 0.6),
+        eyes: 'open',
+        look: [-4 + 8 * (t < 0.85 ? ease(t / 0.85) : 1 - ease((t - 0.85) / 0.15)), 3],
+        mouth: 'flat',
+        hands: [idleL],
+      }),
+      bug(24 + 80 * t, 112, t).map((el) => fadeEl(Math.sin(Math.PI * t), el)),
+      magnifier(100, 84),
+    ),
+  ),
+  an('kairo_loading', 3, 'Kairo loading: a progress bar filling and resetting', (t) => {
+    // Fill, celebrate, fade the full bar away, start again: frame(1) ≡ frame(0).
+    const p = clamp(t * 1.25);
+    const done = t >= 0.8 && t < 0.95;
+    const fadeOut = t >= 0.9 ? 1 - clamp((t - 0.9) / 0.1) : 1;
+    return over(
+      k({
+        y: -2 * sin(t),
+        eyes: done ? 'happy' : 'loading',
+        mouth: done ? 'smile' : 'none',
+        orbit: t,
+        thrust: 0.5,
+        hands: [L(20, 78), R(108, 78)],
+      }),
+      progressBar(p, fadeOut),
+    );
+  }),
+  an('kairo_actually', 2, 'Kairo pushing up its glasses: well, actually', (t) =>
+    over(
+      k({
+        ...hover(t, 0.8),
+        eyes: 'squint',
+        mouth: 'open',
+        hands: [idleL, R(98, 44 + 4 * pulse(t), 'point', -10)],
+      }),
+      specs(),
+    ),
+  ),
+);
+
+/** Fade a whole element (keyline and paint together). */
+function fadeEl(opacity: number, el: El): El {
+  return {
+    render: (pass) =>
+      opacity >= 0.99 ? el.render(pass) : `<g opacity="${opacity.toFixed(2)}">${el.render(pass)}</g>`,
+  };
+}
+
+/** A cartoon hand reaching down from above (for head pats): a palm with four finger pads. */
+function patHand(cx: number, cy: number): El[] {
+  const skin = '#E8C9A8';
+  return [
+    path(`M${cx - 15} ${cy - 18} L${cx + 15} ${cy - 18} L${cx + 15} ${cy - 2} L${cx - 15} ${cy - 2}Z`, {
+      fill: skin,
+    }),
+    ...[-11, -4, 3, 10].map((dx) => rect(cx + dx - 3.5, cy - 6, 7, 13, 3.5, { fill: skin })),
+    rect(cx - 16, cy - 30, 32, 13, 4, { fill: C.graphite }),
+  ];
 }
