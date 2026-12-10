@@ -127,9 +127,11 @@ export async function research(
     plan.entities = [];
   } else {
     progress({ stage: 'planning' });
+    const fallback = heuristicPlan(query, c, { maxQueries: maxQ, providers });
+    const subjects = fallback.entities.map((e) => e.name);
     plan =
-      (deps.llm ? await llmPlan(deps.llm, query, c, { maxQueries: maxQ, providers }) : null) ??
-      heuristicPlan(query, c, { maxQueries: maxQ, providers });
+      (deps.llm ? await llmPlan(deps.llm, query, c, { maxQueries: maxQ, providers, subjects }) : null) ??
+      fallback;
   }
 
   const exec = async (qs: ResearchPlan['queries']) => {

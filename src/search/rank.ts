@@ -12,12 +12,14 @@ const STOP = new Set(
   ),
 );
 
+/** Lower-cased content words, with a light plural stem so "agents" matches "agent" and "LLMs" matches "LLM". */
 export function tokens(s: string): string[] {
   return s
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s+.-]/gu, ' ')
     .split(/[\s.-]+/)
-    .filter((w) => w.length > 1 && !STOP.has(w));
+    .filter((w) => w.length > 1 && !STOP.has(w))
+    .map((w) => (w.length > 4 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w));
 }
 
 /** Canonical URL for deduplication: no fragment, tracking parameters, "www." or trailing slash. */
@@ -60,9 +62,11 @@ export function classifySource(
   const path = u.pathname.toLowerCase();
   if (host.endsWith('wikipedia.org')) return { type: 'reference', authority: 0.6 };
   if (PAPER.test(host)) return { type: 'paper', authority: 0.85 };
-  const hostWords = host.split(/[.-]/);
+  // Official: a domain label is exactly the entity's name (bazzite.gg, docs.bazzite.gg), not merely
+  // contains it (aurora-music.com is not Aurora the Linux image).
+  const labels = host.split('.');
   const official =
-    entityTokens.some((t) => t.length > 3 && hostWords.includes(t)) ||
+    entityTokens.some((t) => t.length > 3 && labels.includes(t)) ||
     /^(docs|wiki|manual|developer|developers|learn)\./.test(host) ||
     /\/(docs|documentation|manual|handbook|wiki)(\/|$)/.test(path);
   if (CODE.test(host)) return { type: 'code', authority: official ? 0.85 : 0.65 };
@@ -98,6 +102,16 @@ export function rankHits(
   const matchers = entityMatchers(plan);
   const entityTokens = [...new Set(plan.entities.flatMap((e) => [e.name, ...e.aliases].flatMap(tokens)))];
   const criteriaTokens = [...new Set(plan.criteria.flatMap(tokens))];
+  const entityOwnTokens = plan.entities.map((e) => [e.name, ...e.aliases].flatMap(tokens));
+  const contextTokens = [
+    ...new Set(
+      [
+        ...plan.criteria,
+        ...plan.entities.flatMap((e) => [e.name, e.kind === 'topic' ? '' : e.kind, e.relation ?? '']),
+        ...plan.queries.map((q) => q.q),
+      ].flatMap(tokens),
+    ),
+  ].filter((t) => t.length > 2);
   const merged = new Map<string, Hit>();
   let dropped = 0;
   for (const h of raw) {
@@ -106,19 +120,31 @@ export function rankHits(
     const words = new Set(tokens(text));
     const qTokens = tokens(q?.q ?? '');
     const keyword = qTokens.length ? qTokens.filter((t) => words.has(t)).length / qTokens.length : 0;
-    const entityHits = matchers.filter((m) => m(text)).length;
+    const matched = matchers.map((m, i) => (m(text) ? i : -1)).filter((i) => i >= 0);
+    const entityHits = matched.length;
     const entity = matchers.length
       ? Math.min(1, entityHits / Math.max(1, Math.min(2, matchers.length)))
       : keyword;
     const criteria = criteriaTokens.length
       ? criteriaTokens.filter((t) => words.has(t)).length / criteriaTokens.length
       : 0;
+    const { type, authority } = classifySource(h.url, h.provider, entityTokens);
     // Relevance gate: about a planned entity, or clearly about the query when the plan has no entities.
     if (matchers.length ? entityHits === 0 && keyword < 0.6 : keyword < 0.34) {
       dropped++;
       continue;
     }
-    const { type, authority } = classifySource(h.url, h.provider, entityTokens);
+    // Ambiguous names ("Aurora", "Kinoite"): a mention alone is not enough unless the site is the
+    // subject's own. The result must also share context with the request (criteria, the subject's
+    // kind, other subjects or query terms).
+    if (matchers.length && type !== 'official' && type !== 'social') {
+      const own = new Set(matched.flatMap((i) => entityOwnTokens[i] ?? []));
+      const context = contextTokens.filter((t) => !own.has(t) && words.has(t)).length;
+      if (context === 0 && keyword < 0.5) {
+        dropped++;
+        continue;
+      }
+    }
     const age = h.publishedAt ? (o.now - h.publishedAt) / 864e5 : null;
     const fresh = plan.freshness === 'recent' && age !== null ? Math.max(0, 1 - age / 90) : 0;
     const score = 0.4 * entity + 0.25 * keyword + 0.1 * criteria + 0.2 * authority + 0.05 * fresh;

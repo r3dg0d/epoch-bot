@@ -586,3 +586,100 @@ describe('research pipeline', () => {
     expect(smart.answer).toBe('A brief answer [S1].');
   });
 });
+
+describe('small-model plans are repaired and grounded', () => {
+  // Shaped like Gemma 4 E4B's real output for the Linux comparison: no providers, entity objects in
+  // queries, a misspelled name, and the member's subjects folded into one invented entity.
+  const gemmaLike = {
+    intent: 'comparison',
+    summary: 'Compare Omarrchy, Fedora Silverblue and NixOS.',
+    entities: [
+      { name: 'Omarrchy', kind: 'OS Distribution', aliases: [] },
+      {
+        name: 'Fedora Silverblue',
+        kind: 'OS Distribution',
+        aliases: ['Fedora Kinoite', 'Fedora Aurora', 'Bazzite'],
+      },
+      { name: 'NixOS', kind: 'OS Distribution', aliases: [] },
+    ],
+    criteria: ['security', 'LLM support', 'agent capabilities'],
+    freshness: 'recent',
+    answerShape: 'comparison',
+    queries: [
+      {
+        q: 'Omarrchy vs Fedora Silverblue vs NixOS security comparison',
+        purpose: 'web',
+        entities: [{ name: 'Omarrchy' }],
+        priority: 1,
+      },
+      {
+        q: 'Community opinions Omarrchy NixOS AI agents',
+        purpose: 'X community posts',
+        entities: ['NixOS'],
+        priority: '2',
+      },
+    ],
+  };
+
+  it('accepts the shape, fixes spelling, splits merged subjects and covers every subject', async () => {
+    const c = classify(OPHIUCHUS);
+    const subjects = heuristicPlan(OPHIUCHUS, c, { maxQueries: 10, providers: ['web'] }).entities.map(
+      (e) => e.name,
+    );
+    expect(subjects).not.toContain('on');
+    const plan = (await llmPlan(() => Promise.resolve(gemmaLike as never), OPHIUCHUS, c, {
+      maxQueries: 8,
+      providers: ['wikipedia', 'web', 'x'],
+      subjects,
+    }))!;
+    expect(plan.source).toBe('llm');
+    expect(plan.queries[0]!.providers).toEqual(['web']);
+    expect(plan.queries[1]!.providers).toEqual(['x']);
+    const names = plan.entities.map((e) => e.name.toLowerCase());
+    expect(names).toContain('omarchy');
+    expect(names).toEqual(expect.arrayContaining(['bazzite', 'fedora kinoite']));
+    for (const s of ['omarchy', 'kinoite', 'aurora', 'bazzite', 'nixos'])
+      expect(plan.queries.some((q) => q.q.toLowerCase().includes(s))).toBe(true);
+    expect(plan.queries.every((q) => !/omarrchy/i.test(q.q))).toBe(true);
+    expect(plan.queries.length).toBeLessThanOrEqual(8);
+  });
+
+  it('drops look-alikes of ambiguous names but keeps the subject’s own site', () => {
+    const plan = sanitizePlan(DISTRO_PLAN, { maxQueries: 6, providers: ['wikipedia', 'web', 'x'] })!;
+    const { kept } = rankHits(
+      [
+        {
+          title: 'Home - AURORA Music',
+          url: 'https://www.aurora-music.com/',
+          snippet: 'Norwegian singer tour dates.',
+          provider: 'web',
+          queryId: 'q3',
+        },
+        {
+          title: 'Kinoite LLC',
+          url: 'https://www.bizapedia.com/ca/kinoite-1031-llc.html',
+          snippet: 'Kinoite LLC company filing.',
+          provider: 'web',
+          queryId: 'q2',
+        },
+        {
+          title: 'Bazzite',
+          url: 'https://bazzite.gg/',
+          snippet: 'The operating system for the next generation of gamers.',
+          provider: 'web',
+          queryId: 'q4',
+        },
+        {
+          title: 'Aurora',
+          url: 'https://docs.getaurora.dev/',
+          snippet: 'Aurora is a Universal Blue image for developers with security defaults.',
+          provider: 'web',
+          queryId: 'q3',
+        },
+      ],
+      plan,
+      { now: Date.now(), limit: 10 },
+    );
+    expect(kept.map((h) => h.title).sort()).toEqual(['Aurora', 'Bazzite']);
+  });
+});

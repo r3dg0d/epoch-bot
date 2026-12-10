@@ -97,7 +97,13 @@ export function heuristicPlan(
     .replace(/\b(?:compare|comparison|which is|which are|best|better|versus|vs\.?)\b/gi, ' ')
     .split(/,|;|&|\band\b|\bor\b|\(|\)|\//i)
     .map(clean)
-    .filter((s) => s.length > 1 && !/^(?:the|a|an|research|manuals?|docs?)$/i.test(s))
+    .map((s) =>
+      s
+        .replace(/\b(?:research|manuals?|docs?|documentation|on|about|for|of|the)\b/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    )
+    .filter((s) => s.length > 2 && !/^(?:x|it|they|them|this|that|these|those|stuff|things?)$/i.test(s))
     .slice(0, 8);
   const entities = (subjects.length ? subjects : [clean(lower)]).map((name) => ({
     name,
