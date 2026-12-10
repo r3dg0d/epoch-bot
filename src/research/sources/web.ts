@@ -124,25 +124,47 @@ export const webpageAdapter: SourceAdapter = {
  * Configurable web-search provider: a SearXNG instance's JSON API (self-hostable, no API key, no
  * paid service). `url` is the instance base URL; `query` the search. Results are unverified news.
  */
+/** Retain a reverse proxy's optional mount path. */
+export function searxngSearchUrl(base: string): URL {
+  const url = new URL(base);
+  url.pathname = url.pathname.replace(/\/+$/, '') + '/search';
+  url.search = url.hash = '';
+  return url;
+}
+
 export const searxngAdapter: SourceAdapter = {
   kind: 'searxng',
   description: 'Web search via a SearXNG instance (url = instance, query = search terms)',
   needs: 'query',
   async fetch(src, ctx) {
-    const u = new URL('/search', src.url ?? '');
+    const base = src.url ?? ctx.webSearch?.searxngUrl;
+    if (!base) throw new Error('Set SEARXNG_URL on the host or provide the instance URL.');
+    const u = searxngSearchUrl(base);
+    const allowPrivate = !src.url && ctx.webSearch?.searxngAllowPrivate;
     u.searchParams.set('q', src.query ?? '');
     u.searchParams.set('format', 'json');
-    u.searchParams.set('time_range', 'day');
+    const range = ctx.config.timeRange;
+    u.searchParams.set('time_range', typeof range === 'string' ? range : 'day');
     u.searchParams.set(
       'categories',
       typeof ctx.config.categories === 'string' ? ctx.config.categories : 'news',
     );
-    const res = await ctx.http(u.toString(), { headers: { accept: 'application/json' } });
-    if (res.status !== 200) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status });
-    const j = JSON.parse(res.body) as { results?: Array<Record<string, unknown>> };
+    const res = await ctx.http(u.toString(), {
+      headers: { accept: 'application/json' },
+      ...(allowPrivate ? { allowPrivate: true, maxRedirects: 0 } : {}),
+    });
+    if (res.status === 403)
+      throw new Error('SearXNG returned HTTP 403. Enable JSON in the instance search formats.');
+    if (res.status !== 200)
+      throw Object.assign(new Error(`HTTP ${res.status}`), {
+        status: res.status,
+        retryAfter: res.headers['retry-after'],
+      });
+    const j = JSON.parse(res.body) as { results?: unknown };
+    if (!Array.isArray(j?.results)) throw new Error('SearXNG did not return a result list.');
     return {
-      items: (j.results ?? [])
-        .slice(0, ctx.maxItems)
+      items: (j.results as Array<Record<string, unknown> | null>)
+        .filter((r): r is Record<string, unknown> => !!r && typeof r === 'object' && !Array.isArray(r))
         .map((r): RawItem => ({
           title: stripHtml(typeof r.title === 'string' ? r.title : ''),
           url: typeof r.url === 'string' ? r.url : '',
@@ -152,7 +174,13 @@ export const searxngAdapter: SourceAdapter = {
           abstract: clip(stripHtml(typeof r.content === 'string' ? r.content : ''), 1500),
           sourceType: 'news',
         }))
-        .filter((i) => i.title && /^https?:\/\//.test(i.url)),
+        .filter(
+          (i) =>
+            i.title &&
+            /^https?:\/\//.test(i.url) &&
+            (i.publishedAt === undefined || i.publishedAt >= ctx.since),
+        )
+        .slice(0, ctx.maxItems),
     };
   },
 };

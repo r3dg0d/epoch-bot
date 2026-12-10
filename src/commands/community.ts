@@ -286,7 +286,7 @@ export const epochHelpSub: [
     field(
       e,
       'Talk to EPOCH',
-      `Mention **@EPOCH** or reply to it in ${ch('epoch-assistant')} (threads keep their own context).\n\`/ask\` · \`/explain\` · \`/summarize\` · \`/debate\` · \`/forecast\``,
+      `Mention **@EPOCH** or reply to it in ${ch('epoch-assistant')} (threads keep their own context).\n\`/ask\` · \`/explain\` · \`/summarize\` · \`/debate\` · \`/forecast\` · \`/search\``,
     );
     field(
       e,

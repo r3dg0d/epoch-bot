@@ -1,3 +1,5 @@
+import type { Xearch } from '../integrations/xearch.js';
+import { X_SOURCE_KIND } from './sources/x.js';
 import { parseJson } from '../database/db.js';
 import type { Logger } from 'pino';
 import type { GuildSettingsStore } from '../configuration/guildSettings.js';
@@ -30,7 +32,7 @@ export class IntelligenceService {
   private background = new WorkDrain();
   private stopping = false;
   private readonly startedAt = Date.now();
-  private busy = { poll: false, work: false };
+  private busy = { poll: false, x: false, work: false };
 
   constructor(
     private readonly cfg: AppConfig,
@@ -42,6 +44,7 @@ export class IntelligenceService {
     repo: ResearchRepository,
     /** Test seam: inject an HTTP client (production always uses the SSRF-guarded safeFetch). */
     injectedHttp?: (url: string, opts?: FetchOptions) => Promise<FetchResult>,
+    private readonly xearch?: Xearch,
   ) {
     this.repo = repo;
     const http =
@@ -54,7 +57,17 @@ export class IntelligenceService {
           allowPrivate: false,
           ...opts,
         }));
-    this.pipeline = new IntelligencePipeline({ repo, cfg, settings, store, gateway, publisher, log, http });
+    this.pipeline = new IntelligencePipeline({
+      repo,
+      cfg,
+      settings,
+      store,
+      gateway,
+      publisher,
+      log,
+      http,
+      xearch: cfg.xearch.monitoring ? xearch : undefined,
+    });
     this.briefings = new Briefings(
       repo,
       gateway,
@@ -101,17 +114,28 @@ export class IntelligenceService {
     });
   }
 
-  async pollDue(): Promise<number> {
-    if (this.busy.poll) return 0;
-    this.busy.poll = true;
+  async pollDue(xAccounts = false): Promise<number> {
+    const lane = xAccounts ? 'x' : 'poll';
+    if (this.busy[lane] || (xAccounts && (!this.cfg.xearch.monitoring || !this.xearch))) return 0;
+    this.busy[lane] = true;
     try {
       const due = this.repo
-        .dueSources(Date.now())
+        .dueSources(Date.now(), xAccounts)
         .filter(
           (s) =>
             this.settings.intelligenceEnabled(s.guild_id) &&
             !this.settings.get(s.guild_id).intelligence.paused,
-        );
+        )
+        .slice(0, xAccounts ? this.cfg.xearch.pollsPerMinute : 10);
+      if (xAccounts) {
+        let polled = 0;
+        for (let start = 0; start < due.length && !this.stopping; start += 2) {
+          const batch = due.slice(start, start + 2);
+          await Promise.all(batch.map((src) => this.pipeline.pollSource(src)));
+          polled += batch.length;
+        }
+        return polled;
+      }
       let polled = 0;
       for (const src of due) {
         if (this.stopping) break;
@@ -120,7 +144,7 @@ export class IntelligenceService {
       }
       return polled;
     } finally {
-      this.busy.poll = false;
+      this.busy[lane] = false;
     }
   }
 
@@ -142,7 +166,7 @@ export class IntelligenceService {
     if (recovered) this.log.info({ recovered }, 'recovered interrupted pipeline jobs');
     const poll = () =>
       this.background.run(
-        () => this.pollDue(),
+        () => Promise.all([this.pollDue(), this.pollDue(true)]),
         (err) => this.log.error({ err }, 'poll loop error'),
       );
     const work = () =>
@@ -168,7 +192,9 @@ export class IntelligenceService {
   async scan(guildId: string, sourceId?: number) {
     const sources = this.repo
       .sources(guildId)
-      .filter((s) => s.enabled === 1 && (sourceId === undefined || s.id === sourceId));
+      .filter(
+        (s) => s.enabled === 1 && (sourceId === undefined ? s.kind !== X_SOURCE_KIND : s.id === sourceId),
+      );
     const results = [];
     for (const s of sources) results.push({ name: s.name, ...(await this.pipeline.pollSource(s)) });
     await this.pipeline.drain(20);
@@ -214,6 +240,8 @@ export class IntelligenceService {
           apiKeys: this.cfg.intelligence.apiKeys,
           contactEmail: this.cfg.intelligence.contactEmail,
           maxItems: 10,
+          xearch: this.cfg.xearch.monitoring ? this.xearch : undefined,
+          webSearch: this.cfg.si.webSearch,
           now: Date.now(),
           since: Date.now() - 7 * 864e5,
         },

@@ -2,6 +2,7 @@ import { startStaffApplication } from '../commands/staffApplications.js';
 import { radarButton } from '../commands/radar.js';
 import { handleExploreButton, handleExploreSelect } from '../explore/discord.js';
 import { handleSharedButton } from '../features/contextMenus.js';
+import { handleSearchButton, handleSearchSave } from '../commands/search.js';
 import { saveReminder } from '../commands/personalTools.js';
 import { featureEnabled } from '../features/permissions.js';
 import { DiscordInitGateway } from '../discord/initGateway.js';
@@ -75,6 +76,7 @@ export async function handleButton(ctx: AppContext, i: ButtonInteraction<'cached
   if (p.ns === 'staffapply') return startStaffApplication(ctx, i, p);
   if (p.ns === 'radar') return radarButton(ctx, i, p.action, intArg(p, 0));
   if (p.ns === 'explore') return handleExploreButton(ctx, i, p);
+  if (p.ns === 'search') return handleSearchButton(ctx, i, p);
   if (p.ns === 'shared') return handleSharedButton(ctx, i, p);
   if (['forecastx', 'proposal', 'predict'].includes(p.ns) && !featureEnabled(ctx.db, i.guildId, 'forecasts'))
     return replyError(ctx, i, 'Forecasts are paused in this server.');
@@ -493,8 +495,9 @@ async function handleEin(ctx: AppContext, i: ButtonInteraction<'cached'>, action
 }
 
 export async function handleSelect(ctx: AppContext, i: StringSelectMenuInteraction<'cached'>) {
-  const explore = i.customId.startsWith('ep:explore:') ? parseCustomId(i.customId) : null;
-  if (explore) return handleExploreSelect(ctx, i, explore);
+  const control = parseCustomId(i.customId);
+  if (control?.ns === 'explore') return handleExploreSelect(ctx, i, control);
+  if (control?.ns === 'search' && control.action === 'save') return handleSearchSave(ctx, i, control);
   if (
     [CID.forecastInbox, CID.observatoryView].some((id) => id === i.customId) &&
     !featureEnabled(ctx.db, i.guildId, 'forecasts')

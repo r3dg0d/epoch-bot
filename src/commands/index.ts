@@ -9,6 +9,7 @@ import { defineCommand, eventRecapCommand, glossaryCommand, introductionsCommand
 import { appealStatusCommand, featureSwitchCommand, staffToolsCommand } from './staffTools.js';
 import { personalDataCommand, reminderMenu, remindersCommand } from './personalTools.js';
 import { exchangeCommand } from './exchange.js';
+import { searchCommand } from './search.js';
 import { assistantCommands } from './assistant.js';
 import { emojiCommand } from '../emojis/commands.js';
 import { initializeCommand } from '../initialization/commands.js';
@@ -54,6 +55,7 @@ export const COMMANDS: Command[] = [
   ),
   intelCommand,
   ...assistantCommands,
+  searchCommand,
   ...engagementCommands,
   configCommand,
   extend(epochCommand, [...EPOCH2_SUBS.epochSubs, epochHelpSub]),

@@ -737,6 +737,14 @@ Moderator review queue
 |---|---|---|
 | `/review list` — Open review items | moderator | `kind?` (text: verification \| automod \| escalation \| intelligence \| radar \| report \| appeal \| channel-suggestion \| case-submission) — Filter |
 
+## /search
+
+Search Wikipedia, SearXNG, and X in parallel
+
+| Command | Level | Options |
+|---|---|---|
+| `/search` | member | `query` (text) — Topic or keywords to look up |
+
 ## /setup
 
 Provision and maintain The Next Epoch server architecture
@@ -818,12 +826,13 @@ Admin: manage intelligence sources
 
 | Command | Level | Options |
 |---|---|---|
-| `/source add` — Add a source | admin | `name` (text) — Display name<br>`kind` (text: rss \| arxiv \| github-releases \| pubmed \| europepmc \| crossref \| openalex \| semanticscholar \| clinicaltrials \| biorxiv \| webpage \| searxng \| hackernews \| hf-papers) — Adapter<br>`url?` (text) — Feed/page/instance URL<br>`query?` (text) — Search query (API adapters)<br>`repo?` (text) — owner/name (github-releases)<br>`tier?` (text: priority \| general \| database \| longform) — Polling tier<br>`credibility?` (number) — 0–1 source credibility (default 0.6)<br>`priority?` (integer) — 0–100 |
+| `/source add` — Add a source | admin | `name` (text) — Display name<br>`kind` (text: rss \| arxiv \| github-releases \| pubmed \| europepmc \| crossref \| openalex \| semanticscholar \| clinicaltrials \| biorxiv \| webpage \| searxng \| hackernews \| hf-papers \| x-account) — Adapter<br>`url?` (text) — Feed/page/instance URL<br>`query?` (text) — Search query, or @handle for an X account<br>`repo?` (text) — owner/name (github-releases)<br>`categories?` (text) — SearXNG categories, such as news or science<br>`time-range?` (text: day \| week \| month) — SearXNG result age (default day)<br>`tier?` (text: priority \| general \| database \| longform) — Polling tier<br>`credibility?` (number) — 0–1 source credibility (default 0.6)<br>`priority?` (integer) — 0–100 |
 | `/source remove` — Remove a source | admin | `id` (integer) — Source ID |
 | `/source toggle` — Enable/disable a source | admin | `id` (integer) — Source ID<br>`enabled` (true/false) — Enabled |
 | `/source priority` — Change source priority | admin | `id` (integer) — Source ID<br>`value` (integer) — 0–100 |
-| `/source test` — Fetch a source definition without saving it | admin | `kind` (text: rss \| arxiv \| github-releases \| pubmed \| europepmc \| crossref \| openalex \| semanticscholar \| clinicaltrials \| biorxiv \| webpage \| searxng \| hackernews \| hf-papers) — Adapter<br>`url?` (text) — URL<br>`query?` (text) — Query<br>`repo?` (text) — owner/name |
-| `/source list` — List sources | admin | — |
+| `/source test` — Fetch a source definition without saving it | admin | `kind` (text: rss \| arxiv \| github-releases \| pubmed \| europepmc \| crossref \| openalex \| semanticscholar \| clinicaltrials \| biorxiv \| webpage \| searxng \| hackernews \| hf-papers \| x-account) — Adapter<br>`url?` (text) — URL<br>`query?` (text) — Query<br>`repo?` (text) — owner/name<br>`categories?` (text) — SearXNG categories, such as news or science<br>`time-range?` (text: day \| week \| month) — SearXNG result age (default day) |
+| `/source watch-x` — Import a batch of X accounts, or the starter watchlist | admin | `accounts?` (text) — X handles separated by spaces or commas |
+| `/source list` — List sources | admin | `page?` (integer) — Page number<br>`kind?` (text: rss \| arxiv \| github-releases \| pubmed \| europepmc \| crossref \| openalex \| semanticscholar \| clinicaltrials \| biorxiv \| webpage \| searxng \| hackernews \| hf-papers \| x-account) — Filter by source adapter |
 | `/source status` — Source health: failing sources, last success, errors | admin | — |
 | `/source enable` — Enable a source | admin | `id` (integer) — Source ID (see /source list) |
 | `/source disable` — Disable a source | admin | `id` (integer) — Source ID (see /source list) |

@@ -1,5 +1,8 @@
 import type { FetchOptions, FetchResult } from '../../security/net.js';
 
+import type { Xearch } from '../../integrations/xearch.js';
+import type { AppConfig } from '../../configuration/schema.js';
+
 export type SourceType =
   'preprint' | 'journal' | 'news' | 'official' | 'clinical-trial' | 'release' | 'blog' | 'web' | 'social';
 
@@ -36,6 +39,8 @@ export interface SourceRow {
 export interface AdapterContext {
   http: (url: string, opts?: FetchOptions) => Promise<FetchResult>;
   config: Record<string, unknown>;
+  xearch?: Pick<Xearch, 'account'> | undefined;
+  webSearch?: AppConfig['si']['webSearch'];
   apiKeys: {
     ncbi?: string | undefined;
     nasa?: string | undefined;

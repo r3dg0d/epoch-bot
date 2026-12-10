@@ -15,8 +15,9 @@ import {
 import type { AppContext } from '../context.js';
 import type { Database } from '../database/db.js';
 import { parseJson } from '../database/db.js';
+import type { ResourceStore } from '../provisioning/store.js';
 import { BOT_CHANNEL, VIEW } from '../provisioning/permissions.js';
-import { STAFF_ROLE_KEYS } from '../templates/architecture.js';
+import { LIMITED_STAFF_ROLE_KEYS, STAFF_ROLE_KEYS } from '../templates/architecture.js';
 import { captureTranscript, transcriptFile } from './transcripts.js';
 import { logTo } from '../commands/util.js';
 
@@ -116,6 +117,7 @@ export function detentionOverwrites(
   detainedRoleId: string,
   staffRoleIds: readonly string[],
   botId: string,
+  limitedRoleIds: readonly string[] = [],
 ): OverwriteResolvable[] {
   return [
     { id: everyoneId, type: OverwriteType.Role, deny: [P.ViewChannel] },
@@ -131,12 +133,32 @@ export function detentionOverwrites(
       type: OverwriteType.Role,
       allow: [VIEW, P.SendMessages, P.SendMessagesInThreads, P.ManageThreads],
     })),
+    ...limitedRoleIds.map((id) => ({
+      id,
+      type: OverwriteType.Role,
+      allow: [VIEW, P.SendMessagesInThreads],
+    })),
     {
       id: botId,
       type: OverwriteType.Member,
       allow: [BOT_CHANNEL, P.CreatePrivateThreads, P.ManageThreads],
     },
   ];
+}
+
+/** Grant access to an existing detention channel without changing private thread membership. */
+export async function syncTrialDetentionAccess(store: ResourceStore, guild: Guild): Promise<boolean> {
+  const role = store.roleId(guild.id, 'co-founder-trial');
+  const channelId = store.id(guild.id, DETENTION_CHANNEL_KEY);
+  if (!role || !channelId) return false;
+  const channel = await guild.channels.fetch(channelId);
+  if (channel?.type !== ChannelType.GuildText) return false;
+  await channel.permissionOverwrites.edit(
+    role,
+    { ViewChannel: true, ReadMessageHistory: true, SendMessagesInThreads: true, ManageThreads: false },
+    { type: OverwriteType.Role, reason: 'EPOCH: trial co-founder detention access' },
+  );
+  return true;
 }
 
 /** Create the Detained role and #detention channel the first time they are needed. */
@@ -155,9 +177,14 @@ export async function ensureDetentionSpace(
     roleId = role.id;
     ctx.store.set(guild.id, DETAINED_ROLE_KEY, 'role', roleId);
   }
-  const staff = STAFF_ROLE_KEYS.map((k) => ctx.store.roleId(guild.id, k)).filter((x): x is string => !!x);
+  const staff = STAFF_ROLE_KEYS.map((key) => ctx.store.roleId(guild.id, key)).filter(
+    (id): id is string => !!id,
+  );
+  const limited = LIMITED_STAFF_ROLE_KEYS.map((key) => ctx.store.roleId(guild.id, key)).filter(
+    (id): id is string => !!id,
+  );
   const me = await guild.members.fetchMe();
-  const overwrites = detentionOverwrites(guild.roles.everyone.id, roleId, staff, me.id);
+  const overwrites = detentionOverwrites(guild.roles.everyone.id, roleId, staff, me.id, limited);
   const existingId = ctx.store.id(guild.id, DETENTION_CHANNEL_KEY);
   const existing = existingId ? await guild.channels.fetch(existingId).catch(() => null) : null;
   if (existing?.type === ChannelType.GuildText) {

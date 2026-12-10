@@ -75,7 +75,17 @@ si:
     provider: wikipedia # wikipedia (no key) | brave (braveApiKey) | searxng (searxngUrl) | none
     # braveApiKey: ''   # or BRAVE_SEARCH_API_KEY
     # searxngUrl: https://searx.example.org
+    # searxngAllowPrivate: true # only for the host-configured instance
     results: 4
+
+# Optional public X search, shared by the assistant, Research, and forecast checker.
+xearch:
+  # command: /opt/epoch-xearch/.venv/bin/xearch-mcp
+  args: []
+  assistant: true
+  monitoring: true
+  forecastChecks: false
+  pollsPerMinute: 2 # global account-monitoring budget (1–4)
 
 research:
   enabled: false

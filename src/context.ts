@@ -1,4 +1,5 @@
 import type { RadarService } from './radar/service.js';
+import type { Xearch } from './integrations/xearch.js';
 import type { KnowledgeBase } from './intelligence/knowledge.js';
 import type { Client } from 'discord.js';
 import type { Logger } from 'pino';
@@ -49,6 +50,7 @@ export interface AppContext {
   research: ResearchRepository;
   radar: RadarService;
   intelligence: IntelligenceService;
+  xearch?: Xearch;
   scheduler: Scheduler;
   engagement: EngagementService;
   emoji: EmojiService;

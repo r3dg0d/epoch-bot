@@ -58,7 +58,7 @@ const base = (name: string, desc: string, perm: bigint) =>
     .setContexts(InteractionContextType.Guild);
 
 export const warnCommand: Command = {
-  data: base('warn', 'Warn a member', P.ModerateMembers)
+  data: base('warn', 'Warn a member', P.ViewChannel)
     .addUserOption((o) => o.setName('member').setDescription('Member').setRequired(true))
     .addStringOption(reasonOpt(true))
     .addBooleanOption(notifyOpt)
@@ -85,11 +85,7 @@ export const warnCommand: Command = {
 };
 
 export const detainCommand: Command = {
-  data: base(
-    'detain',
-    'Pause a member’s access and talk to them in a private staff thread',
-    P.ModerateMembers,
-  )
+  data: base('detain', 'Pause a member’s access and talk to them in a private staff thread', P.ViewChannel)
     .addUserOption((o) => o.setName('member').setDescription('Member').setRequired(true))
     .addStringOption(reasonOpt(true))
     .addBooleanOption(notifyOpt)
@@ -141,7 +137,7 @@ export const detainCommand: Command = {
 };
 
 export const undetainCommand: Command = {
-  data: base('undetain', 'End a detention and restore the member’s roles', P.ModerateMembers)
+  data: base('undetain', 'End a detention and restore the member’s roles', P.ViewChannel)
     .addUserOption((o) => o.setName('member').setDescription('Member').setRequired(true))
     .addStringOption((o) =>
       o.setName('note').setDescription('Note for the log and the member').setMaxLength(500),
@@ -166,7 +162,7 @@ export const undetainCommand: Command = {
 };
 
 export const timeoutCommand: Command = {
-  data: base('timeout', 'Time out a member', P.ModerateMembers)
+  data: base('timeout', 'Time out a member', P.ViewChannel)
     .addUserOption((o) => o.setName('member').setDescription('Member').setRequired(true))
     .addStringOption((o) =>
       o.setName('duration').setDescription('e.g. 10m, 2h, 1d (max 28d)').setRequired(true).setMaxLength(20),
@@ -196,7 +192,7 @@ export const timeoutCommand: Command = {
 };
 
 export const untimeoutCommand: Command = {
-  data: base('untimeout', 'Remove a member’s timeout', P.ModerateMembers)
+  data: base('untimeout', 'Remove a member’s timeout', P.ViewChannel)
     .addUserOption((o) => o.setName('member').setDescription('Member').setRequired(true))
     .addStringOption(reasonOpt())
     .toJSON(),

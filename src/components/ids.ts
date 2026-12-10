@@ -16,6 +16,9 @@ export const CID = {
   sharedOptOut: 'ep:shared:optout',
   /** Public post button (case of the week): opens that entry privately for whoever clicks it. */
   exploreOpen: (page: string) => `ep:explore:open:${page}`,
+  searchView: (source: 'wikipedia' | 'searxng' | 'x', id: string, page: number, rev: number) =>
+    `ep:search:${source}:${id}:${page}:${rev}`,
+  searchSave: (id: string, rev: number) => `ep:search:save:${id}:${rev}`,
   guideShow: 'ep:info:guide',
   rolesInterest: 'ep:roles:interest',
   rolesNotify: 'ep:roles:notify',

@@ -1,3 +1,4 @@
+import type { SlashCommandStringOption } from 'discord.js';
 import { DISCUSSION_TOPICS, TOPIC_CATEGORIES, type TopicCategory } from '../templates/content.js';
 import { emojiResolver } from '../emojis/registry.js';
 import {
@@ -12,6 +13,8 @@ import { parseJson } from '../database/db.js';
 import { reportEmbeds } from '../discord/publisher.js';
 import { EVIDENCE_LABELS, type Evidence } from '../research/evidence.js';
 import type { ItemRow } from '../research/repository.js';
+import { xHandle } from '../integrations/xearch.js';
+import { X_SOURCE_KIND, X_STARTER_ACCOUNTS } from '../research/sources/x.js';
 import { adapterFor, ADAPTERS } from '../research/sources/index.js';
 import { DEFAULT_TOPICS, FAMILY_LABELS, TIER_INTERVALS, type TopicFamily } from '../research/topics.js';
 import { validateUrl } from '../security/net.js';
@@ -682,6 +685,18 @@ export async function analyzeItem(ctx: AppContext, i: RepliableInteraction<'cach
 }
 
 // ── /source ────────────────────────────────────────────────────────────
+const searxCategories = (o: SlashCommandStringOption) =>
+  o.setName('categories').setDescription('SearXNG categories, such as news or science').setMaxLength(100);
+const searxRange = (o: SlashCommandStringOption) =>
+  o
+    .setName('time-range')
+    .setDescription('SearXNG result age (default day)')
+    .addChoices(
+      { name: 'day', value: 'day' },
+      { name: 'week', value: 'week' },
+      { name: 'month', value: 'month' },
+    );
+
 export const sourceCommand: Command = {
   data: g('source', 'Admin: manage intelligence sources')
     .setDefaultMemberPermissions(P.ManageGuild)
@@ -706,11 +721,13 @@ export const sourceCommand: Command = {
         )
         .addStringOption((o) => o.setName('url').setDescription('Feed/page/instance URL').setMaxLength(500))
         .addStringOption((o) =>
-          o.setName('query').setDescription('Search query (API adapters)').setMaxLength(500),
+          o.setName('query').setDescription('Search query, or @handle for an X account').setMaxLength(500),
         )
         .addStringOption((o) =>
           o.setName('repo').setDescription('owner/name (github-releases)').setMaxLength(100),
         )
+        .addStringOption(searxCategories)
+        .addStringOption(searxRange)
         .addStringOption((o) =>
           o
             .setName('tier')
@@ -768,9 +785,30 @@ export const sourceCommand: Command = {
         )
         .addStringOption((o) => o.setName('url').setDescription('URL').setMaxLength(500))
         .addStringOption((o) => o.setName('query').setDescription('Query').setMaxLength(500))
-        .addStringOption((o) => o.setName('repo').setDescription('owner/name').setMaxLength(100)),
+        .addStringOption((o) => o.setName('repo').setDescription('owner/name').setMaxLength(100))
+        .addStringOption(searxCategories)
+        .addStringOption(searxRange),
     )
-    .addSubcommand((s) => s.setName('list').setDescription('List sources'))
+    .addSubcommand((s) =>
+      s
+        .setName('watch-x')
+        .setDescription('Import a batch of X accounts, or the starter watchlist')
+        .addStringOption((o) =>
+          o.setName('accounts').setDescription('X handles separated by spaces or commas').setMaxLength(1500),
+        ),
+    )
+    .addSubcommand((s) =>
+      s
+        .setName('list')
+        .setDescription('List sources')
+        .addIntegerOption((o) => o.setName('page').setDescription('Page number').setMinValue(1))
+        .addStringOption((o) =>
+          o
+            .setName('kind')
+            .setDescription('Filter by source adapter')
+            .addChoices(...Object.values(ADAPTERS).map((a) => ({ name: a.kind, value: a.kind }))),
+        ),
+    )
     .toJSON(),
   async execute(ctx, i) {
     await defer(i);
@@ -779,37 +817,91 @@ export const sourceCommand: Command = {
     const o = i.options;
     const def = () => {
       const kind = o.getString('kind', true);
-      const adapter = adapterFor(kind)!;
+      const adapter = adapterFor(kind);
+      if (!adapter) throw new Error('Unknown source adapter.');
       const url = o.getString('url');
       const query = o.getString('query');
       const repo = o.getString('repo');
       if (adapter.needs === 'url' && !url) throw new Error('This adapter needs a `url`.');
       if (adapter.needs === 'query' && !query) throw new Error('This adapter needs a `query`.');
       if (url) validateUrl(url, { allowHttp: false });
+      if (kind === X_SOURCE_KIND && !xHandle(query ?? ''))
+        throw new Error('Enter an X handle in query, for example @OpenAI.');
+      if (kind === 'searxng' && !url && !ctx.cfg.si.webSearch.searxngUrl)
+        throw new Error('Provide your SearXNG URL, or configure SEARXNG_URL on the host.');
       return {
         kind,
         url,
         query,
-        config: repo ? { repo } : kind === 'biorxiv' ? { server: 'biorxiv', categories: [] } : {},
+        config:
+          kind === 'searxng'
+            ? {
+                categories: o.getString('categories') ?? 'news',
+                timeRange: o.getString('time-range') ?? 'day',
+              }
+            : repo
+              ? { repo }
+              : kind === 'biorxiv'
+                ? { server: 'biorxiv', categories: [] }
+                : {},
       };
     };
     switch (sub) {
-      case 'list':
+      case 'list': {
+        const page = o.getInteger('page') ?? 1;
+        const kind = o.getString('kind');
+        const rows = ctx.research.sources(gid).filter((s) => !kind || s.kind === kind);
+        const shown = rows.slice((page - 1) * 20, page * 20);
+        const embed = ok(
+          ctx,
+          kind ? `Sources · ${kind}` : 'Sources',
+          shown
+            .map(
+              (s) =>
+                `${s.enabled ? '◈' : '·'} **${s.id}** ${sanitizeInline(s.name)} · ${s.kind} · ${s.tier} · cred ${s.credibility} · prio ${s.priority}`,
+            )
+            .join('\n') || 'No sources on this page.',
+        );
+        embed.setFooter({
+          text: `Page ${page} of ${Math.max(1, Math.ceil(rows.length / 20))} · ${rows.length} sources`,
+        });
+        return reply(i, embed);
+      }
+      case 'watch-x': {
+        if (!ctx.xearch || !ctx.cfg.xearch.monitoring)
+          return replyError(ctx, i, 'X monitoring needs XEARCH_COMMAND and must be enabled on the host.');
+        const raw = o.getString('accounts')?.trim();
+        const inputs = raw ? raw.split(/[\s,]+/).filter(Boolean) : X_STARTER_ACCOUNTS;
+        const handles = new Set<string>();
+        for (const input of inputs) {
+          const handle = xHandle(input);
+          if (!handle) return replyError(ctx, i, `Invalid X handle: ${sanitizeInline(truncate(input, 30))}`);
+          handles.add(handle);
+        }
+        let added = 0;
+        ctx.db.tx(() => {
+          for (const handle of handles)
+            added += Number(
+              ctx.research.addSource(gid, {
+                name: `X · @${handle}`,
+                kind: X_SOURCE_KIND,
+                query: handle,
+                tier: 'database',
+                credibility: 0.6,
+                priority: 50,
+              }),
+            );
+          audit(ctx, gid, i.user.id, 'source.watch_x', { added, requested: handles.size });
+        });
         return reply(
           i,
           ok(
             ctx,
-            'Sources',
-            ctx.research
-              .sources(gid)
-              .map(
-                (s) =>
-                  `${s.enabled ? '◈' : '·'} **${s.id}** ${s.name} · ${s.kind} · ${s.tier} · cred ${s.credibility} · prio ${s.priority}`,
-              )
-              .join('\n')
-              .slice(0, 4000) || 'None.',
+            'X watchlist updated',
+            `Added **${added}** of **${handles.size}** accounts. Use \`/source list kind:x-account\` to manage them.`,
           ),
         );
+      }
       case 'test': {
         let d;
         try {
@@ -840,6 +932,8 @@ export const sourceCommand: Command = {
         } catch (e) {
           return replyError(ctx, i, (e as Error).message);
         }
+        if (d.kind === X_SOURCE_KIND && (!ctx.xearch || !ctx.cfg.xearch.monitoring))
+          return replyError(ctx, i, 'X monitoring needs XEARCH_COMMAND and must be enabled on the host.');
         const tier = (o.getString('tier') ?? 'general') as keyof typeof TIER_INTERVALS;
         const added = ctx.research.addSource(gid, {
           name: o.getString('name', true),
@@ -851,7 +945,7 @@ export const sourceCommand: Command = {
           credibility: o.getNumber('credibility') ?? 0.6,
           priority: o.getInteger('priority') ?? 50,
         });
-        if (!added) return replyError(ctx, i, 'A source with that name already exists.');
+        if (!added) return replyError(ctx, i, 'A source with that name or X account already exists.');
         audit(ctx, gid, i.user.id, 'source.add', { name: o.getString('name', true), kind: d.kind });
         return reply(
           i,

@@ -40,6 +40,8 @@ export async function hierarchyCheck(
       isBot: member?.user.bot ?? false,
       highestRolePosition: member?.roles.highest.position ?? 0,
       isMember: !!member,
+      roleIds: member ? [...member.roles.cache.keys()] : [],
+      permissions: member?.permissions.bitfield ?? 0n,
     },
     me.id,
     me.roles.highest.position,

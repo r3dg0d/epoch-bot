@@ -8,8 +8,10 @@ import {
   type Guild,
   type GuildMember,
   type Interaction,
+  type MessageActionRowComponentBuilder,
   type RepliableInteraction,
 } from 'discord.js';
+import { LIMITED_STAFF_ROLE_KEYS, STAFF_ROLE_KEYS } from '../templates/architecture.js';
 import { emoji } from '../emojis/semantic.js';
 import { CID } from '../components/ids.js';
 import type { AppContext } from '../context.js';
@@ -30,15 +32,24 @@ export function actorFrom(ctx: AppContext, guild: Guild, member: GuildMember): A
     highestRolePosition: member.roles.highest.position,
   };
   const r = (k: string) => ctx.store.roleId(guild.id, k);
-  return {
-    actor,
-    level: levelOf(actor, {
-      founder: r('founder'),
-      administrator: r('administrator'),
-      moderator: r('moderator'),
-      curator: r('research-curator'),
-    }),
-  };
+  const level = levelOf(actor, {
+    founder: r('founder'),
+    administrator: r('administrator'),
+    moderator: r('moderator'),
+    curator: r('research-curator'),
+  });
+  if (
+    !atLeast(level, 'moderator') &&
+    LIMITED_STAFF_ROLE_KEYS.some((key) => {
+      const id = r(key);
+      return id !== undefined && actor.roleIds.includes(id);
+    })
+  ) {
+    actor.protectedStaffRoleIds = [...STAFF_ROLE_KEYS, ...LIMITED_STAFF_ROLE_KEYS, 'research-curator']
+      .map(r)
+      .filter((id): id is string => id !== undefined);
+  }
+  return { actor, level };
 }
 
 /** Re-resolve the member from the API so authorisation never relies on stale client-supplied data. */
@@ -79,7 +90,7 @@ export async function reply(
   embed: EmbedBuilder | EmbedBuilder[],
   opts: {
     ephemeral?: boolean;
-    components?: ActionRowBuilder<ButtonBuilder>[];
+    components?: ActionRowBuilder<MessageActionRowComponentBuilder>[];
     files?: AttachmentBuilder[];
   } = {},
 ) {

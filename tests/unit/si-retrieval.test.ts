@@ -102,6 +102,7 @@ describe('retrieval helpers', () => {
     const w = await webSearch({ provider: 'wikipedia', results: 3 }, 'bci', wiki);
     expect(w).toEqual([
       {
+        provider: 'wikipedia',
         title: 'Brain–computer interface (Wikipedia)',
         url: 'https://en.wikipedia.org/wiki/Brain%E2%80%93computer_interface',
         snippet: 'A BCI is a direct link.',
@@ -122,7 +123,7 @@ describe('retrieval helpers', () => {
         }),
       });
     });
-    expect(brave.map((r) => r.url)).toEqual(['https://a.example']);
+    expect(brave).toMatchObject([{ provider: 'brave', url: 'https://a.example' }]);
     expect(seen[0]).toEqual({ 'x-subscription-token': 'k' });
     const searx = await webSearch(
       { provider: 'searxng', searxngUrl: 'https://searx.example', results: 2 },
@@ -133,7 +134,8 @@ describe('retrieval helpers', () => {
           body: JSON.stringify({ results: [{ title: 'S', url: 'https://s.example', content: 'c' }] }),
         }),
     );
-    expect(searx).toHaveLength(1);
+    expect(searx).toMatchObject([{ provider: 'searxng', url: 'https://s.example' }]);
+    expect(await webSearch({ provider: 'searxng', results: 2 }, 'bci', wiki)).toEqual(w);
     expect(
       await webSearch({ provider: 'wikipedia', results: 2 }, 'bci', () => Promise.reject(new Error('down'))),
     ).toEqual([]);

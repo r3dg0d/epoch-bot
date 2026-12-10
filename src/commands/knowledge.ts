@@ -1,7 +1,6 @@
 import { InteractionContextType, SlashCommandBuilder } from 'discord.js';
 import type { AppContext } from '../context.js';
 import { htmlToText } from '../intelligence/extract.js';
-import { MAX_ADDS_PER_DAY, MAX_DOCS_PER_GUILD } from '../intelligence/knowledge.js';
 import { robotsAllows } from '../research/sources/web.js';
 import { atLeast } from '../security/authz.js';
 import { safeFetch } from '../security/net.js';
@@ -130,13 +129,9 @@ export const knowledgeCommand: Command = {
     const file = i.options.getAttachment('file');
     const given = [url, text, file].filter(Boolean).length;
     if (given !== 1) return replyError(ctx, i, 'Give exactly one of `url`, `text` or `file`.');
-    const now = Date.now();
-    if (kb.addsToday(i.guildId, i.user.id, now) >= MAX_ADDS_PER_DAY)
-      return replyError(ctx, i, `You can add up to ${MAX_ADDS_PER_DAY} entries per day.`);
-    if (kb.count(i.guildId) >= MAX_DOCS_PER_GUILD)
-      return replyError(ctx, i, 'The knowledge base is full. Ask a curator to remove old entries.');
-    await defer(i);
     try {
+      kb.checkLimits(i.guildId, i.user.id, Date.now());
+      await defer(i);
       let doc: { title: string; text: string; url: string | null };
       if (url) {
         const existing = kb.findByUrl(i.guildId, url);
@@ -167,7 +162,7 @@ export const knowledgeCommand: Command = {
           text: doc.text,
           addedBy: i.user.id,
         },
-        now,
+        Date.now(),
       );
       audit(ctx, i.guildId, i.user.id, 'knowledge.add', { id: saved.id, url: doc.url });
       return reply(

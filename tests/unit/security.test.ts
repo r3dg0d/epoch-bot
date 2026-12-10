@@ -3,7 +3,14 @@ import type { AddressInfo } from 'node:net';
 import { PermissionFlagsBits as P } from 'discord.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CID, parseCustomId } from '../../src/components/ids.js';
-import { atLeast, canModerate, levelOf, requiredLevel, type Actor } from '../../src/security/authz.js';
+import {
+  atLeast,
+  canModerate,
+  canUseLimitedModeration,
+  levelOf,
+  requiredLevel,
+  type Actor,
+} from '../../src/security/authz.js';
 import { assessLinks, skeleton } from '../../src/security/links.js';
 import { isPrivateAddress, safeFetch, UnsafeUrlError, validateUrl } from '../../src/security/net.js';
 import { RateLimiter } from '../../src/security/rateLimit.js';
@@ -53,6 +60,19 @@ describe('authorization', () => {
     expect(requiredLevel('topic', 'add')).toBe('admin');
     expect(atLeast('moderator', 'admin')).toBe(false);
     expect(atLeast('owner', 'admin')).toBe(true);
+  });
+
+  it('limits delegated staff to routine moderation and protects staff targets', () => {
+    const limited = actor({ protectedStaffRoleIds: ['staff'] });
+    for (const command of ['warn', 'detain', 'undetain', 'timeout', 'untimeout'])
+      expect(canUseLimitedModeration(limited, command)).toBe(true);
+    for (const command of ['ban', 'kick', 'purge', 'case', 'review', 'lockdown'])
+      expect(canUseLimitedModeration(limited, command)).toBe(false);
+    expect(canUseLimitedModeration(actor(), 'detain')).toBe(false);
+    const target = { userId: '2', isOwner: false, isBot: false, highestRolePosition: 3, isMember: true };
+    expect(canModerate(limited, target, 'bot', 10).ok).toBe(true);
+    expect(canModerate(limited, { ...target, roleIds: ['staff'] }, 'bot', 10).ok).toBe(false);
+    expect(canModerate(limited, { ...target, permissions: P.Administrator }, 'bot', 10).ok).toBe(false);
   });
 
   it('enforces role hierarchy for moderation', () => {

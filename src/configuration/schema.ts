@@ -210,7 +210,8 @@ const siSchema = z.object({
       /** wikipedia needs no key; brave needs braveApiKey; searxng needs searxngUrl; none disables. */
       provider: z.enum(['wikipedia', 'brave', 'searxng', 'none']).default('wikipedia'),
       braveApiKey: z.string().optional(),
-      searxngUrl: z.string().url().optional(),
+      searxngUrl: z.url({ protocol: /^https?$/ }).optional(),
+      searxngAllowPrivate: boolish.optional(),
       results: intish(1, 8).default(4),
     })
     .default({ provider: 'wikipedia', results: 4 }),
@@ -353,6 +354,16 @@ export const appConfigSchema = z.object({
   si: siSchema.default(siSchema.parse({})),
   radar: radarSchema.default(radarSchema.parse({})),
   research: z.object({ enabled: boolish.default(false) }).default({ enabled: false }),
+  xearch: z
+    .object({
+      command: z.string().regex(/^\//, 'expected an absolute executable path').optional(),
+      args: z.array(z.string()).max(16).default([]),
+      assistant: boolish.default(true),
+      monitoring: boolish.default(true),
+      forecastChecks: boolish.default(false),
+      pollsPerMinute: intish(1, 4).default(2),
+    })
+    .prefault({}),
   intelligence: intelligenceSchema.default(intelligenceSchema.parse({})),
   retention: retentionSchema.default(retentionSchema.parse({})),
   backups: z.object({ dir: z.string().default('./data/backups') }).default({ dir: './data/backups' }),

@@ -2,6 +2,42 @@
 
 EPOCH runs as the `epoch` systemd service, defined in `/etc/nixos/workstation-flake/modules/r3dg0d-epoch.nix`.
 
+## Xearch and SearXNG
+
+Xearch runs as a local stdio subprocess. Install [the pinned Xearch commit](https://github.com/overtimepog/xearch-mcp/tree/94bf3cc3afca6ecf515c8b8053ad398041605b84) with Python 3.11 or newer and `uv`. Use an installation path readable by the EPOCH service. The NixOS service hides home directories, so an installation under `/opt` works for the workstation deployment.
+
+```sh
+sudo install -d -m 0755 -o "$(id -un)" /opt/epoch-xearch
+git clone https://github.com/overtimepog/xearch-mcp.git /opt/epoch-xearch
+git -C /opt/epoch-xearch checkout --detach 94bf3cc3afca6ecf515c8b8053ad398041605b84
+nix build nixpkgs#python312 --out-link /opt/epoch-xearch/.python
+nix shell nixpkgs#uv -c uv --directory /opt/epoch-xearch sync --frozen --no-dev --python /opt/epoch-xearch/.python/bin/python3.12
+sudoedit /etc/epoch/epoch.env
+```
+
+Point the environment file at the installed executable. Xearch uses public search and syndication, with optional provider credentials `PARALLEL_API_KEY`, `EXA_API_KEY` and `BRAVE_API_KEY`. Keep the chosen Python interpreter available to the service for the lifetime of the virtual environment. In Docker, install Xearch and Python inside a custom image and configure the executable path there.
+
+```dotenv
+XEARCH_COMMAND=/opt/epoch-xearch/.venv/bin/xearch-mcp
+XEARCH_FORECAST_CHECKS=true
+```
+
+Stage the repository changes and run `sudo epoch-deploy`. Then run `/source test kind:x-account query:@OpenAI` and try `/ask` with a public X post link. The SI web-search switch controls both web retrieval and X retrieval for member questions. EPOCH sends search terms from the question to the upstream providers.
+
+Run `/source watch-x` to load the starter accounts. Supply `accounts:@NASA @CERN` to import your own batch and use `/source list kind:x-account` to see IDs and pages. Bulk imports use a two-hour polling tier. Polling has a global budget (two accounts per minute by default) and older due accounts go first. Large watchlists take longer to rotate. Use `/source add` for individual accounts that need a different tier. To manually scan an X account, select its source ID. The Research pipeline treats posts as discovery leads. It can follow arXiv and supported first-party publication links and displays the discovery post alongside eligible coverage. Indexed coverage can lag or omit posts.
+
+Forecast checks cover publicly posted open and closed questions. Moderators can inspect matches in `/predict inbox` and apply the forecast's original resolution criteria before recording a ruling. The post date and designated X source appear with each match.
+
+To enable SearXNG for the assistant, set `SI_WEB_SEARCH=searxng` and `SEARXNG_URL`. Research can use the same URL even with a different assistant provider. The [SearXNG search API](https://docs.searxng.org/dev/search_api.html) requires enabling `json` under `search.formats` in SearXNG's settings. EPOCH supports a reverse proxy mount path such as `https://search.example.org/searxng`.
+
+```dotenv
+SI_WEB_SEARCH=searxng
+SEARXNG_URL=http://127.0.0.1:8080
+SEARXNG_ALLOW_PRIVATE=true
+```
+
+Use `SEARXNG_ALLOW_PRIVATE=true` for an operator-configured LAN or loopback instance. In Discord, use `/source test kind:searxng query:"brain computer interface" categories:science time-range:week`, then add it as a recurring source with `/source add`. Categories and time ranges depend on the engines enabled in your instance. Research can also use a configured SearXNG instance to look up a first-party article when an X announcement has no direct publication link.
+
 ## Deploying
 
 ```sh

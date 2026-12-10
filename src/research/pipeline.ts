@@ -2,6 +2,7 @@ import type { Logger } from 'pino';
 import type { GuildSettingsStore } from '../configuration/guildSettings.js';
 import type { AppConfig } from '../configuration/schema.js';
 import { parseJson } from '../database/db.js';
+import type { Xearch } from '../integrations/xearch.js';
 import { BudgetExceededError, type SiGateway } from '../intelligence/gateway.js';
 import { ProviderError } from '../intelligence/providers/types.js';
 import { ReviewQueue } from '../moderation/reviewQueue.js';
@@ -54,6 +55,7 @@ export interface PipelineDeps {
   publisher: Publisher;
   log: Logger;
   http: (url: string, opts?: FetchOptions) => Promise<FetchResult>;
+  xearch?: Xearch | undefined;
   clock?: () => number;
 }
 
@@ -173,6 +175,8 @@ export class IntelligencePipeline {
         apiKeys: this.d.cfg.intelligence.apiKeys,
         contactEmail: this.d.cfg.intelligence.contactEmail,
         maxItems: this.d.cfg.intelligence.maxItemsPerPoll,
+        xearch: this.d.xearch,
+        webSearch: this.d.cfg.si.webSearch,
         now,
         since,
       });
@@ -209,8 +213,11 @@ export class IntelligencePipeline {
         duplicates++;
         continue;
       }
-      const notice = correctionNotice(title) ?? (raw.extra?.retracted === true ? 'retraction' : null);
-      const near = notice ? null : findNearDuplicate(title, recent);
+      const xLead = raw.sourceType === 'social' && raw.extra?.xLead === true;
+      const notice = xLead
+        ? null
+        : (correctionNotice(title) ?? (raw.extra?.retracted === true ? 'retraction' : null));
+      const near = notice || xLead ? null : findNearDuplicate(title, recent);
       const status = notice ? 'correction-notice' : near ? 'duplicate' : 'discovered';
       const t = this.clock();
       const res = this.db.run(
@@ -253,6 +260,11 @@ export class IntelligencePipeline {
       this.db.run('UPDATE ein_items SET identifiers = ? WHERE id = ?', [JSON.stringify(ids), itemId]);
       if (notice) {
         this.flagCorrectionTarget(guildId, itemId, title, doi, notice);
+        continue;
+      }
+      if (xLead) {
+        this.enqueue(guildId, itemId, 'classify');
+        created++;
         continue;
       }
       // Canonical event clustering: coverage and syndication attach to the existing event instead of
