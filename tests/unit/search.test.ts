@@ -6,6 +6,7 @@ import {
 } from 'discord.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COMMAND_MAP } from '../../src/commands/index.js';
+import { clearSearchCache } from '../../src/commands/search.js';
 import { handleButton, handleSelect } from '../../src/components/router.js';
 import type { AppContext } from '../../src/context.js';
 import { KnowledgeBase } from '../../src/intelligence/knowledge.js';
@@ -57,6 +58,7 @@ function customId(view: View, row: number, buttonIndex: number) {
 }
 
 afterEach(() => {
+  clearSearchCache();
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
@@ -197,7 +199,8 @@ describe('/search', () => {
   });
 
   it('shows provider failures separately and expires private controls', async () => {
-    vi.useFakeTimers();
+    // Real time still advances so the executor's retry backoff can run.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.spyOn(retrieval, 'queryWeb').mockImplementation(async ({ provider }) => {
       if (provider === 'searxng') return Promise.reject(new Error('upstream error'));
       return [
@@ -218,9 +221,129 @@ describe('/search', () => {
     await handleButton(ctx, searx.interaction);
     const failed = searx.update.mock.calls[0]![0];
     expect(failed.embeds[0]?.data.description).toContain('SearXNG could not return results');
-    vi.advanceTimersByTime(10 * 60_000);
+    vi.advanceTimersByTime(15 * 60_000);
     const expired = button(customId(failed, 0, 0));
     await handleButton(ctx, expired.interaction);
     expect(expired.reply.mock.calls[0]?.[0].embeds[0]?.data.description).toContain('expired');
+  });
+});
+
+describe('/search research mode', () => {
+  it('plans a complex query, shows progress, answers with cited sources, and offers plan and deeper research', async () => {
+    const plan = {
+      intent: 'comparison',
+      summary: 'Compare NixOS and Bazzite for local LLMs.',
+      entities: [
+        { name: 'NixOS', kind: 'Linux distribution', aliases: [] },
+        { name: 'Bazzite', kind: 'Linux distribution', aliases: [] },
+      ],
+      criteria: ['local LLMs'],
+      constraints: [],
+      freshness: 'any',
+      answerShape: 'comparison',
+      queries: [
+        {
+          q: 'NixOS CUDA local LLM',
+          purpose: 'Docs',
+          providers: ['web', 'wikipedia'],
+          entities: ['NixOS'],
+          priority: 1,
+        },
+        {
+          q: 'Bazzite CUDA local LLM',
+          purpose: 'Docs',
+          providers: ['web'],
+          entities: ['Bazzite'],
+          priority: 1,
+        },
+      ],
+    };
+    vi.spyOn(retrieval, 'queryWeb').mockImplementation(async ({ provider }, q) => {
+      await Promise.resolve();
+      if (provider === 'wikipedia')
+        return [
+          {
+            provider: 'wikipedia',
+            title: 'DigitalOcean',
+            url: 'https://en.wikipedia.org/wiki/DigitalOcean',
+            snippet: 'Cloud hosting.',
+          },
+        ];
+      const name = q.split(' ')[0]!;
+      return [
+        {
+          provider: 'searxng',
+          title: `${name} CUDA guide`,
+          url: `https://${name.toLowerCase()}.example/docs/cuda`,
+          snippet: `${name} supports CUDA for local LLM inference.`,
+        },
+      ];
+    });
+    const complete = vi.fn(
+      async (_purpose: string, _g: string, _u: string, req: { system: string; schema?: unknown }) => {
+        await Promise.resolve();
+        if (req.schema)
+          return {
+            parsed: req.system.includes('You plan web research') ? plan : { sufficient: true, gaps: [] },
+            text: '',
+          };
+        return {
+          text: '**Local LLMs**\n- NixOS: CUDA documented [S1]\n- Bazzite: CUDA documented [S2]\nInvented [S9].',
+        };
+      },
+    );
+    const ctx = {
+      ...context(vi.fn().mockResolvedValue([])),
+      gateway: { available: true, complete },
+      settings: { get: () => ({ si: {} }), siEnabled: () => true },
+    } as unknown as AppContext;
+    const query = 'compare nixos vs bazzite for local llms, agents and security';
+    const { data, interaction } = slash('777777777777777777', query);
+    vi.spyOn(Date, 'now').mockImplementation(
+      () => 1_800_000_000_000 + data.editReply.mock.calls.length * 2000,
+    );
+    await command.execute(ctx, interaction, {} as never);
+    const calls = data.editReply.mock.calls.map((c) => c[0]);
+    const final = calls.at(-1)!;
+    expect(calls.slice(0, -1).some((v) => v.embeds[0]?.data.title?.startsWith('Researching'))).toBe(true);
+    expect(final.embeds[0]?.data.title).toContain('Research');
+    expect(final.embeds[0]?.data.description).toContain('[S1]');
+    expect(final.embeds[0]?.data.description).not.toContain('[S9]');
+    expect(final.embeds[0]?.data.fields?.[0]?.value).toContain('https://nixos.example/docs/cuda');
+    expect(final.embeds[0]?.data.footer?.text).toMatch(/2 searches .*smart mode/);
+    const labels = final.components[0]!.components.map((c) => (c.toJSON() as { label?: string }).label);
+    expect(labels).toEqual(['Answer', 'Sources · 2', 'Search plan', 'Research deeper']);
+    // The Wikipedia tab no longer leads with an unrelated result.
+    const wikiTab = final.components[1]!.components[0]!.toJSON() as { label?: string };
+    expect(wikiTab.label).toBe('Wikipedia · 0');
+    vi.restoreAllMocks();
+    const planBtn = button(customId(final, 0, 2));
+    await handleButton(ctx, planBtn.interaction);
+    const planView = planBtn.update.mock.calls[0]![0];
+    expect(planView.embeds[0]?.data.description).toContain('NixOS CUDA local LLM');
+    expect(planView.embeds[0]?.data.description).toContain('model-planned');
+    const sources = button(customId(planView, 0, 1));
+    await handleButton(ctx, sources.interaction);
+    expect(sources.update.mock.calls[0]![0].embeds[0]?.data.description).toContain('**[S1]**');
+  });
+
+  it('rejects unsafe result URLs from providers', async () => {
+    vi.spyOn(retrieval, 'queryWeb').mockResolvedValue([
+      { provider: 'wikipedia', title: 'bad', url: 'javascript:alert(1)', snippet: 'x' },
+      { provider: 'wikipedia', title: 'insecure', url: 'http://plain.example/a', snippet: 'x' },
+      { provider: 'wikipedia', title: 'local', url: 'https://127.0.0.1/admin', snippet: 'x' },
+      {
+        provider: 'wikipedia',
+        title: 'good',
+        url: 'https://en.wikipedia.org/wiki/Neural',
+        snippet: 'neural interfaces',
+      },
+    ]);
+    const { data, interaction } = slash('888888888888888888', 'neural interfaces');
+    await command.execute(context(vi.fn().mockResolvedValue([])), interaction, {} as never);
+    const view = data.editReply.mock.calls.at(-1)![0];
+    expect(view.embeds[0]?.data.description).toContain('good');
+    for (const bad of ['javascript:', 'http://plain', '127.0.0.1'])
+      expect(view.embeds[0]?.data.description).not.toContain(bad);
   });
 });
