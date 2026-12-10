@@ -113,11 +113,18 @@ export function assess(e: Evidence, now: number, current?: Stage): Assessment {
   return { stage, score: Math.max(0, Math.min(100, Math.round(score))), reasons };
 }
 
-/** Whether a stage change deserves staff attention and a possible community report. */
+/** Below this confidence a finding stays visible in /radar-intel but does not ask staff for a decision. */
+export const MIN_REPORT_SCORE = 35;
+
+/**
+ * Whether a stage change deserves staff attention. Announcements always do; other stages need
+ * MIN_REPORT_SCORE, which a single report only reaches from a researcher with a good record.
+ */
 export function reportable(stage: Stage, score: number): boolean {
-  if (stage === 'sighted' || stage === 'corroborated' || stage === 'announced') return true;
-  // A single report is worth staff attention only from a researcher with a good record (≥ ~0.65).
-  return stage === 'rumored' && score >= 35;
+  if (stage === 'announced') return true;
+  return (
+    (stage === 'rumored' || stage === 'sighted' || stage === 'corroborated') && score >= MIN_REPORT_SCORE
+  );
 }
 
 export function confidenceLabel(score: number): string {

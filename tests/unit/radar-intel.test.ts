@@ -6,6 +6,7 @@ import { ReviewQueue } from '../../src/moderation/reviewQueue.js';
 import {
   canonicalId,
   creditedHandles,
+  fixOcrIdentifier,
   extractMentions,
   normalizeName,
 } from '../../src/radar/intel/extract.js';
@@ -77,6 +78,15 @@ describe('Radar Intel identifier spelling', () => {
       'claude-sonnet-5.5',
     ]);
     expect(extractMentions('new claude-session helper and llama-style tokenizer')).toEqual([]);
+  });
+});
+
+describe('Radar Intel OCR clean-up', () => {
+  it('undoes 0/1/5 confusions in word segments only', () => {
+    expect(fixOcrIdentifier('gpt-5.6-s0l')).toBe('gpt-5.6-sol');
+    expect(fixOcrIdentifier('claude-0nigiri-eap')).toBe('claude-onigiri-eap');
+    for (const id of ['deepseek-r1', 'qwen3-235b-a22b', 'gpt-5.6-sol', 'o3-mini', 'gemini-3.1-flash'])
+      expect(fixOcrIdentifier(id)).toBe(id);
   });
 });
 
@@ -196,6 +206,19 @@ describe('Radar Intel feeds', () => {
       }),
     );
     expect(pm.items[0]!.mentions![0]).toMatchObject({ identifier: 'gpt-6.3-astra', lab: 'OpenAI' });
+  });
+
+  it('treats an organisation’s Hugging Face models as released', async () => {
+    const r = await FETCHERS.get('huggingface-models')!.fetch(
+      def('huggingface-models', { org: 'deepseek-ai' }, { lab: 'DeepSeek' }),
+      ctx({
+        'https://huggingface.co/api/models?author=deepseek-ai&sort=createdAt&direction=-1&limit=500': {
+          status: 200,
+          body: JSON.stringify([{ id: 'deepseek-ai/DeepSeek-OCR-2', createdAt: '2026-01-27T02:56:54.000Z' }]),
+        },
+      }),
+    );
+    expect(r.items[0]!.mentions![0]).toMatchObject({ identifier: 'deepseek-ocr-2', lab: 'DeepSeek' });
   });
 
   it('reports only newly listed identifiers on a docs page and honours robots.txt', async () => {
@@ -403,6 +426,9 @@ describe('Radar Intel lifecycle and reliability', () => {
     expect(reportable('rumored', 37)).toBe(true);
     expect(reportable('rumored', 28)).toBe(false);
     expect(reportable('released', 100)).toBe(false);
+    expect(reportable('sighted', 25)).toBe(false);
+    expect(reportable('corroborated', 39)).toBe(true);
+    expect(reportable('announced', 90)).toBe(true);
   });
 });
 
@@ -739,5 +765,52 @@ describe('Radar Intel service', () => {
     } finally {
       Object.assign(tm, original);
     }
+  });
+  it('records older posts as evidence but never reports them as new', async () => {
+    feeds.tc = [
+      post('old', 'Anthropic tests claude-onigiri-eap internally', {
+        publishedAt: now - 60 * 86_400_000,
+        url: 'https://www.testingcatalog.com/onigiri/',
+      }),
+    ];
+    await tick();
+    expect(service.repo.findCodename('onigiri')).toBeDefined();
+    expect(service.repo.publications('pending')).toEqual([]);
+    feeds.tc = [post('new', 'OpenAI preps GPT-6.3 Astra', { url: 'https://www.testingcatalog.com/astra/' })];
+    await tick();
+    expect(service.repo.publications('pending')).toHaveLength(1);
+  });
+
+  it('posts each staff card once even when delivery passes overlap, and withdraws settled reports', async () => {
+    feeds.tc = [post('1', 'OpenAI preps GPT-6.3 Astra', { url: 'https://www.testingcatalog.com/astra/' })];
+    await tick();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const staff = vi.fn<IntelDelivery['staff']>(async () => {
+      await gate;
+      return 'staff-msg';
+    });
+    const publisher = new IntelPublisher(
+      appConfigSchema.parse({ discord: {}, radar: { enabled: true } }),
+      service.repo,
+      { staff, publish: vi.fn<IntelDelivery['publish']>(() => Promise.resolve('m')) },
+      { staffChannel: () => 'c-review', channel: () => 'c-radar' },
+    );
+    const passes = [publisher.tick(), publisher.tick(), publisher.tick()];
+    release();
+    await Promise.all(passes);
+    expect(staff).toHaveBeenCalledTimes(1);
+    feeds.or = [
+      {
+        externalId: 'openai/gpt-6.3-astra',
+        url: 'https://openrouter.ai/openai/gpt-6.3-astra',
+        text: 'GPT-6.3 Astra',
+        mentions: [{ identifier: 'gpt-6.3-astra', kind: 'model' }],
+      },
+    ];
+    await tick();
+    await publisher.tick();
+    expect(service.repo.publications('pending')).toEqual([]);
+    expect(service.repo.publications('rejected')).toHaveLength(1);
   });
 });

@@ -190,12 +190,35 @@ export class IntelPublisher {
     },
   ) {}
 
-  async tick() {
+  private running: Promise<void> | null = null;
+  private again = false;
+
+  /** One delivery pass at a time; a request during a pass runs one more pass afterwards. */
+  async tick(): Promise<void> {
+    if (this.running) {
+      this.again = true;
+      return this.running;
+    }
+    this.running = (async () => {
+      try {
+        do {
+          this.again = false;
+          await this.pass();
+        } while (this.again);
+      } finally {
+        this.running = null;
+      }
+    })();
+    return this.running;
+  }
+
+  private async pass() {
     if (!this.cfg.radar.enabled || !this.cfg.radar.intel.enabled) return;
+    this.repo.withdrawSettled();
     for (const pub of this.repo.unannounced(10)) {
       if (this.opts.present && !this.opts.present(pub.guild_id)) continue;
       const c = this.repo.codename(pub.codename_id);
-      if (!c) continue;
+      if (!c || !this.repo.claimStaff(pub.id)) continue;
       const queueId =
         this.opts.reviews?.add(
           pub.guild_id,
@@ -222,6 +245,7 @@ export class IntelPublisher {
     }
     for (const pub of this.repo.publications('approved', 10)) {
       if (this.opts.present && !this.opts.present(pub.guild_id)) continue;
+      if (!this.repo.claimPublish(pub.id)) continue;
       const c = this.repo.codename(pub.codename_id);
       const channel = this.opts.channel(pub.guild_id);
       if (!c || !channel) {
