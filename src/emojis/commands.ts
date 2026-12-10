@@ -26,6 +26,7 @@ import { BY_NAME, CATEGORIES, COLLECTION, type Category } from './catalog/index.
 import { EmojiAssets, generateCollection } from './generator.js';
 import { presetMembers, recommend, type PresetName } from './presets.js';
 import { APP_SCOPE, emojiResolver, type EmojiRegistry } from './registry.js';
+import { waitLine } from '../discord/rateLimits.js';
 import {
   executeEmojiPlan,
   planEmojis,
@@ -319,19 +320,31 @@ export async function applyConfirmedEmoji(
       return;
     }
     let lastEdit = 0;
+    let progress = { done: 0, total: plan.steps.length };
+    const working = () => {
+      const wait = waitFor(ctx, gw.scope);
+      return ok(ctx, 'Working…', `${progress.done}/${progress.total} complete.${wait ? `\n${wait}` : ''}`);
+    };
+    // While Discord holds uploads back, no step completes; refresh the message so the wait is visible.
+    // Interaction tokens last 15 minutes, so editing stops well before that.
+    const ticker = setInterval(() => {
+      if (Date.now() - started > 13 * 60_000) return clearInterval(ticker);
+      if (!waitFor(ctx, gw.scope) || Date.now() - lastEdit < 15_000) return;
+      lastEdit = Date.now();
+      void i.editReply({ embeds: [working()] }).catch(() => undefined);
+    }, 20_000);
+    ticker.unref?.();
     const report = await executeEmojiPlan(gw, ctx.emoji.registry, ctx.emoji.assets, plan, {
       actorId: i.user.id,
       action: payload.action,
       reason: `EPOCH /emoji ${payload.action} by ${i.user.id}`,
       onProgress: async (done, total) => {
-        // Interaction tokens last 15 minutes; stop editing well before that.
+        progress = { done, total };
         if (Date.now() - lastEdit < 5000 || Date.now() - started > 13 * 60_000) return;
         lastEdit = Date.now();
-        await i
-          .editReply({ embeds: [ok(ctx, 'Working…', `${done}/${total} complete.`)] })
-          .catch(() => undefined);
+        await i.editReply({ embeds: [working()] }).catch(() => undefined);
       },
-    });
+    }).finally(() => clearInterval(ticker));
     audit(ctx, i.guildId, i.user.id, `emoji.${payload.action}`, {
       target: payload.target,
       runId: report.runId,
@@ -346,6 +359,13 @@ export async function applyConfirmedEmoji(
 }
 
 /** Offer the emoji plan after /setup (called from the setup flow). */
+/** The upload rate-limit wait for this registry scope, as a status line. */
+function waitFor(ctx: AppContext, scope: string): string | null {
+  const key = scope === APP_SCOPE ? (ctx.client.application?.id ?? scope) : scope;
+  const wait = ctx.rateLimits?.current(key, 'emoji');
+  return wait ? waitLine(wait) : null;
+}
+
 export async function offerAfterSetup(ctx: AppContext, i: ButtonInteraction<'cached'>, preset: PresetName) {
   const gw = new DiscordGuildEmojiGateway(i.guild);
   const plan = await planEmojis(gw, ctx.emoji.registry, ctx.emoji.assets, COLLECTION, {
@@ -533,7 +553,12 @@ export const emojiCommand: Command = {
           e,
           'Last run',
           last
-            ? `#${last.id} · ${last.action}${last.preset ? ` (${last.preset})` : ''} · **${last.status}** · ${last.completed}/${last.planned} · ${relTime(last.updated_at)}`
+            ? [
+                `#${last.id} · ${last.action}${last.preset ? ` (${last.preset})` : ''} · **${last.status}** · ${last.completed}/${last.planned} · ${relTime(last.updated_at)}`,
+                last.status === 'running' ? waitFor(ctx, gw.scope) : null,
+              ]
+                .filter(Boolean)
+                .join('\n')
             : 'Never',
         );
         field(

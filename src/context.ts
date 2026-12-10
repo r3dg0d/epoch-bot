@@ -1,5 +1,6 @@
 import type { RadarService } from './radar/service.js';
 import type { Xearch } from './integrations/xearch.js';
+import type { RateLimitTracker } from './discord/rateLimits.js';
 import type { KnowledgeBase } from './intelligence/knowledge.js';
 import type { Client } from 'discord.js';
 import type { Logger } from 'pino';
@@ -62,6 +63,8 @@ export interface AppContext {
   following: Following;
   readingClubs: ReadingClubs;
   knowledge: KnowledgeBase;
+  /** Discord rate-limit waits on upload routes (emoji, sticker, sound). */
+  rateLimits: RateLimitTracker;
   mutex: KeyedMutex;
   startedAt: number;
 }
