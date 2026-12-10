@@ -35,6 +35,7 @@ buildNpmPackage {
       ../assets/soundboard/optimized
       ../assets/soundboard/previews
       ../assets/soundboard/manifest.json
+      ../assets/mascot/reference/kairo-hero.png
       ../config.example.yaml
     ];
   };
