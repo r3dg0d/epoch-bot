@@ -689,6 +689,7 @@ describe('Radar Intel service', () => {
       staffChannel: () => 'c-review',
       channel: () => 'c-radar',
       reviews,
+      role: () => 'role-radar',
     });
     await publisher.tick();
     const [pub] = service.repo.publications('pending');
@@ -699,6 +700,7 @@ describe('Radar Intel service', () => {
     expect(reviews.list('g1', 'radar-intel')).toHaveLength(0);
     await publisher.tick();
     expect(publish).toHaveBeenCalledTimes(1);
+    expect(publish.mock.calls[0]![4]).toEqual(['role-radar']);
     const embed = publish.mock.calls[0]![2].toJSON();
     expect(embed.description).toContain('Community report: not confirmed by the provider');
     expect(embed.description).toContain(

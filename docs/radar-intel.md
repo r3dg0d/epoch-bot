@@ -105,6 +105,10 @@ A source with a missing key or integration stays idle, and `/radar-intel sources
    Anything not yet listed or announced carries the line "Community report: not confirmed by the
    provider."
 
+   Published reports ping the opt-in **Radar Discoveries** role, the same role and server switch as Radar's
+   own discoveries (`/radar configure notifications enabled:true`). Members pick the role in the `#roles`
+   notification menu.
+
 ## Permissions registry
 
 `src/radar/intel/permissions.ts` records, per provider and technique, whether Radar may run it. Each
