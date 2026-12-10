@@ -60,7 +60,8 @@ export function classifySource(
   }
   const host = u.hostname.replace(/^www\./, '').toLowerCase();
   const path = u.pathname.toLowerCase();
-  if (host.endsWith('wikipedia.org')) return { type: 'reference', authority: 0.6 };
+  if (host === 'wikipedia.org' || host.endsWith('.wikipedia.org'))
+    return { type: 'reference', authority: 0.6 };
   if (PAPER.test(host)) return { type: 'paper', authority: 0.85 };
   // Official: a domain label is exactly the entity's name (bazzite.gg, docs.bazzite.gg), not merely
   // contains it (aurora-music.com is not Aurora the Linux image).

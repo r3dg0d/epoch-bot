@@ -94,7 +94,9 @@ function safeHits(rows: readonly Hit[]): Hit[] {
 }
 
 function display(text: string, max: number): string {
-  const escaped = escapeMarkdown(sanitizeInline(text.replace(/\s+/g, ' ').trim())).replace(/\[|\]/g, '\\$&');
+  // Backslashes first, so escapes added below cannot be undone by text that ends in a backslash.
+  const plain = sanitizeInline(text.replace(/\s+/g, ' ').trim()).replace(/\\/g, '\\\\');
+  const escaped = escapeMarkdown(plain).replace(/\[|\]/g, '\\$&');
   return truncate(escaped, max).replace(/\\+…$/, '…');
 }
 
