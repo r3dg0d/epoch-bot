@@ -6,7 +6,9 @@ import {
   type GuildMember,
   type Message,
 } from 'discord.js';
+import { randomInt } from 'node:crypto';
 import type { AppContext } from '../context.js';
+import { ICEBREAKERS, TOPIC_OF_INTEREST } from './icebreakers.js';
 
 const interestTopics = [
   ['interest-longevity-enthusiast', 'longevity research'],
@@ -16,13 +18,6 @@ const interestTopics = [
   ['interest-researcher', 'scientific research'],
   ['interest-singularitarian', 'the singularity'],
   ['interest-transhumanist', 'transhumanism'],
-] as const;
-
-const prompts = [
-  'What future technology are you most excited to see become real?',
-  'What’s one breakthrough you’d love to see in your lifetime?',
-  'What brought you to the future-tech corner of Discord?',
-  'Is there a technology you think deserves a lot more attention?',
 ] as const;
 
 export function welcomeChannel(guild: Guild) {
@@ -58,45 +53,41 @@ export function safeWelcomeQuestion(candidate: string): string | null {
   return value.length >= 20 &&
     value.length <= 150 &&
     /^[A-Z][\p{L}\p{N} ,’'()\-–—]*\?$/u.test(value) &&
-    /^((What|Which|How|Is there|Are there|If)\b)/.test(value)
+    /^((What|Which|How|Is there|Are there|If|Would|When|Who)\b)/.test(value)
     ? value
     : null;
 }
 
-export async function welcomeQuestion(
-  ctx: AppContext,
+const recent = new Map<string, number[]>();
+const RECENT = 60;
+
+/**
+ * An optional icebreaker from the curated bank (150+ questions), chosen at random. A member who
+ * already holds a public interest role gets a question on that topic; nobody gets a question that
+ * was used in the last 60 welcomes in the same server.
+ */
+export function welcomeQuestion(
   guildId: string,
   topics: readonly string[],
-  seed: string,
-) {
-  const fallback = topics.length
-    ? `What got you interested in ${topics[0]}?`
-    : prompts[Number(BigInt(seed) % BigInt(prompts.length))]!;
-  try {
-    const result = await ctx.gateway.complete(
-      'assistant',
-      guildId,
-      null,
-      {
-        system:
-          'Write only one short welcoming question for a new member of The Next Epoch, a community about science and future technology. Sound warm and specific, never grandiose. Ask about an idea, not personal information. If topic labels are provided, use one; otherwise ask an open question about science or the future. No greetings, names, claims about the person, instructions, links, mentions, formatting, or emoji. End with a question mark.',
-        messages: [
-          {
-            role: 'user',
-            content: topics.length
-              ? `Opt-in public topic labels: ${topics.join(', ')}.`
-              : 'No topic labels. Ask about a future technology or scientific breakthrough.',
-          },
-        ],
-        maxTokens: 72,
-        timeoutMs: 3500,
-      },
-      { requireZeroCost: true },
-    );
-    return safeWelcomeQuestion(result.text) ?? fallback;
-  } catch {
-    return fallback;
-  }
+  random: (n: number) => number = (n) => randomInt(n),
+): string {
+  const wanted = new Set(topics.map((t) => TOPIC_OF_INTEREST[t]).filter(Boolean));
+  const all = ICEBREAKERS.map((q, i) => ({ ...q, i }));
+  const topical = wanted.size ? all.filter((q) => wanted.has(q.topic)) : [];
+  const used = recent.get(guildId) ?? [];
+  const pool = (topical.length ? topical : all).filter((q) => !used.includes(q.i));
+  const pick = (pool.length ? pool : all)[random(pool.length || all.length)]!;
+  recent.set(guildId, [...used, pick.i].slice(-RECENT));
+  return pick.text;
+}
+
+/** The greeting: who is speaking first (an automated welcomer), then the welcome, then an optional question. */
+export function welcomeText(mention: string, question: string): string {
+  return [
+    '**EPOCH welcome bot** · I’m this server’s automated greeter, not a person, so there’s no need to reply to me.',
+    `Welcome to The Next Epoch, ${mention}! Glad you’re here. Say hi to everyone whenever you’re ready.`,
+    `-# Optional icebreaker, only if you feel like it: ${question}`,
+  ].join('\n');
 }
 
 /** Discord's public Create Message API cannot reference a system message. Post alongside it instead. */
@@ -121,13 +112,13 @@ export async function onMemberWelcome(ctx: AppContext, message: Message) {
   )
     return;
   const member = message.member ?? guild.members.cache.get(message.author.id) ?? null;
-  const question = await welcomeQuestion(ctx, guildId, knownTopics(ctx, member, guildId), message.id);
+  const question = welcomeQuestion(guildId, knownTopics(ctx, member, guildId));
   const channel = welcomeChannel(guild);
   if (!channel || channel.id !== channelId || !active() || !guild.members.cache.has(message.author.id))
     return;
   try {
     await channel.send({
-      content: `Welcome to The Next Epoch, <@${message.author.id}>! ${question}`,
+      content: welcomeText(`<@${message.author.id}>`, question),
       stickers: [sticker],
       allowedMentions: { parse: [], repliedUser: false },
       nonce: message.id,

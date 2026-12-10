@@ -4,7 +4,8 @@ import {
   SlashCommandBuilder,
   SystemChannelFlagsBitField,
 } from 'discord.js';
-import { welcomeChannel, welcomeQuestion, welcomeSetting } from '../community/memberWelcome.js';
+import { welcomeChannel, welcomeQuestion, welcomeSetting, welcomeText } from '../community/memberWelcome.js';
+import { ICEBREAKERS } from '../community/icebreakers.js';
 import type { Command } from './types.js';
 
 export const memberWelcomesCommand: Command = {
@@ -49,9 +50,8 @@ export const memberWelcomesCommand: Command = {
       if (!ctx.limiter.hit(`welcome:preview:${i.guildId}`, 1, 15_000).ok)
         return say('Try the preview again in a few seconds.');
       await i.deferReply({ flags: MessageFlags.Ephemeral });
-      const question = await welcomeQuestion(ctx, i.guildId, ['robotics'], i.id);
       return i.editReply(
-        `Welcome to The Next Epoch, Alex! ${question}\n\nThis private preview uses a fictional member. Live greetings attach the Welcome to The Next Epoch sticker.`,
+        `${welcomeText('Alex', welcomeQuestion(`preview:${i.guildId}`, []))}\n\nThis private preview uses a fictional member. Live greetings attach the Welcome to The Next Epoch sticker, and the icebreaker is picked at random from ${ICEBREAKERS.length} questions.`,
       );
     }
     if (!ready)

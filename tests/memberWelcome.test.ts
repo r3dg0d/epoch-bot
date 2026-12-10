@@ -1,6 +1,12 @@
 import { ChannelType, MessageType, type Message } from 'discord.js';
 import { describe, expect, it, vi } from 'vitest';
-import { onMemberWelcome, safeWelcomeQuestion } from '../src/community/memberWelcome.js';
+import { ICEBREAKERS } from '../src/community/icebreakers.js';
+import {
+  onMemberWelcome,
+  safeWelcomeQuestion,
+  welcomeQuestion,
+  welcomeText,
+} from '../src/community/memberWelcome.js';
 import type { AppContext } from '../src/context.js';
 import { RateLimiter } from '../src/security/rateLimit.js';
 
@@ -48,28 +54,41 @@ function fixture() {
 }
 
 describe('member welcomes', () => {
-  it('posts one sticker and tailored no-ping message and sends only topic labels to SI', async () => {
+  it('introduces itself as the welcome bot, then welcomes with an optional topical icebreaker', async () => {
     const f = fixture();
     await onMemberWelcome(f.ctx, f.msg);
     await onMemberWelcome(f.ctx, f.msg);
-    expect(f.complete).toHaveBeenCalledOnce();
-    expect(f.complete).toHaveBeenCalledWith(
-      'assistant',
-      'epoch',
-      null,
-      expect.objectContaining({
-        messages: [{ role: 'user', content: 'Opt-in public topic labels: robotics.' }],
-      }),
-      { requireZeroCost: true },
-    );
-    expect(f.send).toHaveBeenCalledExactlyOnceWith({
-      content:
-        'Welcome to The Next Epoch, <@new-member>! What robotics project would you most like to see built?',
+    expect(f.complete).not.toHaveBeenCalled();
+    expect(f.send).toHaveBeenCalledOnce();
+    const payload = f.send.mock.calls[0]![0];
+    expect(payload).toMatchObject({
       stickers: ['sticker'],
       allowedMentions: { parse: [], repliedUser: false },
       nonce: f.data.id,
       enforceNonce: true,
     });
+    const [intro, welcome, icebreaker] = payload.content.split('\n');
+    expect(intro).toMatch(/^\*\*EPOCH welcome bot\*\* · I’m this server’s automated greeter, not a person/);
+    expect(welcome).toBe(
+      'Welcome to The Next Epoch, <@new-member>! Glad you’re here. Say hi to everyone whenever you’re ready.',
+    );
+    expect(icebreaker).toMatch(/^-# Optional icebreaker, only if you feel like it: /);
+    const question = icebreaker!.replace(/^-# Optional icebreaker, only if you feel like it: /, '');
+    expect(ICEBREAKERS.find((q) => q.text === question)?.topic).toBe('robotics');
+  });
+
+  it('draws from a bank of 150+ valid, unique questions without repeating recent ones', () => {
+    expect(ICEBREAKERS.length).toBeGreaterThanOrEqual(150);
+    expect(new Set(ICEBREAKERS.map((q) => q.text)).size).toBe(ICEBREAKERS.length);
+    for (const q of ICEBREAKERS) expect(safeWelcomeQuestion(q.text), q.text).toBe(q.text);
+    const seen = new Set<string>();
+    for (let n = 0; n < 60; n++) seen.add(welcomeQuestion('repeat-check', []));
+    expect(seen.size).toBe(60);
+    const topical = new Set(
+      Array.from({ length: 12 }, () => welcomeQuestion('topic-check', ['space exploration'])),
+    );
+    for (const t of topical) expect(ICEBREAKERS.find((q) => q.text === t)?.topic).toBe('space');
+    expect(welcomeText('Alex', 'What is next?')).toContain('Welcome to The Next Epoch, Alex!');
   });
 
   it('ignores ordinary messages, bots, stale joins, mismatched channels and disabled configs', async () => {
@@ -91,30 +110,21 @@ describe('member welcomes', () => {
     expect(f.send).not.toHaveBeenCalled();
   });
 
-  it('does not post without the exact configured sticker or after being disabled mid-generation', async () => {
+  it('does not post without the exact configured sticker', async () => {
     const noSticker = fixture();
     noSticker.stickerId.mockReturnValueOnce('');
     await onMemberWelcome(noSticker.ctx, noSticker.msg);
-    expect(noSticker.complete).not.toHaveBeenCalled();
-    const paused = fixture();
-    paused.complete.mockImplementationOnce(() => {
-      paused.setting.mockReturnValue(undefined);
-      return Promise.resolve({ text: 'What new technology are you most excited about?' });
-    });
-    await onMemberWelcome(paused.ctx, paused.msg);
-    expect(paused.send).not.toHaveBeenCalled();
+    expect(noSticker.send).not.toHaveBeenCalled();
   });
 
-  it('falls back without inventing personal interests when SI is unreachable', async () => {
+  it('asks a general question without guessing interests and sends nothing to SI', async () => {
     const f = fixture();
     f.guild.members.cache.set('new-member', { roles: { cache: new Set() } });
-    f.complete.mockRejectedValueOnce(new Error('Unavailable'));
     await onMemberWelcome(f.ctx, f.msg);
     expect(f.send).toHaveBeenCalledOnce();
-    expect(f.send.mock.calls[0]?.[0].content).toMatch(
-      /^Welcome to The Next Epoch, <@new-member>! (What|Is there)/,
-    );
-    expect(JSON.stringify(f.complete.mock.calls)).not.toMatch(/new-member|robotics/);
+    expect(f.complete).not.toHaveBeenCalled();
+    const question = f.send.mock.calls[0]![0].content.split(': ').at(-1);
+    expect(ICEBREAKERS.some((q) => q.text === question)).toBe(true);
   });
 
   it('rejects mentions, links, multiple sentences, multiline output and raw formatting', () => {
