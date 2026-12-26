@@ -23,6 +23,12 @@ const owner = '100000000000000002';
 const reviewer = '100000000000000003';
 const bot = '100000000000000004';
 const reviewId = '100000000000000005';
+const cofounder = '100000000000000006';
+const roles: Record<string, string> = {
+  founder: 'founder-role',
+  'co-founder': cofounder,
+  'co-founder-trial': 'trial-role',
+};
 const allow = new Set([owner, reviewer, bot]);
 const denyAll = { id: gid, type: OverwriteType.Role, allow: 0n, deny: P.ViewChannel };
 const allowReviewer = { id: reviewer, type: OverwriteType.Member, allow: P.ViewChannel, deny: 0n };
@@ -35,6 +41,64 @@ describe('private staff applications', () => {
       false,
     );
     expect(privateOverwrites(gid, allow, [denyAll, { ...allowReviewer, id: 'outsider' }])).toBe(false);
+  });
+  it('allows founder roles as viewers, but no other role', () => {
+    const role = { ...allowReviewer, id: cofounder, type: OverwriteType.Role };
+    expect(privateOverwrites(gid, allow, [denyAll, role], new Set([cofounder]))).toBe(true);
+    expect(privateOverwrites(gid, allow, [denyAll, { ...role, id: 'mods' }], new Set([cofounder]))).toBe(
+      false,
+    );
+    // The founder list is for roles; it never admits a member.
+    expect(
+      privateOverwrites(gid, allow, [denyAll, { ...role, type: OverwriteType.Member }], new Set([cofounder])),
+    ).toBe(false);
+  });
+  it('still accepts applications once co-founders can see the review channel', async () => {
+    const f = fixture('100000000000000111');
+    f.extra.push({ ...allowReviewer, id: cofounder, type: OverwriteType.Role });
+    await f.open();
+    expect(f.userSend).toHaveBeenCalledTimes(1);
+    const g = fixture('100000000000000112');
+    g.extra.push({ ...allowReviewer, id: '100000000000000099', type: OverwriteType.Role });
+    await g.open();
+    expect(g.userSend).not.toHaveBeenCalled();
+  });
+  it.each([
+    [false, true, ['founder-role', cofounder]],
+    [true, true, ['founder-role', cofounder, 'trial-role']],
+    [true, false, []],
+  ])('grants founders read access only (trial %s, private %s)', async (trial, isPrivate, expected) => {
+    const f = fixture('100000000000000113');
+    const edit = vi.fn((_id: string, _perms: unknown, _o: unknown) => Promise.resolve({}));
+    const channel = {
+      id: reviewId,
+      type: ChannelType.GuildText,
+      permissionOverwrites: { edit, cache: new Map([[gid, { deny: { has: () => isPrivate } }]]) },
+    };
+    const editReply = vi.fn();
+    await staffApplicationsCommand.execute(
+      f.ctx,
+      {
+        user: { id: owner },
+        deferred: true,
+        guild: {
+          ...f.guild,
+          channels: { fetch: () => Promise.resolve(channel) },
+          roles: { fetch: (id: string) => Promise.resolve({ id }) },
+        },
+        deferReply: vi.fn(),
+        editReply,
+        options: {
+          getSubcommand: () => 'access',
+          getChannel: () => ({ id: reviewId }),
+          getBoolean: () => trial,
+        },
+      } as unknown as ChatInputCommandInteraction<'cached'>,
+      {} as never,
+    );
+    expect(edit.mock.calls.map((c) => c[0])).toEqual(expected);
+    for (const c of edit.mock.calls) expect(c[1]).toEqual({ ViewChannel: true, ReadMessageHistory: true });
+    expect(editReply).toHaveBeenCalledTimes(1);
   });
   it('validates the role and limits answers', () => {
     expect(normalizeAnswer(0, ' moderator ')).toBe('Moderator');
@@ -191,6 +255,8 @@ describe('private staff applications', () => {
 
 function fixture(uid: string) {
   let visible = false;
+  /** Extra overwrites on the review channel. */
+  const extra: (typeof allowReviewer)[] = [];
   // Shape of the Discord objects is intentionally reduced to exactly what the handlers use.
   const reviewSend = vi.fn(
     (_payload: { embeds: { data: { fields: { value: string }[] } }[]; allowedMentions: unknown }) =>
@@ -212,7 +278,7 @@ function fixture(uid: string) {
     permissionOverwrites: {
       cache: {
         map: (fn: (o: unknown) => unknown) =>
-          (visible ? [allowReviewer] : [denyAll, allowReviewer]).map((o) =>
+          [...(visible ? [] : [denyAll]), allowReviewer, ...extra].map((o) =>
             fn({ ...o, allow: { bitfield: o.allow }, deny: { bitfield: o.deny } }),
           ),
       },
@@ -229,6 +295,7 @@ function fixture(uid: string) {
   const ctx = {
     cfg: { branding: { serverName: 'Fixture', colors: { cyan: 123, danger: 1 } } },
     client: { user: { id: bot }, guilds: { cache: new Map([[gid, guild]]) } },
+    store: { roleId: (_guild: string, key: string) => roles[key] },
     limiter: { hit: () => ({ ok: true }) },
   } as unknown as AppContext;
   const interaction = {
@@ -269,6 +336,7 @@ function fixture(uid: string) {
     open,
     message,
     dmSend,
+    extra,
     history,
     userSend,
     reviewSend,

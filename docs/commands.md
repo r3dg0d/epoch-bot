@@ -895,6 +895,7 @@ Admin: manage intelligence sources
 |---|---|---|
 | `/staff-applications preview` — Privately preview the recruitment embed | owner | — |
 | `/staff-applications announce` — Post an application button and optionally send one everyone reply | owner | `channel` (channel) — Public announcement destination<br>`review` (channel) — Dedicated private founder review channel<br>`reviewer` (user) — Other founder who can see the review channel<br>`notify?` (true/false) — Reply to the embed once with @everyone (default false) |
+| `/staff-applications access` — Let every founder read the private review channel | owner | `review` (channel) — Private founder review channel<br>`include-trial?` (true/false) — Also let trial co-founders in (default false) |
 
 ## /staff-tools
 
