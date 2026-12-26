@@ -56,9 +56,19 @@ A source with a missing key or integration stays idle, and `/radar-intel sources
      which OpenRouter drops from its list;
    - its identifier carries a date more than 60 days old;
    - it is a bare version (`gpt-6.3`) of which a variant is listed;
+   - it is a labelled build of a named model listed for more than 60 days (`gpt-6-astra-daybreak`);
    - a newer version of the same line has been listed for more than 60 days, or a version two majors newer. Tiers
      (Opus, Haiku, Flash…) and products (image, audio…) are compared separately;
    - the provider's own account named it more than a week ago.
+
+   **Web double-check** (`src/radar/releaseCheck.ts`). Before staff see a card, the name is looked up in the lab's
+   own changelog (OpenAI, Anthropic, Google, xAI), in Hacker News stories that link to a lab's announcement, on X
+   when Xearch is configured, and with the bot's web search when that is Wikipedia or SearXNG (Brave is skipped
+   because it can be metered). A released model is withheld. So is a leak first posted publicly more than 14 days
+   before, unless staff already published a report on it. Cards that pass show a "Release check" field with what
+   was searched. If no source answers, the card is still posted and says so. Misses are looked up again daily while
+   the report is open. Staff can run the same lookup for any name with `/radar-intel check`. "No release found"
+   means these sources do not name it; it is not proof. Only the model name is sent.
 
    Evidence is kept either way, and open reviews close by themselves once their model becomes public. To refresh
    the catalogue: `npm run build && node dist/scripts/radar-known-models.js`, then format and commit it.

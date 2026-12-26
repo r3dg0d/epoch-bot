@@ -9,6 +9,8 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, type Client, type EmbedBu
 import type { AppConfig } from '../../configuration/schema.js';
 import type { ReviewQueue } from '../../moderation/reviewQueue.js';
 import { CID } from '../../components/ids.js';
+import type { ReleaseCheck } from '../known.js';
+import type { ReleaseChecker } from '../releaseCheck.js';
 import { brandEmbed, field, relTime, sanitizeInline, truncate } from '../../services/embeds.js';
 import { confidenceLabel, reliability, type Stage } from './lifecycle.js';
 import type { CodenameRow, EvidenceRow, IntelRepository, PublicationRow } from './repository.js';
@@ -90,6 +92,43 @@ export function codenameEmbed(
           `• ${h.stage} ${relTime(h.at)}${h.note && h.note !== 'first seen' ? ` — ${clean(h.note, 140)}` : ''}`,
       )
       .join('\n'),
+  );
+  return e;
+}
+
+const CHECKS_PER_PASS = 4;
+
+/** What the web double-check found, in one or two lines. */
+export function releaseLine(check: ReleaseCheck): string {
+  const day = (at: number) => new Date(at).toISOString().slice(0, 10);
+  const lines =
+    check.verdict === 'released'
+      ? [
+          `**Already released**${check.releasedAt ? ` (${day(check.releasedAt)})` : ''} · ${link(check.source ?? 'source', check.url ?? '')}`,
+        ]
+      : check.verdict === 'none'
+        ? [`No release found in ${check.checked.join(', ')}.`]
+        : ['Could not be verified: no source answered.'];
+  if (check.firstPublic && check.verdict !== 'released')
+    lines.push(`Earliest public mention found: ${day(check.firstPublic)}`);
+  if (check.failed.length && check.verdict === 'none')
+    lines.push(`Did not answer: ${check.failed.join(', ')}`);
+  return lines.join('\n');
+}
+
+function staffEmbed(
+  cfg: AppConfig,
+  repo: IntelRepository,
+  c: CodenameRow,
+  pub: PublicationRow,
+  checks: Array<ReleaseCheck | null>,
+) {
+  const e = codenameEmbed(cfg, repo, c, `Pending review · INTEL-${c.id} · report ${pub.id}`);
+  const names = repo.checkNames(c.id);
+  field(
+    e,
+    'Release check',
+    checks.flatMap((r, i) => (r ? [`\`${clean(names[i]!, 60)}\`: ${releaseLine(r)}`] : [])).join('\n'),
   );
   return e;
 }
@@ -201,6 +240,8 @@ export class IntelPublisher {
       channel: (guild: string) => string | undefined;
       present?: (guild: string) => boolean;
       reviews?: ReviewQueue;
+      /** Web double-check that a model is not already released, run before staff see a card. */
+      releases?: Pick<ReleaseChecker, 'due' | 'check'>;
       /** The opt-in Radar Discoveries role to ping on publication, when the server has notifications on. */
       role?: (guild: string) => string | undefined;
     },
@@ -230,35 +271,6 @@ export class IntelPublisher {
 
   private async pass() {
     if (!this.cfg.radar.enabled || !this.cfg.radar.intel.enabled) return;
-    this.repo.withdrawSettled();
-    for (const pub of this.repo.unannounced(10)) {
-      if (this.opts.present && !this.opts.present(pub.guild_id)) continue;
-      const c = this.repo.codename(pub.codename_id);
-      if (!c || !this.repo.claimStaff(pub.id)) continue;
-      const queueId =
-        this.opts.reviews?.add(
-          pub.guild_id,
-          'radar-intel',
-          `intel/${pub.id}`,
-          `Radar Intel: ${c.canonical} is now ${pub.stage} (${pub.score}/100). Approve to publish a community report.`,
-          { publication: pub.id, codename: c.id },
-        ) ?? null;
-      const channel = this.opts.staffChannel(pub.guild_id);
-      try {
-        const id = channel
-          ? await this.delivery.staff(
-              pub.guild_id,
-              channel,
-              codenameEmbed(this.cfg, this.repo, c, `Pending review · INTEL-${c.id} · report ${pub.id}`),
-              pub,
-            )
-          : 'no-staff-channel';
-        this.repo.setStaffMessage(pub.id, id, queueId);
-      } catch {
-        // Keep the review queue entry; staff can still decide with /review or /radar-intel review.
-        this.repo.setStaffMessage(pub.id, 'unsent', queueId);
-      }
-    }
     for (const pub of this.repo.publications('approved', 10)) {
       if (this.opts.present && !this.opts.present(pub.guild_id)) continue;
       if (!this.repo.claimPublish(pub.id)) continue;
@@ -280,6 +292,43 @@ export class IntelPublisher {
         this.repo.markSent(pub.id, id, true);
       } catch {
         this.repo.markSent(pub.id, null, false);
+      }
+    }
+    this.repo.withdrawSettled();
+    const checker = this.opts.releases;
+    if (checker) {
+      // A few lookups per pass; anything not looked up yet waits for the next one.
+      const due = this.repo.namesToCheck().filter((n) => checker.due(n));
+      for (const name of due.slice(0, CHECKS_PER_PASS)) await checker.check(name);
+      if (due.length) this.repo.withdrawSettled();
+    }
+    for (const pub of this.repo.unannounced(10)) {
+      if (this.opts.present && !this.opts.present(pub.guild_id)) continue;
+      const c = this.repo.codename(pub.codename_id);
+      const checks = checker && c ? this.repo.releaseChecks(c.id) : [];
+      if (!c || checks.includes(null) || !this.repo.claimStaff(pub.id)) continue;
+      const queueId =
+        this.opts.reviews?.add(
+          pub.guild_id,
+          'radar-intel',
+          `intel/${pub.id}`,
+          `Radar Intel: ${c.canonical} is now ${pub.stage} (${pub.score}/100). Approve to publish a community report.`,
+          { publication: pub.id, codename: c.id },
+        ) ?? null;
+      const channel = this.opts.staffChannel(pub.guild_id);
+      try {
+        const id = channel
+          ? await this.delivery.staff(
+              pub.guild_id,
+              channel,
+              staffEmbed(this.cfg, this.repo, c, pub, checks),
+              pub,
+            )
+          : 'no-staff-channel';
+        this.repo.setStaffMessage(pub.id, id, queueId);
+      } catch {
+        // Keep the review queue entry; staff can still decide with /review or /radar-intel review.
+        this.repo.setStaffMessage(pub.id, 'unsent', queueId);
       }
     }
   }

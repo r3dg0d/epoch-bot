@@ -121,6 +121,7 @@ export const COMMAND_LEVELS: Record<string, Level> = {
   'radar.interpret': 'moderator',
   'radar-intel': 'member',
   'radar-intel.review': 'moderator',
+  'radar-intel.check': 'moderator',
   'radar-intel.add-researcher': 'admin',
   'radar-intel.researcher-status': 'admin',
   'radar-intel.alias': 'moderator',

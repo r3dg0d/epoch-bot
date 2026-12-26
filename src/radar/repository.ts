@@ -669,7 +669,7 @@ export class RadarRepository {
   /** Why a detection names a model that is already public. Official release events are never filtered. */
   private knownReason(card: RadarCard, known = KnownModels.load(this.db)): string | null {
     if (card.status === 'released' || card.status === 'officially-announced') return null;
-    return known.reason(card.identifier, this.clock());
+    return known.releasedReason(card.identifier, this.clock());
   }
 
   /** Close open reviews of models that are, or have since become, public. Returns how many were closed. */

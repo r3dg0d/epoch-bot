@@ -28,6 +28,12 @@ describe('already public models', () => {
       expect(k.reason(id, now), id).toMatch(/public model list/);
     expect(k.reason('gpt-7-comet', now)).toBeNull();
   });
+  it('knows labelled builds of a named model, but not its new tiers', () => {
+    const k = known({ 'gpt-7-astra': 90, 'gemini-7-flash': 90 });
+    expect(k.reason('gpt-7-astra-daybreak', now)).toMatch(/public for months/);
+    for (const id of ['gpt-7-astra-mini', 'gemini-7-flash-lite']) expect(k.reason(id, now), id).toBeNull();
+    expect(known({ 'gpt-7-astra': 30 }).reason('gpt-7-astra-daybreak', now)).toBeNull();
+  });
   it('uses the date in an identifier', () => {
     expect(known({}).reason('gpt-4.5-preview-2025-02-27', now)).toMatch(/dated 2025-02-27/);
     expect(known({}).reason('claude-zeta-9-20270120', now)).toBeNull();

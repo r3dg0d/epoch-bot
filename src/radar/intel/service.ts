@@ -13,6 +13,7 @@ import { robotsAllows } from '../../research/sources/web.js';
 import { WorkDrain } from '../../services/drain.js';
 import type { Scheduler } from '../../services/scheduler.js';
 import { extractMentions, canonicalId, fixOcrIdentifier, type Mention } from './extract.js';
+import { ReleaseChecker } from '../releaseCheck.js';
 import { FETCHERS } from './fetchers.js';
 import { reportable, STAGE_ORDER, STALE_AFTER_MS, type Stage } from './lifecycle.js';
 import type { Ocr } from './ocr.js';
@@ -62,6 +63,8 @@ export class IntelService {
   private readonly robotsCache = new Map<string, { at: number; text: string }>();
   private readonly drain = new WorkDrain();
   private readonly controller = new AbortController();
+  /** Looks names up on the public web before staff see them. */
+  readonly releases: ReleaseChecker;
   private running = false;
   private lastRadarEvent = 0;
   private deliver?: () => Promise<void>;
@@ -74,6 +77,23 @@ export class IntelService {
     private readonly clock: () => number = Date.now,
   ) {
     this.repo = new IntelRepository(db, clock);
+    const xearch = deps.xearch;
+    this.releases = new ReleaseChecker(
+      db,
+      {
+        http: (url, opts) =>
+          deps.http(url, {
+            userAgent: cfg.http.userAgent,
+            timeoutMs: cfg.http.timeoutMs,
+            allowPrivate: false,
+            ...opts,
+          }),
+        robots: (url) => this.robots(url),
+        ...(xearch ? { x: (q: string) => xearch.search(q, { background: true, limit: 30 }) } : {}),
+        web: cfg.si.webSearch,
+      },
+      clock,
+    );
     this.fetchers = deps.fetchers ?? FETCHERS;
     this.env = deps.env ?? process.env;
     const sources = deps.sources ?? INTEL_SOURCES;

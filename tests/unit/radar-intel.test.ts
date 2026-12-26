@@ -13,6 +13,7 @@ import {
 import { FETCHERS, parseIntelFeed } from '../../src/radar/intel/fetchers.js';
 import { assess, reliability, reportable, type Evidence } from '../../src/radar/intel/lifecycle.js';
 import { allowed, PERMISSIONS, TECHNIQUES } from '../../src/radar/intel/permissions.js';
+import { readCheck, storeCheck, type ReleaseCheck } from '../../src/radar/known.js';
 import { IntelPublisher, type IntelDelivery } from '../../src/radar/intel/publish.js';
 import {
   contentHash,
@@ -512,6 +513,7 @@ describe('/radar-intel command', () => {
     expect(cmd.data.options!.length).toBeLessThanOrEqual(25);
     expect(requiredLevel('radar-intel', 'latest')).toBe('member');
     expect(requiredLevel('radar-intel', 'debunk')).toBe('moderator');
+    expect(requiredLevel('radar-intel', 'check')).toBe('moderator');
     expect(requiredLevel('radar-intel', 'add-researcher')).toBe('admin');
   });
 });
@@ -814,6 +816,55 @@ describe('Radar Intel service', () => {
     feeds.tc = [post('new', 'OpenAI preps GPT-6.3 Astra', { url: 'https://www.testingcatalog.com/astra/' })];
     await tick();
     expect(service.repo.publications('pending')).toHaveLength(1);
+  });
+
+  it('looks names up before staff see them, withholds released and old leaks, and shows the result', async () => {
+    const answer = (extra: Partial<ReleaseCheck>): ReleaseCheck => ({
+      at: now,
+      verdict: 'none',
+      releasedAt: null,
+      firstPublic: null,
+      source: null,
+      url: null,
+      checked: ['Hacker News', 'X'],
+      failed: [],
+      ...extra,
+    });
+    const answers: Record<string, Partial<ReleaseCheck>> = {
+      'gpt-6.4-orbit': { verdict: 'released', source: 'the lab’s announcement', url: 'https://openai.com/x' },
+      'claude-opus-5.9': { firstPublic: now - 40 * 86_400_000 },
+      'grok-7': { firstPublic: now - 86_400_000 },
+    };
+    feeds.tc = Object.keys(answers).map((id) =>
+      post(id, `Spotted ${id} in testing`, { url: `https://www.testingcatalog.com/${id}/` }),
+    );
+    await tick();
+    expect(service.repo.publications('pending')).toHaveLength(3);
+    const staff = vi.fn<IntelDelivery['staff']>(() => Promise.resolve('m'));
+    const check = vi.fn((name: string) => {
+      const result = answer(answers[name] ?? {});
+      storeCheck(db, name, result);
+      return Promise.resolve(result);
+    });
+    const publisher = new IntelPublisher(
+      appConfigSchema.parse({ discord: {}, radar: { enabled: true } }),
+      service.repo,
+      { staff, publish: vi.fn<IntelDelivery['publish']>(() => Promise.resolve('m')) },
+      {
+        staffChannel: () => 'c-review',
+        channel: () => 'c-radar',
+        releases: { due: (n) => !readCheck(db, n), check },
+      },
+    );
+    await publisher.tick();
+    expect(check.mock.calls.map(([n]) => n).sort()).toEqual(Object.keys(answers).sort());
+    expect(staff).toHaveBeenCalledTimes(1);
+    const field = staff.mock.calls[0]![2].toJSON().fields!.find((f) => f.name === 'Release check')!;
+    expect(field.value).toContain('`grok-7`: No release found in Hacker News, X.');
+    expect(field.value).toContain('Earliest public mention found');
+    expect(service.repo.publications('rejected')).toHaveLength(2);
+    await publisher.tick();
+    expect(check).toHaveBeenCalledTimes(3);
   });
 
   const at = (when: number) => {

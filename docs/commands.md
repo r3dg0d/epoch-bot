@@ -666,6 +666,7 @@ Radar Intel: researcher findings, codenames and their lifecycle
 | `/radar-intel researchers` — Tracked researchers and reliability | member | `status?` (text: active \| candidate \| retired) — Filter |
 | `/radar-intel sources` — Monitored sources and their health | member | `page?` (integer) — Page |
 | `/radar-intel permissions` — Per-provider, per-technique permissions registry | member | — |
+| `/radar-intel check` — Look up on the web whether a model is already released (staff) | moderator | `codename` (text) — Any model name, tracked or not |
 | `/radar-intel review` — Pending community reports (staff) | moderator | — |
 | `/radar-intel add-researcher` — Track a researcher (staff) | admin | `id` (text) — Short id, e.g. an X handle<br>`name` (text) — Display name<br>`url` (text) — Profile or site URL (https)<br>`x-handle?` (text) — Follow this X account |
 | `/radar-intel researcher-status` — Activate, demote or retire a researcher (staff) | admin | `researcher` (text) — Researcher<br>`status` (text: active \| candidate \| retired) — New status |

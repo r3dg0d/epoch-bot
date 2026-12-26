@@ -523,6 +523,7 @@ async function main() {
       channel: (guild) => radar.repo.guild(guild)?.channel_id ?? store.channelId(guild, 'ai-radar'),
       present: (guild) => client.guilds.cache.has(guild),
       reviews: ctx.reviews,
+      releases: radarIntel.releases,
       // Same opt-in role and server switch as Radar's own discoveries (/radar configure notifications).
       role: (guild) =>
         radar.repo.guild(guild)?.notifications ? store.roleId(guild, 'notify-radar') : undefined,
