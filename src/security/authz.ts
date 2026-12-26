@@ -88,6 +88,11 @@ export function canModerate(
 /** Minimum level per command (server-side source of truth; Discord default permissions are only a UI hint). */
 export const COMMAND_LEVELS: Record<string, Level> = {
   setup: 'admin',
+  'horizon.pause': 'admin',
+  'horizon.resume': 'admin',
+  'horizon.exclude-entry': 'admin',
+  'horizon.exclude-voter': 'admin',
+  'horizon.assess': 'admin',
   'staff-applications': 'owner',
   'member-welcomes': 'owner',
   radar: 'admin',

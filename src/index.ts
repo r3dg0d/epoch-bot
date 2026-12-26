@@ -64,6 +64,8 @@ import { postWeekly, revealDueWeekly } from './explore/weekly.js';
 import { KnowledgeBase } from './intelligence/knowledge.js';
 import { postStaffSummary } from './moderation/staffSummary.js';
 import { syncScheduledEvents } from './features/scheduledEvents.js';
+import { tickHorizon } from './horizon/service.js';
+import { revealHorizon } from './horizon/infrastructure.js';
 
 async function main() {
   let cfg;
@@ -403,6 +405,7 @@ async function main() {
   scheduler.register('explore:reveal', async (_guildId, at) => {
     await revealDueWeekly(ctx, at);
   });
+  scheduler.register('horizon:tick', async () => tickHorizon(ctx, Date.now(), revealHorizon), true);
   scheduler.register('events:sync', async (_guildId, at) => {
     for (const g of client.guilds.cache.values())
       await syncScheduledEvents(ctx, g.id, at).catch((err: unknown) =>
@@ -449,6 +452,7 @@ async function main() {
     scheduler.ensure('global', 'explore:weekly', '0 16 * * 1', 'UTC');
     scheduler.ensure('global', 'explore:reveal', '5 * * * *', 'UTC');
     scheduler.ensure('global', 'moderation:staff-summary', '0 15 * * 1', 'UTC');
+    scheduler.ensure('global', 'horizon:tick', '* * * * *', 'America/Los_Angeles');
     scheduler.ensure('global', 'events:sync', '*/15 * * * *', 'UTC');
     scheduler.ensure('global', 'reddit:inbox', '* * * * *', 'UTC');
     for (const g of c.guilds.cache.values()) {

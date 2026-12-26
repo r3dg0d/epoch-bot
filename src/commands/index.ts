@@ -1,3 +1,4 @@
+import { horizonCommand } from './horizon.js';
 import { memberWelcomesCommand } from './memberWelcomes.js';
 import { staffApplicationsCommand } from './staffApplications.js';
 import { radarCommand } from './radar.js';
@@ -36,6 +37,7 @@ import { verificationCommand, verifyCommand } from './verification.js';
 
 export const COMMANDS: Command[] = [
   setupCommand,
+  horizonCommand,
   staffApplicationsCommand,
   memberWelcomesCommand,
   radarCommand,
