@@ -1,3 +1,5 @@
+import { hidden } from '../horizon/infrastructure.js';
+import { HORIZON_CATEGORY } from '../horizon/model.js';
 import { emojiResolver } from '../emojis/registry.js';
 import type { Guild, GuildMember } from 'discord.js';
 import { CID } from '../components/ids.js';
@@ -21,7 +23,13 @@ import {
   detentionForCase,
   releaseMember,
 } from './detention.js';
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits as P } from 'discord.js';
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  ChannelType,
+  PermissionFlagsBits as P,
+} from 'discord.js';
 import { field } from '../services/embeds.js';
 import { logTo, ok, warn } from '../commands/util.js';
 
@@ -307,6 +315,16 @@ export async function lockableChannels(ctx: AppContext, guild: Guild): Promise<L
     if (!access || !['community', 'voice', 'feed'].includes(access)) continue;
     const ch = await guild.channels.fetch(rec.discordId).catch(() => null);
     if (!ch) continue;
+    const k = kindOf(ch);
+    out.push({ id: ch.id, kind: k === 'category' ? 'other' : k, overwrites: overwritesOf(ch) });
+  }
+  // The Horizon lanes where members can write are not provisioned resources, but a raid reaches them too.
+  // While staged they are left alone: lifting a lockdown must never restore pre-announcement hiding.
+  const me = guild.client.user.id;
+  for (const ch of guild.channels.cache.values()) {
+    if (ch.type !== ChannelType.GuildText && ch.type !== ChannelType.GuildForum) continue;
+    if (!['horizon-discussion', 'research-submissions'].includes(ch.name)) continue;
+    if (ch.parent?.name !== HORIZON_CATEGORY || hidden(ch, guild.id, me)) continue;
     const k = kindOf(ch);
     out.push({ id: ch.id, kind: k === 'category' ? 'other' : k, overwrites: overwritesOf(ch) });
   }

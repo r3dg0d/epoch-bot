@@ -31,6 +31,7 @@ import type { AppContext } from '../context.js';
 import { describeFinding } from '../moderation/antispam.js';
 import { recordCase, reviewButtons } from '../moderation/actions.js';
 import { atLeast, canUseLimitedModeration, requiredLevel } from '../security/authz.js';
+import { HORIZON_CATEGORY } from '../horizon/model.js';
 import type { WorkDrain } from '../services/drain.js';
 import { field, relTime, sanitizeInline, truncate } from '../services/embeds.js';
 
@@ -421,6 +422,7 @@ async function onMessage(ctx: AppContext, m: Message) {
 async function onChannelCreate(ctx: AppContext, c: NonThreadGuildBasedChannel) {
   if (!c.isTextBased() || !ctx.settings.intelligenceEnabled(c.guildId)) return;
   if (ctx.store.keyFor(c.guildId, c.id)) return; // created by EPOCH provisioning
+  if (c.parent?.name === HORIZON_CATEGORY) return; // staged privately before its announcement
   const suggested = ctx.intelligence.suggestForChannel(c.guildId, c.id, c.name);
   if (!suggested) return;
   const reviewId = ctx.reviews.add(

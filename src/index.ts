@@ -64,6 +64,10 @@ import { postWeekly, revealDueWeekly } from './explore/weekly.js';
 import { KnowledgeBase } from './intelligence/knowledge.js';
 import { postStaffSummary } from './moderation/staffSummary.js';
 import { syncScheduledEvents } from './features/scheduledEvents.js';
+import { HORIZON_SCHEDULES, HORIZON_TZ } from './horizon/model.js';
+import { HorizonRunner } from './horizon/service.js';
+import { ensureLaunchEvent, revealHorizon } from './horizon/infrastructure.js';
+import { scheduleRefresh } from './initialization/auto.js';
 
 async function main() {
   let cfg;
@@ -403,6 +407,29 @@ async function main() {
   scheduler.register('explore:reveal', async (_guildId, at) => {
     await revealDueWeekly(ctx, at);
   });
+  const syncCommands = async (): Promise<number> => {
+    const body = commandPayload();
+    const route = cfg.discord.guildId
+      ? Routes.applicationGuildCommands(creds.clientId, cfg.discord.guildId)
+      : Routes.applicationCommands(creds.clientId);
+    await client.rest.put(route, { body });
+    return body.length;
+  };
+
+  const horizon = new HorizonRunner(ctx, {
+    reveal: async (guild, year, now) => {
+      await revealHorizon(guild, year, now, store.channelId(guild.id, 'general'));
+      // The public server guide leaves hidden channels out, so it needs a refresh once they open.
+      scheduleRefresh(ctx, guild, ['server-guide'], 'Horizon Challenge revealed', 60_000, work);
+    },
+    launchEvent: async (guild, year, now) => {
+      const event = await ensureLaunchEvent(guild, year, now);
+      if (!event.cover) log.warn({ guildId: guild.id, year }, 'Horizon launch event has no cover image');
+      return event.id;
+    },
+    syncCommands,
+  });
+  for (const { name } of HORIZON_SCHEDULES) scheduler.register(name, () => horizon.tick(), true);
   scheduler.register('events:sync', async (_guildId, at) => {
     for (const g of client.guilds.cache.values())
       await syncScheduledEvents(ctx, g.id, at).catch((err: unknown) =>
@@ -449,6 +476,7 @@ async function main() {
     scheduler.ensure('global', 'explore:weekly', '0 16 * * 1', 'UTC');
     scheduler.ensure('global', 'explore:reveal', '5 * * * *', 'UTC');
     scheduler.ensure('global', 'moderation:staff-summary', '0 15 * * 1', 'UTC');
+    for (const s of HORIZON_SCHEDULES) scheduler.ensure('global', s.name, s.cron, HORIZON_TZ);
     scheduler.ensure('global', 'events:sync', '*/15 * * * *', 'UTC');
     scheduler.ensure('global', 'reddit:inbox', '* * * * *', 'UTC');
     for (const g of c.guilds.cache.values()) {
@@ -481,16 +509,9 @@ async function main() {
       }
     }
     if (process.env.EPOCH_SYNC_COMMANDS !== 'false') {
-      const rest = client.rest;
-      const body = commandPayload();
       try {
-        if (cfg.discord.guildId)
-          await rest.put(Routes.applicationGuildCommands(creds.clientId, cfg.discord.guildId), { body });
-        else await rest.put(Routes.applicationCommands(creds.clientId), { body });
-        log.info(
-          { count: body.length, scope: cfg.discord.guildId ? 'guild' : 'global' },
-          'slash commands synchronised',
-        );
+        const count = await syncCommands();
+        log.info({ count, scope: cfg.discord.guildId ? 'guild' : 'global' }, 'slash commands synchronised');
       } catch (err) {
         log.error({ err }, 'failed to synchronise slash commands');
       }
@@ -502,12 +523,18 @@ async function main() {
       channel: (guild) => radar.repo.guild(guild)?.channel_id ?? store.channelId(guild, 'ai-radar'),
       present: (guild) => client.guilds.cache.has(guild),
       reviews: ctx.reviews,
+      releases: radarIntel.releases,
       // Same opt-in role and server switch as Radar's own discoveries (/radar configure notifications).
       role: (guild) =>
         radar.repo.guild(guild)?.notifications ? store.roleId(guild, 'notify-radar') : undefined,
     });
     radarIntel.register(scheduler, () => intelPublisher.tick());
     scheduler.start();
+    // Catch up at once after a restart instead of waiting for the next Horizon run.
+    work.run(
+      () => horizon.tick(),
+      (err) => log.warn({ err }, 'Horizon catch-up failed'),
+    );
     radar.kick();
     if (cfg.intelligence.enabled) intelligence.start();
     if (process.env.HEARTBEAT_FILE)

@@ -1,6 +1,7 @@
 import type { Database } from '../../database/db.js';
 import { parseJson } from '../../database/db.js';
-import { codenameSegment, type MentionKind } from './extract.js';
+import { KnownModels, OFFICIAL_ACCOUNTS, OLD_LEAK_MS, readCheck, type ReleaseCheck } from '../known.js';
+import { canonicalId, codenameSegment, labOf, normalizeName, type MentionKind } from './extract.js';
 import { assess, reliability, type Assessment, type Evidence, type Stage } from './lifecycle.js';
 import type { PriorItem } from './repost.js';
 import type { IntelSourceDef, ResearcherSeed, Signal, SourceClass } from './types.js';
@@ -703,6 +704,96 @@ export class IntelRepository {
     this.db.run('UPDATE intel_codenames SET credited = ? WHERE id = ?', [target, c.id]);
   }
 
+  /**
+   * Why a tracked model is not news, or null: it is already public, its name was misread, or the
+   * provider's own account named it more than a week ago. Rows keep their evidence either way.
+   */
+  alreadyPublic(codenameId: number, known = KnownModels.load(this.db)): string | null {
+    const c = this.codename(codenameId);
+    if (!c) return null;
+    const now = this.clock();
+    if (c.kind === 'model' && canonicalId(c.canonical) !== c.canonical)
+      return `misread name of ${canonicalId(c.canonical)}`;
+    for (const name of [c.official_name, c.kind === 'model' ? c.canonical : null]) {
+      const why = name ? known.reason(name, now) : null;
+      if (why) return why;
+    }
+    for (const name of this.checkNames(codenameId)) {
+      const check = readCheck(this.db, name);
+      if (!check) continue;
+      // A fresh announcement is news for a week; a rumour about something released is not news at all.
+      if (
+        check.verdict === 'released' &&
+        (c.stage !== 'announced' || (check.releasedAt !== null && now - check.releasedAt > 7 * 86_400_000))
+      )
+        return `already released according to ${check.source ?? 'a public source'}`;
+      if (
+        check.firstPublic !== null &&
+        c.stage !== 'announced' &&
+        (this.firstProposed(codenameId) ?? now) - check.firstPublic > OLD_LEAK_MS &&
+        !this.reportedBefore(codenameId)
+      )
+        return `publicly known since ${new Date(check.firstPublic).toISOString().slice(0, 10)}`;
+    }
+    const official = this.evidenceRows(codenameId, 400).find(
+      (r) =>
+        r.researcher !== null &&
+        OFFICIAL_ACCOUNTS.has(r.researcher) &&
+        now - (r.published_at ?? r.fetched_at) > 7 * 86_400_000,
+    );
+    return official ? `${official.researcher_name ?? official.researcher} already announced it` : null;
+  }
+
+  /** Names worth looking up for a codename: its own, its official name and model ids that embed it. */
+  checkNames(codenameId: number): string[] {
+    const c = this.codename(codenameId);
+    if (!c) return [];
+    const ids = this.aliases(codenameId).filter((a) => a.includes('-') && a.includes(c.canonical));
+    const names = [c.canonical, c.official_name, ...ids].flatMap((n) =>
+      n ? [canonicalId(normalizeName(n))] : [],
+    );
+    return [...new Set(names)].slice(0, 3);
+  }
+
+  /** Stored web double-checks for a codename; null for names that have not been looked up yet. */
+  releaseChecks(codenameId: number): Array<ReleaseCheck | null> {
+    return this.checkNames(codenameId).map((n) => readCheck(this.db, n));
+  }
+
+  private firstProposed(codenameId: number): number | null {
+    return (
+      this.db.get<{ at: number | null }>(
+        "SELECT MIN(created_at) AS at FROM intel_publications WHERE codename_id = ? AND state = 'pending'",
+        [codenameId],
+      )?.at ?? null
+    );
+  }
+
+  /** Staff already published a report on it, so later stages are updates to a story members follow. */
+  private reportedBefore(codenameId: number): boolean {
+    return !!this.db.get(
+      "SELECT id FROM intel_publications WHERE codename_id = ? AND state IN ('approved', 'sent') LIMIT 1",
+      [codenameId],
+    );
+  }
+
+  /** Names behind open reviews in Radar Intel and Radar, newest first. */
+  namesToCheck(): string[] {
+    const intel = this.db
+      .all<{ codename_id: number }>(
+        "SELECT DISTINCT codename_id FROM intel_publications WHERE state = 'pending' ORDER BY id DESC LIMIT 50",
+      )
+      .flatMap((r) => this.checkNames(r.codename_id));
+    const radar = this.db
+      .all<{ identifier: string }>(
+        `SELECT DISTINCT e.identifier FROM radar_reviews v JOIN radar_events e ON e.id = v.event_id
+         WHERE v.decision IS NULL ORDER BY e.id DESC LIMIT 50`,
+      )
+      .map((r) => r.identifier.toLowerCase())
+      .filter((id) => labOf(id) !== null && /^[a-z0-9.-]{4,60}$/.test(id) && /\d/.test(id));
+    return [...new Set([...intel, ...radar])];
+  }
+
   /** Codenames whose last evidence is old enough to go stale. */
   staleCandidates(beforeMs: number): number[] {
     return this.db
@@ -714,12 +805,19 @@ export class IntelRepository {
   }
 
   latest(limit = 10, offset = 0, includeReleased = false): CodenameRow[] {
-    return this.db.all<CodenameRow>(
+    const rows = this.db.all<CodenameRow>(
       `SELECT * FROM intel_codenames WHERE ${includeReleased ? '1' : "stage NOT IN ('released')"}
        AND (score >= 30 OR kind = 'codename')
-       ORDER BY stage_changed DESC, id DESC LIMIT ? OFFSET ?`,
-      [limit, offset],
+       ORDER BY stage_changed DESC, id DESC LIMIT 1000`,
     );
+    if (includeReleased) return rows.slice(offset, offset + limit);
+    const known = KnownModels.load(this.db);
+    const out: CodenameRow[] = [];
+    for (const row of rows) {
+      if (out.length >= offset + limit) break;
+      if (!this.alreadyPublic(row.id, known)) out.push(row);
+    }
+    return out.slice(offset);
   }
 
   // ── Community reports ─────────────────────────────────────────────────────────────────────
@@ -785,11 +883,16 @@ export class IntelRepository {
     );
   }
 
-  /** Close pending reports for codenames that were released, went stale or were debunked meanwhile. */
+  /** Close pending reports for codenames that were released, went stale, were debunked or are not news. */
   withdrawSettled(): number {
-    const rows = this.db.all<{ id: number; queue_id: number | null }>(
-      `SELECT p.id, p.queue_id FROM intel_publications p JOIN intel_codenames c ON c.id = p.codename_id
-       WHERE p.state = 'pending' AND c.stage IN ('released', 'stale', 'debunked')`,
+    const pending = this.db.all<{ id: number; queue_id: number | null; codename_id: number; stage: Stage }>(
+      `SELECT p.id, p.queue_id, p.codename_id, c.stage FROM intel_publications p
+       JOIN intel_codenames c ON c.id = p.codename_id WHERE p.state = 'pending'`,
+    );
+    if (!pending.length) return 0;
+    const known = KnownModels.load(this.db);
+    const rows = pending.filter(
+      (r) => ['released', 'stale', 'debunked'].includes(r.stage) || this.alreadyPublic(r.codename_id, known),
     );
     for (const r of rows) {
       this.db.run(

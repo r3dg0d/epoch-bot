@@ -159,6 +159,32 @@ describe('Radar end-to-end with offline public-source fixtures', () => {
     }
   });
 
+  it('never queues a re-added old model, and closes a review once its model is public', async () => {
+    await service.tick();
+    add(
+      '1.1.0',
+      `${novel}\nconst old = {"gpt-4o-realtime-preview-2024-10-01": { contextWindow: 9 }};\nconst modelId2 = "gpt-4o-realtime-preview-2024-10-01";`,
+    );
+    await poll();
+    const ids = () => service.repo.list('guild-one', 'pending', 1).map((c) => c.identifier);
+    const detected = db.all<{ identifier: string }>('SELECT DISTINCT identifier FROM radar_events');
+    expect(detected.map((e) => e.identifier)).toContain('gpt-4o-realtime-preview-2024-10-01');
+    expect(new Set(ids())).toEqual(new Set([model]));
+
+    // A model list now shows it: the open reviews are no longer about a discovery.
+    db.exec(`INSERT INTO intel_sources(id,kind,class,name,technique,signal,interval_ms,updated_at)
+      VALUES('or','openrouter-models','primary','OpenRouter','public-api','listed',1,1);
+      INSERT INTO intel_items(id,source,external_id,url,excerpt,fetched_at,content_hash)
+      VALUES(1,'or','x','https://openrouter.ai/x','x',${now},'h');
+      INSERT INTO intel_mentions(item_id,identifier,kind,via,context) VALUES(1,'${model}','model','structured','x');`);
+    await poll();
+    expect(ids()).toEqual([]);
+    expect(db.get("SELECT count(*) AS n FROM review_queue WHERE status = 'open'")).toEqual({ n: 0 });
+    expect(db.get('SELECT reason FROM radar_reviews LIMIT 1')).toEqual({
+      reason: expect.stringMatching(/^Not new: .+ is already on a public model list$/) as string,
+    });
+  });
+
   it('reconciles explicit confirmation and invalidates approval of an unsent previous revision', async () => {
     await service.tick();
     add('1.1.0', novel);

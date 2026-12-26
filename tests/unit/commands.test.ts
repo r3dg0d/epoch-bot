@@ -15,6 +15,9 @@ import { registerEvents } from '../../src/events/handlers.js';
 import { WorkDrain } from '../../src/services/drain.js';
 import { nullLogger } from '../../src/services/logger.js';
 import { commandPayload } from '../../src/commands/index.js';
+
+// Includes /horizon, which is withheld from Discord until the first teaser.
+const AFTER_TEASER = Date.UTC(2027, 0, 2);
 import { handleModal } from '../../src/components/router.js';
 import { EngagementService } from '../../src/engagement/service.js';
 import { parseCustomId } from '../../src/components/ids.js';
@@ -34,11 +37,11 @@ import type { EmbedBuilder, ActionRowBuilder } from 'discord.js';
 // Validates command definitions against Discord's documented limits — no Discord connection.
 
 describe('slash command definitions', () => {
-  const cmds = commandPayload().filter((c) => 'description' in c);
+  const cmds = commandPayload(AFTER_TEASER).filter((c) => 'description' in c);
   it('registers each right-click command once and stays within Discord’s five per type', () => {
-    const menu = commandPayload().filter((c) => c.type === ApplicationCommandType.Message);
+    const menu = commandPayload(AFTER_TEASER).filter((c) => c.type === ApplicationCommandType.Message);
     expect(menu.map((c) => c.name)).toEqual(['Remind me', 'Check this claim', 'Save to library']);
-    const user = commandPayload().filter((c) => c.type === ApplicationCommandType.User);
+    const user = commandPayload(AFTER_TEASER).filter((c) => c.type === ApplicationCommandType.User);
     expect(user.map((c) => c.name)).toEqual(['Shared interests']);
     expect(menu.length).toBeLessThanOrEqual(5);
     expect(user.length).toBeLessThanOrEqual(5);

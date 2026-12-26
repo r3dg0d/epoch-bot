@@ -1,3 +1,4 @@
+import { handleHorizonButton, handleHorizonModal, handleHorizonSelect } from '../horizon/submission.js';
 import { startStaffApplication } from '../commands/staffApplications.js';
 import { radarButton } from '../commands/radar.js';
 import { decideIntelReport, intelButton } from '../commands/radarIntel.js';
@@ -75,6 +76,7 @@ export async function handleButton(ctx: AppContext, i: ButtonInteraction<'cached
   const p = parseCustomId(i.customId);
   if (!p) return replyError(ctx, i, 'Unknown control.');
   if (p.ns === 'staffapply') return startStaffApplication(ctx, i, p);
+  if (p.ns === 'horizon') return handleHorizonButton(ctx, i, p);
   if (p.ns === 'radar') return radarButton(ctx, i, p.action, intArg(p, 0));
   if (p.ns === 'intel') return intelButton(ctx, i, p.action, intArg(p, 0));
   if (p.ns === 'explore') return handleExploreButton(ctx, i, p);
@@ -500,6 +502,7 @@ async function handleEin(ctx: AppContext, i: ButtonInteraction<'cached'>, action
 
 export async function handleSelect(ctx: AppContext, i: StringSelectMenuInteraction<'cached'>) {
   const control = parseCustomId(i.customId);
+  if (control?.ns === 'horizon') return handleHorizonSelect(ctx, i);
   if (control?.ns === 'explore') return handleExploreSelect(ctx, i, control);
   if (control?.ns === 'search' && control.action === 'save') return handleSearchSave(ctx, i, control);
   if (
@@ -541,6 +544,7 @@ export async function handleModal(ctx: AppContext, i: ModalSubmitInteraction<'ca
   const p = parseCustomId(i.customId);
   if (!p) return replyError(ctx, i, 'Unknown form.');
   if (p.ns === 'reminder') return saveReminder(ctx, i, p);
+  if (p.ns === 'horizon') return handleHorizonModal(ctx, i, p);
   if (['forecastx', 'proposal', 'predict'].includes(p.ns) && !featureEnabled(ctx.db, i.guildId, 'forecasts'))
     return replyError(ctx, i, 'Forecasts are paused in this server.');
   if (p.ns === 'ein' && !featureEnabled(ctx.db, i.guildId, 'research'))

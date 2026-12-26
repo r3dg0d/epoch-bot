@@ -6,8 +6,10 @@ import {
 } from 'discord.js';
 import type { AppContext } from '../context.js';
 import { confidenceLabel } from '../radar/intel/lifecycle.js';
+import { KnownModels } from '../radar/known.js';
+import { normalizeName } from '../radar/intel/extract.js';
 import { PERMISSIONS } from '../radar/intel/permissions.js';
-import { codenameEmbed, researcherLine } from '../radar/intel/publish.js';
+import { codenameEmbed, releaseLine, researcherLine } from '../radar/intel/publish.js';
 import { atLeast } from '../security/authz.js';
 import { relTime, sanitizeInline, truncate } from '../services/embeds.js';
 import type { Command } from './types.js';
@@ -71,6 +73,19 @@ const data = new SlashCommandBuilder()
   .addSubcommand((s) => page(s.setName('sources').setDescription('Monitored sources and their health')))
   .addSubcommand((s) =>
     s.setName('permissions').setDescription('Per-provider, per-technique permissions registry'),
+  )
+  .addSubcommand((s) =>
+    s
+      .setName('check')
+      .setDescription('Look up on the web whether a model is already released (staff)')
+      .addStringOption((o) =>
+        o
+          .setName('codename')
+          .setDescription('Any model name, tracked or not')
+          .setAutocomplete(true)
+          .setRequired(true)
+          .setMaxLength(80),
+      ),
   )
   .addSubcommand((s) => s.setName('review').setDescription('Pending community reports (staff)'))
   .addSubcommand((s) =>
@@ -184,6 +199,21 @@ export const radarIntelCommand: Command = {
         const c = find();
         if (!c) return replyError(ctx, i, 'No tracked model or codename matches that name.');
         return reply(i, codenameEmbed(ctx.cfg, repo, c));
+      }
+      case 'check': {
+        const name = normalizeName(i.options.getString('codename', true));
+        if (!/^[a-z0-9][a-z0-9.-]{2,59}$/.test(name)) return replyError(ctx, i, 'Enter a model name or id.');
+        const known = KnownModels.load(repo.db).reason(name, Date.now());
+        const check = await intel.releases.check(name);
+        const e = ok(
+          ctx,
+          `Release check · ${clean(name, 80)}`,
+          `${known ? `**Already public**: ${clean(known, 200)}.\n` : ''}${releaseLine(check)}`,
+        );
+        e.setFooter({
+          text: 'No result does not prove a model is unreleased; it means these sources do not name it.',
+        });
+        return reply(i, e);
       }
       case 'researchers': {
         const status = i.options.getString('status') as 'active' | 'candidate' | 'retired' | null;

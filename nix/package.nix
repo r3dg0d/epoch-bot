@@ -31,6 +31,7 @@ buildNpmPackage {
       ../presets
       ../assets/emojis
       ../assets/explore
+      ../assets/horizon
       ../assets/stickers
       ../assets/fonts
       ../assets/soundboard/optimized

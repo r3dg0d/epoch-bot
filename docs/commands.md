@@ -309,6 +309,25 @@ Moderation history for a member
 |---|---|---|
 | `/history` | moderator | `member` (user) — Member |
 
+## /horizon
+
+The Horizon Challenge: forecast the world thirty years from now. Registered with Discord only from the first teaser (31 December 2026, noon Pacific).
+
+| Command | Level | Options |
+|---|---|---|
+| `/horizon status` — Current phase, deadlines and how to take part | member | — |
+| `/horizon submit` — Write, continue or revise your entry in a guided private form | member | — |
+| `/horizon entries` — Browse accepted entries | member | `year?` (integer), `page?` (integer) |
+| `/horizon entry` — Read one accepted entry | member | `id` (integer) — Entry number |
+| `/horizon vote` — Privately rate an entry from 1 to 5 on each criterion | member | `entry`, `impact`, `plausibility`, `originality`, `research`, `explanation` (integers) |
+| `/horizon results` — Winners and archive recognitions | member | `year?` (integer) |
+| `/horizon leaderboard` — Full final ranking of an edition | member | `year?` (integer), `page?` (integer) |
+| `/horizon archive` — Original forecasts, revisions and later assessments | member | `id?`, `revision?`, `year?`, `page?` (integers) |
+| `/horizon pause` / `resume` — Pause or resume; deadlines do not move | admin | — |
+| `/horizon exclude-entry` — Exclude an entry for a documented rule violation | admin | `entry` (integer), `reason` (text), `undo?` (true/false) |
+| `/horizon exclude-voter` — Exclude a voter for documented vote manipulation | admin | `voter` (user), `reason` (text), `undo?` (true/false) |
+| `/horizon assess` — Record how an earlier forecast is holding up | admin | `entry` (integer), `status` (choice), `evidence` (text with a link) |
+
 ## /initialize
 
 Publish and maintain the introductory message of every channel
@@ -647,6 +666,7 @@ Radar Intel: researcher findings, codenames and their lifecycle
 | `/radar-intel researchers` — Tracked researchers and reliability | member | `status?` (text: active \| candidate \| retired) — Filter |
 | `/radar-intel sources` — Monitored sources and their health | member | `page?` (integer) — Page |
 | `/radar-intel permissions` — Per-provider, per-technique permissions registry | member | — |
+| `/radar-intel check` — Look up on the web whether a model is already released (staff) | moderator | `codename` (text) — Any model name, tracked or not |
 | `/radar-intel review` — Pending community reports (staff) | moderator | — |
 | `/radar-intel add-researcher` — Track a researcher (staff) | admin | `id` (text) — Short id, e.g. an X handle<br>`name` (text) — Display name<br>`url` (text) — Profile or site URL (https)<br>`x-handle?` (text) — Follow this X account |
 | `/radar-intel researcher-status` — Activate, demote or retire a researcher (staff) | admin | `researcher` (text) — Researcher<br>`status` (text: active \| candidate \| retired) — New status |

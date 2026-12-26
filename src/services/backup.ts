@@ -53,7 +53,18 @@ const RESTORE_PROBES = {
   publication_drafts: 'id, guild_id, version, body, status',
   forecast_questions: 'id, guild_id, title, criteria, status',
   ein_items: 'id, guild_id, title, url, status',
+  horizon_entries: 'id, guild_id, year, author_id, revision, payload',
+  horizon_revisions: 'entry_id, revision, payload',
+  horizon_ballots: 'entry_id, voter_id, impact, plausibility, originality, research, explanation',
+  horizon_assessments: 'id, entry_id, status, evidence',
 } as const;
+
+/**
+ * Migrations a deployed release once recorded under a number that main later gave to another file.
+ * 036: the welcome question rotation ran in production on 7 December 2026, so 036_kairo_launch_receipt.sql
+ * is skipped there; publishKairoLaunch creates its own table for that reason.
+ */
+const SUPERSEDED_MIGRATIONS: Readonly<Record<number, string>> = { 36: '036_welcome_question_rotation.sql' };
 
 /** Verify a standalone snapshot in a private temporary directory without loading bot configuration. */
 export function rehearseRestore(snapshot: string) {
@@ -90,18 +101,22 @@ export function rehearseRestore(snapshot: string) {
       const records = db.all<{ version: number; name: string }>(
         'SELECT version, name FROM schema_migrations ORDER BY version',
       );
-      if (
-        !records.length ||
-        records.some(
-          (record, i) => record.version !== migrations[i]?.version || record.name !== migrations[i]?.name,
-        )
-      )
-        throw new Error('The backup does not match a supported EPOCH schema history.');
+      const unknown = records.find(({ version, name }, i) => {
+        const expected = migrations[i];
+        return (
+          version !== expected?.version || (name !== expected.name && name !== SUPERSEDED_MIGRATIONS[version])
+        );
+      });
+      if (!records.length || unknown)
+        throw new Error(
+          'The backup does not match a supported EPOCH schema history' +
+            (unknown ? ` (migration ${unknown.version} is recorded as "${unknown.name}").` : '.'),
+        );
 
       const probe = (table: string, columns: string) => ({
         count: db.get<{ count: number }>(`SELECT COUNT(*) AS count FROM ${table}`)!.count,
         sample: createHash('sha256')
-          .update(JSON.stringify(db.all(`SELECT ${columns} FROM ${table} ORDER BY id DESC LIMIT 10`)))
+          .update(JSON.stringify(db.all(`SELECT ${columns} FROM ${table} ORDER BY rowid DESC LIMIT 10`)))
           .digest('hex'),
       });
       const tables = Object.entries(RESTORE_PROBES);

@@ -205,9 +205,38 @@ describe('database', () => {
     expect(rehearseRestore(file)).toEqual({
       sourceVersion: 17,
       applied: migrations.filter((m) => m.version > 17).map((m) => m.version),
-      counts: { publication_drafts: 1, forecast_questions: 1, ein_items: 1 },
+      counts: {
+        publication_drafts: 1,
+        forecast_questions: 1,
+        ein_items: 1,
+        horizon_entries: 0,
+        horizon_revisions: 0,
+        horizon_ballots: 0,
+        horizon_assessments: 0,
+      },
     });
     expect(readFileSync(file)).toEqual(original);
+  });
+
+  it('accepts the migration 036 that production really ran, and names any it does not know', () => {
+    const upTo37 = readMigrations().filter((m) => m.version < 38);
+    const snapshot = (name: string) => {
+      const file = join(tmp, `history-${name}.db`);
+      const db = new Database(':memory:');
+      db.migrate(upTo37.map((m) => (m.version === 36 ? { version: 36, name, sql: 'SELECT 1' } : m)));
+      db.backupTo(file);
+      db.close();
+      return file;
+    };
+    expect(rehearseRestore(snapshot('036_welcome_question_rotation.sql'))).toMatchObject({
+      sourceVersion: 37,
+      applied: readMigrations()
+        .filter((m) => m.version > 37)
+        .map((m) => m.version),
+    });
+    expect(() => rehearseRestore(snapshot('036_something_else.sql'))).toThrow(
+      'migration 36 is recorded as "036_something_else.sql"',
+    );
   });
 
   it('rolls back a failed deferred commit and leaves the connection usable', () => {

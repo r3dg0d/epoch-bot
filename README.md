@@ -403,6 +403,8 @@ Check your sources against the live APIs at any time: `epoch-check-sources` (Nix
 
 Radar compares official public AI software packages, repositories and model metadata, then records reproducible model and capability observations. Discord administrators choose manual, hybrid, confirmed-only, or disabled publication. Hybrid sends qualified Radar Flash alerts and verified confirmations through a persistent delivery queue. See the [Radar guide](docs/radar.md) for opt-in, verification, review and operations. Radar Intel adds researcher findings, codename lifecycle tracking, reliability scoring and primary-source correlation; see the [Radar Intel guide](docs/radar-intel.md).
 
+**The Horizon Challenge** is an annual forecasting competition: members find an overlooked scientific development and argue what it could do to civilization in thirty years. EPOCH runs the whole edition, from hidden staging to private voting, awards and a permanent archive. See the [Horizon guide](docs/horizon.md).
+
 ## Custom emoji collection
 
 ![Contact sheet](assets/emojis/previews/contact-sheet.png)

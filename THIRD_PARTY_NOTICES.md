@@ -1,5 +1,11 @@
 # Third-party notices
 
+## Model identifier catalogue
+
+`src/radar/knownModels.ts` lists identifiers of public models collected from LiteLLM's price list
+(<https://github.com/BerriAI/litellm>, MIT licence, Copyright (c) 2023 Berri AI) and OpenRouter's public model
+list. Only model names are included.
+
 ## ModelWatcher
 
 EPOCH Radar Intel adapts monitoring methods from ModelWatcher

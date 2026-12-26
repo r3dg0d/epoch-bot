@@ -49,8 +49,32 @@ A source with a missing key or integration stays idle, and `/radar-intel sources
    walks start days back. Those older items are kept as evidence but are never presented as new. Reports also
    need a confidence of at least 35/100. Pending reports close automatically when the model is released,
    goes stale or is debunked.
+   **Models that are already public are never reported**, in Radar Intel or in Radar's own review queue
+   (`src/radar/known.ts`). A model counts as public when:
+   - it is an entry, alias or dated snapshot in a model list Radar has read;
+   - it is in the checked-in catalogue of models public when the catalogue was made. This covers retired models,
+     which OpenRouter drops from its list;
+   - its identifier carries a date more than 60 days old;
+   - it is a bare version (`gpt-6.3`) of which a variant is listed;
+   - it is a labelled build of a named model listed for more than 60 days (`gpt-6-astra-daybreak`);
+   - a newer version of the same line has been listed for more than 60 days, or a version two majors newer. Tiers
+     (Opus, Haiku, Flash…) and products (image, audio…) are compared separately;
+   - the provider's own account named it more than a week ago.
+
+   **Web double-check** (`src/radar/releaseCheck.ts`). Before staff see a card, the name is looked up in the lab's
+   own changelog (OpenAI, Anthropic, Google, xAI), in Hacker News stories that link to a lab's announcement, on X
+   when Xearch is configured, and with the bot's web search when that is Wikipedia or SearXNG (Brave is skipped
+   because it can be metered). A released model is withheld. So is a leak first posted publicly more than 14 days
+   before, unless staff already published a report on it. Cards that pass show a "Release check" field with what
+   was searched. If no source answers, the card is still posted and says so. Misses are looked up again daily while
+   the report is open. Staff can run the same lookup for any name with `/radar-intel check`. "No release found"
+   means these sources do not name it; it is not proof. Only the model name is sent.
+
+   Evidence is kept either way, and open reviews close by themselves once their model becomes public. To refresh
+   the catalogue: `npm run build && node dist/scripts/radar-known-models.js`, then format and commit it.
 3. **Extract.** Model ids and display names are normalised: "GPT-6.3 Astra" becomes `gpt-6.3-astra`, and `claude-opus-5-5` becomes `claude-opus-5.5`. The hyphenated spelling
-   is kept as an alias.
+   is kept as an alias. Effort settings (`-medium`), headline words ("Claude Opus 5.6 Takes…") and other labs'
+   names after a version are dropped, and separators lost by OCR are restored.
    Codenames come from patterns such as "codenamed X", `MCID_X`, `claude-x-eap` and `FEATURE_MODE_X`.
    Feature flags and `/v1/...` endpoints are extracted too. Each mention is attributed to the lab named
    nearest to it.

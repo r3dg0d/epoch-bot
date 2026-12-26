@@ -45,6 +45,12 @@ export const CID = {
   einReportModal: (id: number) => `ep:ein:reportmodal:${id}`,
   appealModal: (caseNumber: number) => `ep:appeal:modal:${caseNumber}`,
   suggestModal: 'ep:suggest:modal',
+  // The Horizon Challenge entry form (state lives in the database, keyed by whoever clicks)
+  horizonField: 'ep:horizon:field',
+  horizonStep: (n: number) => `ep:horizon:step:${n}`,
+  horizonModal: (n: number) => `ep:horizon:modal:${n}`,
+  horizonSubmit: 'ep:horizon:submit',
+  horizonDiscard: 'ep:horizon:discard',
   caseSubmitModal: (skill: string) => `ep:casesub:modal:${skill}`,
   // Community promotion (persistent dashboard / reminder buttons — re-checked on every use)
   promoSub: 'ep:promo:sub',
