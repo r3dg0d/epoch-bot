@@ -32,6 +32,16 @@ CREATE TABLE horizon_revisions (
   payload TEXT NOT NULL,
   PRIMARY KEY(entry_id,revision)
 );
+-- Work in progress for the guided form. Private to its author; deleted on submission or finalization.
+CREATE TABLE horizon_drafts (
+  guild_id TEXT NOT NULL,
+  year INTEGER NOT NULL,
+  author_id TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY(guild_id,year,author_id),
+  FOREIGN KEY(guild_id,year) REFERENCES horizon_editions(guild_id,year)
+);
 CREATE TABLE horizon_ballots (
   entry_id INTEGER NOT NULL REFERENCES horizon_entries(id),
   voter_id TEXT NOT NULL,
@@ -71,3 +81,32 @@ CREATE TABLE horizon_deliveries (
   PRIMARY KEY(guild_id,year,key),
   FOREIGN KEY(guild_id,year) REFERENCES horizon_editions(guild_id,year)
 );
+
+-- History is enforced by the database, not only by the application.
+CREATE TRIGGER horizon_revisions_no_update BEFORE UPDATE ON horizon_revisions
+BEGIN SELECT RAISE(ABORT,'Horizon revisions are append-only'); END;
+CREATE TRIGGER horizon_revisions_no_delete BEFORE DELETE ON horizon_revisions
+BEGIN SELECT RAISE(ABORT,'Horizon revisions are append-only'); END;
+CREATE TRIGGER horizon_assessments_no_update BEFORE UPDATE ON horizon_assessments
+BEGIN SELECT RAISE(ABORT,'Horizon assessments are append-only'); END;
+CREATE TRIGGER horizon_assessments_no_delete BEFORE DELETE ON horizon_assessments
+BEGIN SELECT RAISE(ABORT,'Horizon assessments are append-only'); END;
+CREATE TRIGGER horizon_results_immutable BEFORE UPDATE OF results_json,finalized_at ON horizon_editions
+WHEN OLD.finalized_at IS NOT NULL
+BEGIN SELECT RAISE(ABORT,'Horizon results are final'); END;
+CREATE TRIGGER horizon_entries_frozen
+BEFORE UPDATE OF payload,revision,author_id,created_at,revised_at,excluded_at,exclusion_reason ON horizon_entries
+WHEN EXISTS(SELECT 1 FROM horizon_editions e
+  WHERE e.guild_id=OLD.guild_id AND e.year=OLD.year AND e.finalized_at IS NOT NULL)
+BEGIN SELECT RAISE(ABORT,'Horizon edition is final'); END;
+CREATE TRIGGER horizon_ballots_frozen_insert BEFORE INSERT ON horizon_ballots
+WHEN EXISTS(SELECT 1 FROM horizon_entries n JOIN horizon_editions e USING(guild_id,year)
+  WHERE n.id=NEW.entry_id AND e.finalized_at IS NOT NULL)
+BEGIN SELECT RAISE(ABORT,'Horizon edition is final'); END;
+CREATE TRIGGER horizon_ballots_frozen_update BEFORE UPDATE ON horizon_ballots
+WHEN EXISTS(SELECT 1 FROM horizon_entries n JOIN horizon_editions e USING(guild_id,year)
+  WHERE n.id=OLD.entry_id AND e.finalized_at IS NOT NULL)
+BEGIN SELECT RAISE(ABORT,'Horizon edition is final'); END;
+CREATE TRIGGER horizon_ballots_no_self_vote BEFORE INSERT ON horizon_ballots
+WHEN EXISTS(SELECT 1 FROM horizon_entries n WHERE n.id=NEW.entry_id AND n.author_id=NEW.voter_id)
+BEGIN SELECT RAISE(ABORT,'Horizon self-votes are not allowed'); END;

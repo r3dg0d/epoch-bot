@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import {
   ChannelType,
   GuildScheduledEventEntityType,
@@ -15,8 +14,10 @@ import type {
   NonThreadGuildBasedChannel,
   TextChannel,
 } from 'discord.js';
+import { horizonArt } from './assets.js';
+import { awardNames } from './messages.js';
+import { HORIZON_CATEGORY, dates, isRevealed } from './model.js';
 
-export const HORIZON_CATEGORY = '🌌 THE HORIZON CHALLENGE';
 const REASON = 'EPOCH: annual Horizon Challenge (founder-authorized, Palantír concept)';
 const MARK = 'THE HORIZON CHALLENGE • EPOCH-managed';
 const HOUR = 3_600_000;
@@ -80,21 +81,9 @@ type Spec = (typeof HORIZON_CHANNELS)[number];
 export type HorizonOverwrite = { id: string; type: OverwriteType; allow: bigint; deny: bigint };
 type ManagedChannel = TextChannel | ForumChannel;
 
-export function horizonDates(year: number): { teaser: number; launch: number; end: number } {
-  if (!Number.isInteger(year) || year < 2027 || year > 9999) throw new Error('Invalid Horizon edition');
-  // All dates are in January or December, and California is on PST (UTC−08).
-  const launch = Date.UTC(year, 0, 1, 20);
-  return { teaser: Date.UTC(year - 1, 11, 31, 20), launch, end: launch + HOUR };
-}
-
-export function winnerRoles(year: number): { name: string; color: number }[] {
-  horizonDates(year);
-  return [
-    { name: `Horizon Laureate ${year}`, color: 0xffd166 },
-    { name: `Distinguished Futurist ${year}`, color: 0xd5d9ec },
-    { name: `Emerging Visionary ${year}`, color: 0xcd946a },
-  ];
-}
+const AWARD_COLORS = [0xffd166, 0xd5d9ec, 0xcd946a];
+export const winnerRoles = (year: number) =>
+  awardNames(year).map((name, i) => ({ name, color: AWARD_COLORS[i]! }));
 
 const botUsable =
   P.ViewChannel |
@@ -105,16 +94,9 @@ const botUsable =
   P.CreatePublicThreads |
   P.SendMessagesInThreads |
   P.AddReactions;
+/** Denying Send Messages also blocks polls, voice messages, uploads and mass mentions. */
 const protectedWrite =
-  P.SendMessages |
-  P.CreatePublicThreads |
-  P.CreatePrivateThreads |
-  P.SendMessagesInThreads |
-  P.AddReactions |
-  P.AttachFiles |
-  P.MentionEveryone |
-  P.SendPolls |
-  P.SendVoiceMessages;
+  P.SendMessages | P.CreatePublicThreads | P.CreatePrivateThreads | P.SendMessagesInThreads | P.AddReactions;
 
 function normalize(entries: HorizonOverwrite[]): HorizonOverwrite[] {
   return entries
@@ -130,8 +112,10 @@ export function horizonPermissions(
   botExistingPermissions: bigint,
   lane: HorizonLane | 'category',
   staged: boolean,
+  /** The bot's server permissions: Discord refuses overwrites that allow anything the bot lacks. */
+  grantable = ~0n,
 ): HorizonOverwrite[] {
-  const out = new Map(template.map((o) => [o.id, { ...o }]));
+  const out = new Map(template.map((o) => [o.id, { ...o, allow: o.allow & grantable }]));
   if (!out.has(guildId)) out.set(guildId, { id: guildId, type: OverwriteType.Role, allow: 0n, deny: 0n });
   // Never manufacture public grants. Staging suppresses existing grants of ViewChannel,
   // and protected lanes suppress posting grants even on explicit member overwrites.
@@ -140,7 +124,7 @@ export function horizonPermissions(
     : lane === 'protected'
       ? protectedWrite
       : lane === 'forum'
-        ? protectedWrite & ~(P.SendMessagesInThreads | P.AddReactions | P.AttachFiles)
+        ? protectedWrite & ~(P.SendMessagesInThreads | P.AddReactions)
         : 0n;
   if (restrict !== 0n) {
     for (const e of out.values()) {
@@ -182,7 +166,8 @@ function sameOverwrites(a: HorizonOverwrite[], b: HorizonOverwrite[]): boolean {
   );
 }
 
-function hidden(c: NonThreadGuildBasedChannel, guildId: string, botId: string): boolean {
+/** True when nobody but EPOCH (and administrators) can see the channel. */
+export function hidden(c: NonThreadGuildBasedChannel, guildId: string, botId: string): boolean {
   const ow = overwriteEntries(c);
   return (
     ow.some((o) => o.id === guildId && (o.deny & P.ViewChannel) !== 0n) &&
@@ -194,7 +179,7 @@ function topic(s: Spec): string {
   return `${MARK} | ${s.topic}`;
 }
 
-async function readGuild(guild: Guild) {
+async function readGuild(guild: Guild, templateId?: string) {
   // Fetch fresh state; only structural metadata, never messages or ballots.
   const [all, roles, me, events] = await Promise.all([
     guild.channels.fetch(),
@@ -203,17 +188,14 @@ async function readGuild(guild: Guild) {
     guild.scheduledEvents.fetch(),
   ]);
   const channels = [...all.values()].filter((c): c is NonThreadGuildBasedChannel => c !== null);
-  const generalCandidates = channels.filter(
-    (c): c is TextChannel =>
-      c.type === ChannelType.GuildText && ['general', 'general-chat', 'chat', 'lounge'].includes(c.name),
+  // Prefer EPOCH's own record of #general, which survives a rename.
+  const recorded = channels.find(
+    (c): c is TextChannel => c.id === templateId && c.type === ChannelType.GuildText,
   );
-  const exactGeneral = generalCandidates.filter((c) => c.name === 'general');
-  const general =
-    exactGeneral.length === 1
-      ? exactGeneral[0]
-      : exactGeneral.length === 0 && generalCandidates.length === 1
-        ? generalCandidates[0]
-        : undefined;
+  const named = channels.filter(
+    (c): c is TextChannel => c.type === ChannelType.GuildText && c.name === 'general',
+  );
+  const general = recorded ?? (named.length === 1 ? named[0] : undefined);
   if (!general) throw new Error('Could not uniquely identify #general access boundary; no mutation made');
   const botPermissions = general.permissionsFor(me);
   if (
@@ -251,7 +233,12 @@ async function readGuild(guild: Guild) {
     }
     claimed.set(spec.name, c);
   }
-  if (category && channels.some((c) => c.parentId === category.id && !claimed.has(c.name))) {
+  // Once the category is public, staff may add their own channels to it; EPOCH no longer edits it then.
+  if (
+    category &&
+    hidden(category, guild.id, me.id) &&
+    channels.some((c) => c.parentId === category.id && !claimed.has(c.name))
+  ) {
     throw new Error('Horizon category contains unrelated channels; refusing to modify its permissions');
   }
   if (category && claimed.size === 0 && !hidden(category, guild.id, me.id)) {
@@ -270,6 +257,7 @@ function plan(state: State, guild: Guild, lane: HorizonLane | 'category', staged
     state.botPerms,
     lane,
     staged,
+    state.me.permissions.has(P.Administrator) ? undefined : state.me.permissions.bitfield,
   );
 }
 
@@ -352,9 +340,13 @@ async function ensureRoles(guild: Guild, state: State, year: number) {
 }
 
 /** Stage only hidden infrastructure. No announcements, message sends or Scheduled Event writes. */
-export async function stageHorizon(guild: Guild, year = 2027): Promise<void> {
-  horizonDates(year);
-  const state = await readGuild(guild);
+export async function stageHorizon(
+  guild: Guild,
+  year: number,
+  now = Date.now(),
+  templateId?: string,
+): Promise<void> {
+  const state = await readGuild(guild, templateId);
   // Preflight all winner role conflicts before creating any channels.
   await ensureRoles(guild, state, year);
   const stagedCategory = plan(state, guild, 'category', true);
@@ -381,12 +373,8 @@ export async function stageHorizon(guild: Guild, year = 2027): Promise<void> {
     if (old) {
       verifyManagedChannel(old, spec, category);
       verifyBot(old, state.me, spec.lane);
-      if (
-        !hidden(old, guild.id, state.me.id) &&
-        !sameOverwrites(overwriteEntries(old), plan(state, guild, spec.lane, false))
-      ) {
-        throw new Error(`Existing managed #${spec.name} has unexpected permission changes`);
-      }
+      if (!isRevealed(now) && !hidden(old, guild.id, state.me.id))
+        throw new Error(`#${spec.name} is visible before the teaser; hide it before continuing`);
       continue;
     }
     // New channels always start with no public ViewChannel, even after a partial failed run.
@@ -417,131 +405,94 @@ export async function stageHorizon(guild: Guild, year = 2027): Promise<void> {
   }
 }
 
-async function eventCover(year: number): Promise<Buffer | undefined> {
-  const filename = year === 2027 ? 'scheduled-event-cover.png' : `scheduled-event-cover-${year}.png`;
-  // Dist build is dist/src/horizon; source/test path is src/horizon.
-  for (const relative of [`../../../assets/horizon/${filename}`, `../../assets/horizon/${filename}`]) {
-    try {
-      const image = await readFile(new URL(relative, import.meta.url));
-      if (image.length > 8 * 1024 * 1024 || image.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') {
-        throw new Error('Invalid Horizon native event cover');
-      }
-      return image;
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
-    }
-  }
-  return undefined;
-}
-
 export function horizonEventName(year: number): string {
   return `The Horizon Challenge ${year} — The World of ${year + 30}`;
 }
 
-async function ensureNativeEvent(guild: Guild, state: State, year: number): Promise<void> {
-  const dates = horizonDates(year);
+/**
+ * Create the native event for the official launch, or return the existing one. The cover is optional to
+ * Discord and to us: `cover` reports whether it is really there, and a problem with it never throws.
+ */
+export async function ensureLaunchEvent(
+  guild: Guild,
+  year: number,
+  now = Date.now(),
+): Promise<{ id: string; cover: boolean }> {
+  const { teaser, launch } = dates(year);
+  if (now < teaser) throw new Error('The launch event may not be published before the teaser.');
+  if (now >= launch) throw new Error('The launch has passed; Discord does not accept past events.');
+  const [channels, events, me] = await Promise.all([
+    guild.channels.fetch(),
+    guild.scheduledEvents.fetch(),
+    guild.members.fetchMe(),
+  ]);
+  const hub = channels.find(
+    (c) => c?.name === 'horizon-challenge' && 'topic' in c && !!c.topic?.startsWith(MARK),
+  );
+  if (!hub) throw new Error('Missing Horizon overview channel');
   const name = horizonEventName(year);
-  const intro = state.claimed.get('horizon-challenge');
-  if (!intro) throw new Error('Missing Horizon overview channel');
-  const location = `https://discord.com/channels/${guild.id}/${intro.id}`;
-  const description = `${MARK} | Original concept: Palantír\nExplore an emerging technology that could transform civilization by ${year + 30}. Official launch at noon Pacific on January 1. One original, evidence-grounded forecast per participant. See #challenge-rules and /horizon status.`;
-  const matches = state.events.filter((e) => e.name === name);
-  if (matches.size > 1) throw new Error('Duplicate Horizon Scheduled Events; refusing duplicates');
-  let e = matches.first();
-  if (
-    e &&
-    (!e.description?.startsWith(MARK) ||
-      e.scheduledStartTimestamp !== dates.launch ||
-      e.entityType !== GuildScheduledEventEntityType.External ||
-      e.privacyLevel !== GuildScheduledEventPrivacyLevel.GuildOnly ||
-      e.entityMetadata?.location !== location)
-  ) {
-    throw new Error('Existing Scheduled Event conflicts with Horizon launch; refusing edits');
+  const location = `https://discord.com/channels/${guild.id}/${hub.id}`;
+  const matches = events.filter((e) => e.name === name);
+  if (matches.size > 1) throw new Error('Duplicate Horizon Scheduled Events; refusing to add another');
+  let event = matches.first();
+  if (event && (!event.description?.startsWith(MARK) || event.scheduledStartTimestamp !== launch))
+    throw new Error('An unrelated Scheduled Event already uses the Horizon launch name');
+  const art = await horizonArt(year, 'scheduled-event-cover').catch(() => null);
+  if (!event) {
+    if (!me.permissions.any([P.ManageEvents, P.CreateEvents]))
+      throw new Error('EPOCH lacks Scheduled Event permission');
+    const create = (image?: Buffer) =>
+      guild.scheduledEvents.create({
+        name,
+        description: `${MARK}\nFind one overlooked discovery that could transform civilization by ${year + 30}, and make the case for it. Conceived by Palantír. Submissions open at launch: read #challenge-rules, then run /horizon submit.`,
+        entityType: GuildScheduledEventEntityType.External,
+        privacyLevel: GuildScheduledEventPrivacyLevel.GuildOnly,
+        scheduledStartTime: launch,
+        scheduledEndTime: launch + HOUR,
+        entityMetadata: { location },
+        ...(image ? { image } : {}),
+        reason: REASON,
+      });
+    event = await create(art?.data);
   }
-  const cover = await eventCover(year);
-  if (year === 2027 && !cover && Date.now() < dates.launch)
-    throw new Error('Packaged 2027 Horizon event cover is missing');
-  if (!e) {
-    // Discord disallows past event starts. The EPOCH phase scheduler catches up independently.
-    if (Date.now() >= dates.launch) return;
-    if (!state.me.permissions.has(P.ManageEvents) && !state.me.permissions.has(P.CreateEvents)) {
-      throw new Error('EPOCH lacks Scheduled Event permission; no expansion requested');
-    }
-    e = await guild.scheduledEvents.create({
-      name,
-      description,
-      entityType: GuildScheduledEventEntityType.External,
-      privacyLevel: GuildScheduledEventPrivacyLevel.GuildOnly,
-      scheduledStartTime: dates.launch,
-      scheduledEndTime: dates.end,
-      entityMetadata: { location },
-      ...(cover ? { image: cover } : {}),
-      reason: REASON,
-    });
-  }
-  const actual = await guild.scheduledEvents.fetch({ guildScheduledEvent: e.id, force: true });
-  if (
-    actual.name !== name ||
-    actual.scheduledStartTimestamp !== dates.launch ||
-    actual.scheduledEndTimestamp !== dates.end ||
-    actual.entityMetadata?.location !== location ||
-    actual.privacyLevel !== GuildScheduledEventPrivacyLevel.GuildOnly ||
-    actual.entityType !== GuildScheduledEventEntityType.External ||
-    (cover !== undefined && !actual.image)
-  ) {
-    throw new Error('Native Horizon event readback mismatch');
-  }
+  if (event.scheduledStartTimestamp !== launch) throw new Error('Discord stored the wrong launch time');
+  if (!event.image && art) event = await event.edit({ image: art.data }).catch(() => event!);
+  return { id: event.id, cover: !!event.image };
 }
 
-/** Reveal on/after Dec 31 noon PST. Never creates a visible native event or opens lanes before teaser. */
-export async function revealHorizon(guild: Guild, year: number): Promise<void> {
-  const { teaser } = horizonDates(year);
-  if (Date.now() < teaser) throw new Error('Horizon reveal blocked before authorized teaser time');
-  // Recovery-safe: stage missing channels/roles first; no public posts are sent by this module.
-  await stageHorizon(guild, year);
-  const state = await readGuild(guild);
-  const category = state.category;
+/**
+ * Open hidden lanes on or after the teaser. Lanes that are already visible belong to the server's staff:
+ * they are never rewritten, so later permission changes cannot block or be undone by a new edition.
+ */
+export async function revealHorizon(
+  guild: Guild,
+  year: number,
+  now = Date.now(),
+  templateId?: string,
+): Promise<void> {
+  if (now < dates(year).teaser) throw new Error('Horizon reveal blocked before authorized teaser time');
+  // Recovery-safe: missing channels and this year's roles are staged first, still hidden.
+  await stageHorizon(guild, year, now, templateId);
+  const state = await readGuild(guild, templateId);
+  const { category } = state;
   if (!category || state.claimed.size !== HORIZON_CHANNELS.length)
     throw new Error('Incomplete staged Horizon infrastructure');
-  // Preflight conflict check on ALL lanes before changing any. Do not overwrite a manually modified visible lane.
-  for (const spec of HORIZON_CHANNELS) {
-    const c = state.claimed.get(spec.name);
-    if (!c) throw new Error(`Missing #${spec.name}`);
-    const wanted = plan(state, guild, spec.lane, false);
-    if (!hidden(c, guild.id, state.me.id) && !sameOverwrites(overwriteEntries(c), wanted)) {
-      throw new Error(`Visible #${spec.name} has unexpected permissions; refusing changes`);
-    }
-  }
-  const categoryWanted = plan(state, guild, 'category', false);
-  if (
-    !hidden(category, guild.id, state.me.id) &&
-    !sameOverwrites(overwriteEntries(category), categoryWanted)
-  ) {
-    throw new Error('Visible Horizon category has unexpected permissions; refusing changes');
-  }
-  // Children first, category last: protected lanes never transiently inherit open discussion permissions.
+  // Children first, category last: protected lanes never transiently inherit discussion permissions.
   for (const spec of HORIZON_CHANNELS) {
     const c = state.claimed.get(spec.name)!;
+    if (!hidden(c, guild.id, state.me.id)) continue;
     const wanted = plan(state, guild, spec.lane, false);
-    if (!sameOverwrites(overwriteEntries(c), wanted)) await c.permissionOverwrites.set(wanted, REASON);
+    await c.permissionOverwrites.set(wanted, REASON);
     const actual = await guild.channels.fetch(c.id, { force: true });
     verifyManagedChannel(actual, spec, category, wanted);
     verifyBot(actual, state.me, spec.lane);
   }
-  if (!sameOverwrites(overwriteEntries(category), categoryWanted))
-    await category.permissionOverwrites.set(categoryWanted, REASON);
-  const actualCategory = await guild.channels.fetch(category.id, { force: true });
-  if (
-    !actualCategory ||
-    actualCategory.type !== ChannelType.GuildCategory ||
-    !sameOverwrites(overwriteEntries(actualCategory), categoryWanted)
-  )
-    throw new Error('Horizon category reveal readback mismatch');
-  await ensureNativeEvent(guild, state, year);
+  if (hidden(category, guild.id, state.me.id))
+    await category.permissionOverwrites.set(plan(state, guild, 'category', false), REASON);
 }
 
-export async function horizonSnapshot(guild: Guild) {
-  const state = await readGuild(guild);
+export async function horizonSnapshot(guild: Guild, templateId?: string) {
+  const state = await readGuild(guild, templateId);
   const serialize = (o: HorizonOverwrite) => ({
     id: o.id,
     type: o.type,

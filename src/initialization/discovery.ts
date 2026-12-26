@@ -8,6 +8,7 @@
 import type { GuideCategory } from './compose.js';
 import type { InitTemplate } from './templates.js';
 import { findChannel } from '../templates/architecture.js';
+import { HORIZON_CATEGORY } from '../horizon/model.js';
 
 export type LiveChannelType = 'text' | 'announcement' | 'voice' | 'stage' | 'forum' | 'category' | 'other';
 
@@ -18,6 +19,8 @@ export interface LiveChannel {
   parentId: string | null;
   topic: string | null;
   position: number;
+  /** No member can see it: only EPOCH and administrators. */
+  hidden?: boolean;
 }
 
 export interface Target {
@@ -121,6 +124,13 @@ export function discover(
       continue;
     }
     const parent = c.parentId ? byId.get(c.parentId) : undefined;
+    if (c.hidden || parent?.name === HORIZON_CATEGORY) {
+      skipped.push({
+        channel: c,
+        reason: c.hidden ? 'hidden from members' : 'managed by the Horizon Challenge',
+      });
+      continue;
+    }
     if (
       parent &&
       (catKeyOf.get(parent.id) === 'administration' || STAFF_CATEGORY.test(normaliseName(parent.name)))
@@ -147,6 +157,7 @@ export function discover(
           (c) =>
             c.parentId === cat.id &&
             c.type !== 'category' &&
+            !c.hidden &&
             !['staff', 'staff-log'].includes(findChannel(keyOf.get(c.id) ?? '')?.channel.access ?? ''),
         )
         .sort((a, b) => a.position - b.position)

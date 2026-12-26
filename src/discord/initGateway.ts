@@ -7,6 +7,7 @@ import {
 } from 'discord.js';
 import type { LiveChannel, LiveChannelType } from '../initialization/discovery.js';
 import type { RenderedMessage } from '../initialization/compose.js';
+import { hidden } from '../horizon/infrastructure.js';
 import type { InitGateway, PostCheck } from '../initialization/service.js';
 
 const typeOf = (c: GuildBasedChannel): LiveChannelType => {
@@ -39,6 +40,7 @@ export class DiscordInitGateway implements InitGateway {
 
   async channels(): Promise<LiveChannel[]> {
     const all = await this.guild.channels.fetch();
+    const me = this.guild.client.user.id;
     return [...all.values()]
       .filter((c): c is NonNullable<typeof c> => !!c && !c.isThread())
       .map((c) => ({
@@ -48,6 +50,7 @@ export class DiscordInitGateway implements InitGateway {
         parentId: c.parentId ?? null,
         topic: 'topic' in c ? (c.topic ?? null) : null,
         position: 'rawPosition' in c ? c.rawPosition : 0,
+        ...(hidden(c, this.guild.id, me) ? { hidden: true } : {}),
       }));
   }
 

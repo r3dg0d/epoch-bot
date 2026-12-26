@@ -16,6 +16,11 @@ import { syncTrialDetentionAccess } from '../src/moderation/detention.js';
  *   epoch-admin reddit-webhook [--print-secret] find or create the EPOCH Bridge webhook in the ingest channel
  *   epoch-admin enable <channel-key> [--yes]    add an optional template channel (e.g. predictions) and its guide
  *   epoch-admin forecasts publish [--yes]     post cards (with threads) for open questions not posted yet
+ *   epoch-admin horizon status                phase, receipts and channel state of the Horizon Challenge
+ *   epoch-admin horizon preview [--year Y]    print every announcement (offline; nothing is sent)
+ *   epoch-admin horizon stage [--yes]         create the hidden channels and winner roles (arms the event)
+ *   epoch-admin horizon snapshot              print server structure and permissions as JSON (read-only)
+ *   epoch-admin horizon pause | resume [--yes]  stop or restart submissions, voting and announcements
  *   epoch-admin invite <source...> [--yes]    permanent tracked invite per recruitment source (→ #welcome)
  *
  * Guild: --guild <id>, or the only guild EPOCH is in. On NixOS run it through the `epoch-admin` wrapper,
@@ -32,6 +37,15 @@ import { CommunityHub } from '../src/community/hub.js';
 import { publishYouTubeLaunch, YOUTUBE_GUILD } from '../src/community/youtubeLaunch.js';
 import { KAIRO_NOTIFICATION, kairoLaunchPayload, publishKairoLaunch } from '../src/community/kairoLaunch.js';
 import { astraReportPayload, postAstraReport } from '../src/radar/manualReport.js';
+import {
+  HORIZON_CHANNELS,
+  horizonEventName,
+  horizonSnapshot,
+  stageHorizon,
+  winnerRoles,
+} from '../src/horizon/infrastructure.js';
+import { previewText } from '../src/horizon/messages.js';
+import { HorizonStore, editionYear, phase } from '../src/horizon/model.js';
 import { implementedCommands } from '../src/commands/index.js';
 import { GuildSettingsStore } from '../src/configuration/guildSettings.js';
 import { loadConfig, requireRuntimeCredentials } from '../src/configuration/load.js';
@@ -57,12 +71,14 @@ const opt = (f: string) => {
   const i = argv.indexOf(f);
   return i >= 0 ? argv[i + 1] : undefined;
 };
-const positional = argv.filter((a, i) => !a.startsWith('--') && argv[i - 1] !== '--guild');
+const positional = argv.filter(
+  (a, i) => !a.startsWith('--') && !['--guild', '--year'].includes(argv[i - 1] ?? ''),
+);
 const [cmd, ...rest] = positional;
 const YES = flag('--yes');
 const ACTOR = 'epoch-admin';
 
-const USAGE = `usage: epoch-admin <status | repair [--yes] | init <channel-key...> [--yes] | announcement refresh [--yes] | youtube-launch [--yes] | kairo-launch [--yes] | radar-astra-report [--yes] | invite <source...> [--yes] | enable <key> [--yes] | forecasts publish [--yes] | bluesky verify|test-draft | backup | restore-drill <snapshot.db> | watchdog-work <heartbeat>> [--guild <id>]`;
+const USAGE = `usage: epoch-admin <status | repair [--yes] | init <channel-key...> [--yes] | announcement refresh [--yes] | youtube-launch [--yes] | kairo-launch [--yes] | radar-astra-report [--yes] | horizon status|preview|stage|snapshot|pause|resume [--yes] | invite <source...> [--yes] | enable <key> [--yes] | forecasts publish [--yes] | bluesky verify|test-draft | backup | restore-drill <snapshot.db> | watchdog-work <heartbeat>> [--guild <id>]`;
 if (!cmd || flag('--help')) {
   console.log(USAGE);
   process.exit(cmd ? 0 : 2);
@@ -85,6 +101,11 @@ if (cmd === 'restore-drill' || cmd === 'watchdog-work') {
     console.error((err as Error).message);
     process.exit(1);
   }
+}
+
+if (cmd === 'horizon' && rest[0] === 'preview') {
+  console.log(previewText(Number(opt('--year') ?? editionYear(Date.now()))));
+  process.exit(0);
 }
 
 const cfg = loadConfig();
@@ -138,12 +159,16 @@ try {
     opt('--guild') ?? (client.guilds.cache.size === 1 ? client.guilds.cache.firstKey() : undefined);
   if (!guildId) throw new Error('EPOCH is in several servers: pass --guild <id>.');
   if (
-    (cmd === 'youtube-launch' || cmd === 'kairo-launch' || cmd === 'radar-astra-report') &&
+    (cmd === 'horizon' ||
+      cmd === 'youtube-launch' ||
+      cmd === 'kairo-launch' ||
+      cmd === 'radar-astra-report') &&
     guildId !== YOUTUBE_GUILD
   )
-    throw new Error('This launch is restricted to The Next Epoch.');
+    throw new Error('This command is restricted to The Next Epoch.');
   const guild = await client.guilds.fetch(guildId);
-  const oneTime = cmd === 'youtube-launch' || cmd === 'kairo-launch' || cmd === 'radar-astra-report';
+  const oneTime =
+    cmd === 'horizon' || cmd === 'youtube-launch' || cmd === 'kairo-launch' || cmd === 'radar-astra-report';
   if (!oneTime) {
     await syncAppEmojis(ready);
     await syncGuildEmojis(guild);
@@ -305,6 +330,76 @@ try {
       const id = await postAstraReport(guild, channelId);
       audit(guildId, 'radar.manual-report', { message: id });
       console.log(`Report: ${url}/${id}`);
+      break;
+    }
+    case 'horizon': {
+      const store = new HorizonStore(db);
+      const year = editionYear(Date.now());
+      const template = provisioning.store.channelId(guildId, 'general');
+      const describe = async () => {
+        const snap = await horizonSnapshot(guild, template);
+        const have = new Map(snap.horizon.channels.map((c) => [c.name, c]));
+        for (const { name } of HORIZON_CHANNELS) {
+          const c = have.get(name);
+          console.log(
+            `  #${name.padEnd(22)} ${c ? `${c.stagedHidden ? 'hidden ' : 'VISIBLE'} ${c.url}` : 'missing'}`,
+          );
+        }
+        for (const { name } of winnerRoles(year)) {
+          const r = snap.roles.find((x) => x.name === name);
+          console.log(`  @${name.padEnd(29)} ${r ? `${r.id} · permissions ${r.permissions}` : 'missing'}`);
+        }
+        const event = snap.events.find((e) => e.name === horizonEventName(year));
+        console.log(
+          `  event  ${event ? `${event.url} · cover ${event.coverPresent ? 'yes' : 'no'}` : 'not created (EPOCH creates it at the teaser)'}`,
+        );
+      };
+      switch (rest[0]) {
+        case 'status': {
+          const ed = store.getEdition(guildId, year);
+          console.log(
+            `edition ${year} · phase ${phase(year, Date.now())}${ed?.paused ? ' · PAUSED' : ''}${ed?.finalized_at ? ' · final' : ''} · ${store.list(guildId, year).length} entries`,
+          );
+          await describe();
+          const receipts = db.all<{ key: string; discord_id: string; created_at: number }>(
+            'SELECT key, discord_id, created_at FROM horizon_deliveries WHERE guild_id=? AND year=? ORDER BY created_at',
+            [guildId, year],
+          );
+          for (const r of receipts)
+            console.log(`  ${new Date(r.created_at).toISOString()}  ${r.key.padEnd(26)} ${r.discord_id}`);
+          break;
+        }
+        case 'snapshot':
+          console.log(JSON.stringify(await horizonSnapshot(guild, template), null, 2));
+          break;
+        case 'stage': {
+          if (!YES) {
+            await describe();
+            console.log(
+              '\nPlan only. --yes creates whatever is missing above, hidden from members, and arms the event: EPOCH then reveals it at the teaser and publishes each phase by itself.',
+            );
+            break;
+          }
+          await stageHorizon(guild, year, Date.now(), template);
+          store.ensure(guildId, year);
+          audit(guildId, 'horizon.stage', { year });
+          await describe();
+          break;
+        }
+        case 'pause':
+        case 'resume': {
+          if (!YES) {
+            console.log(`Would ${rest[0]} the ${year} edition. Re-run with --yes.`);
+            break;
+          }
+          store.setPaused(guildId, year, rest[0] === 'pause');
+          audit(guildId, `horizon.${rest[0]}`, { year });
+          console.log(`Horizon ${year}: ${rest[0]}d`);
+          break;
+        }
+        default:
+          throw new Error('usage: epoch-admin horizon status|preview|stage|snapshot|pause|resume [--yes]');
+      }
       break;
     }
     case 'bluesky': {

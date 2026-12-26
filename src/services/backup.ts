@@ -53,6 +53,10 @@ const RESTORE_PROBES = {
   publication_drafts: 'id, guild_id, version, body, status',
   forecast_questions: 'id, guild_id, title, criteria, status',
   ein_items: 'id, guild_id, title, url, status',
+  horizon_entries: 'id, guild_id, year, author_id, revision, payload',
+  horizon_revisions: 'entry_id, revision, payload',
+  horizon_ballots: 'entry_id, voter_id, impact, plausibility, originality, research, explanation',
+  horizon_assessments: 'id, entry_id, status, evidence',
 } as const;
 
 /** Verify a standalone snapshot in a private temporary directory without loading bot configuration. */
@@ -101,7 +105,7 @@ export function rehearseRestore(snapshot: string) {
       const probe = (table: string, columns: string) => ({
         count: db.get<{ count: number }>(`SELECT COUNT(*) AS count FROM ${table}`)!.count,
         sample: createHash('sha256')
-          .update(JSON.stringify(db.all(`SELECT ${columns} FROM ${table} ORDER BY id DESC LIMIT 10`)))
+          .update(JSON.stringify(db.all(`SELECT ${columns} FROM ${table} ORDER BY rowid DESC LIMIT 10`)))
           .digest('hex'),
       });
       const tables = Object.entries(RESTORE_PROBES);

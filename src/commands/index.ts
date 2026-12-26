@@ -1,4 +1,5 @@
 import { horizonCommand } from './horizon.js';
+import { isRevealed } from '../horizon/model.js';
 import { memberWelcomesCommand } from './memberWelcomes.js';
 import { staffApplicationsCommand } from './staffApplications.js';
 import { radarCommand } from './radar.js';
@@ -98,8 +99,10 @@ export const COMMANDS: Command[] = [
 
 export const COMMAND_MAP = new Map(COMMANDS.map((c) => [c.data.name, c]));
 
-export function commandPayload() {
-  return [...COMMANDS.map((c) => c.data), reminderMenu, ...contextMenus];
+/** What Discord is told about. `/horizon` stays unregistered until the challenge is announced. */
+export function commandPayload(now = Date.now()) {
+  const commands = COMMANDS.filter((c) => c !== horizonCommand || isRevealed(now));
+  return [...commands.map((c) => c.data), reminderMenu, ...contextMenus];
 }
 
 /** Every implemented command path ("verify", "research search", "si privacy opt-out"). */

@@ -205,7 +205,15 @@ describe('database', () => {
     expect(rehearseRestore(file)).toEqual({
       sourceVersion: 17,
       applied: migrations.filter((m) => m.version > 17).map((m) => m.version),
-      counts: { publication_drafts: 1, forecast_questions: 1, ein_items: 1 },
+      counts: {
+        publication_drafts: 1,
+        forecast_questions: 1,
+        ein_items: 1,
+        horizon_entries: 0,
+        horizon_revisions: 0,
+        horizon_ballots: 0,
+        horizon_assessments: 0,
+      },
     });
     expect(readFileSync(file)).toEqual(original);
   });
