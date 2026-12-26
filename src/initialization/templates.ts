@@ -299,9 +299,9 @@ export function guideRender(ctx: RenderContext): RenderedMessage {
   head.setDescription(
     [
       `${ctx.emoji.p('epoch')}A map of the community. Start in ${general ? `<#${general}>` : 'the general channel'}${intros ? ` and introduce yourself in <#${intros}> if you like` : ''}.`,
-      ...(ctx.commands.has('socials')
+      ...(ctx.commands.has('listings')
         ? [
-            `**Beyond Discord** — our official subreddit and community wiki, social accounts and server listings: \`/socials\`${ctx.commands.has('listings') ? ' · `/listings`' : ''}${ctx.commands.has('support') ? ' · `/support`' : ''}`,
+            `**Help us grow** — our server listings and ways to support the community: \`/listings\`${ctx.commands.has('support') ? ' · `/support`' : ''}`,
           ]
         : []),
     ].join('\n\n'),

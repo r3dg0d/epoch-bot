@@ -832,14 +832,6 @@ Set channel slowmode
 |---|---|---|
 | `/slowmode` | moderator | `seconds` (integer) — 0 to disable, max 21600<br>`channel?` (channel) — Channel (default: this one) |
 
-## /socials
-
-Discover all official The Next Epoch platforms
-
-| Command | Level | Options |
-|---|---|---|
-| `/socials` | member | — |
-
 ## /socials-admin
 
 [Admin] Official platforms and the community-expansion announcement

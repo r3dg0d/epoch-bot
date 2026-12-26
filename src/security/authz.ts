@@ -237,7 +237,7 @@ export const COMMAND_LEVELS: Record<string, Level> = {
   'partnership.dashboard': 'moderator',
   'partnership.export': 'admin',
   community: 'admin',
-  // Official platforms & listings (management only; /socials, /listings, /support are public)
+  // Official platforms & listings (management only; /listings, /support are public)
   'socials-admin': 'admin',
   'listings-admin': 'admin',
   bluesky: 'admin',
