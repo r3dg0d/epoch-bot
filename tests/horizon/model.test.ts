@@ -468,7 +468,7 @@ describe('Horizon storage', () => {
     old.exec(`INSERT INTO ein_items (guild_id, source_name, dedup_key, title, title_norm, url, created_at, updated_at)
       VALUES ('g1', 'Fixture', 'key', 'Finding', 'finding', 'https://example.com', 10, 10)`);
     const before = old.all('SELECT * FROM ein_items');
-    expect(old.migrate()).toEqual([38]);
+    expect(old.migrate(readMigrations().filter((m) => m.version <= 38))).toEqual([38]);
     expect(old.all('SELECT * FROM ein_items')).toEqual(before);
     expect(old.all('PRAGMA foreign_key_check')).toEqual([]);
     old.close();

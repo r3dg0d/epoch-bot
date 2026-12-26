@@ -237,12 +237,9 @@ export const COMMAND_LEVELS: Record<string, Level> = {
   'partnership.dashboard': 'moderator',
   'partnership.export': 'admin',
   community: 'admin',
-  // Official platforms & listings (management only; /listings, /support are public)
-  'socials-admin': 'admin',
+  // Server listings (management only; /listings, /support are public)
   'listings-admin': 'admin',
-  bluesky: 'admin',
   publish: 'admin',
-  'reddit-admin': 'admin',
   // Forecasts: members predict; staff create/resolve/annul (re-checked in the command)
   'predict.create': 'moderator',
   'predict.resolve': 'moderator',

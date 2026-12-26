@@ -132,6 +132,10 @@ remote models (`si.localModels`, then `si.localFallback` in `/etc/epoch/config.y
 
 ## Cross-platform publishing
 
+> **Retired:** The Next Epoch now lives on Discord only. `/reddit`, `/reddit-admin` and `/bluesky` are gone, and
+> migration 039 switches both integrations off. `/publish` delivers to Discord only. The Reddit and Bluesky details
+> below describe the dormant code and are kept for reference.
+
 Every public post outside Discord goes through one approval workflow (`/publish`, migration 011):
 
 1. A draft is created — by an administrator (`/publish draft`, `/bluesky draft`, `/reddit-admin draft`) or

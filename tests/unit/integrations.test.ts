@@ -608,6 +608,17 @@ describe('cross-platform publishing', () => {
     await expect(svc.edit(r.draft.id, { body: 'v3' })).rejects.toThrow(/already/);
   });
 
+  it('never sends an older draft to a platform that has been switched off', async () => {
+    const live = fakeAdapter('bluesky', [ok('p1')]);
+    let state: 'ok' | 'disabled' = 'ok';
+    const { svc, store } = publishing({ bluesky: { ...live, state: () => state } });
+    const r = await svc.create(G, { sourceKind: 'manual', body: 'Old', targets: ['bluesky'] });
+    if (!('draft' in r)) throw new Error('expected a draft');
+    state = 'disabled';
+    await svc.approve(r.draft.id, 1, ADMIN);
+    expect(store.delivery(r.draft.id, 'bluesky')!.status).toBe('unsupported');
+  });
+
   it('supports partial success and retries only what failed', async () => {
     const b = fakeAdapter('bluesky', [ok('bsky-1')]);
     const rd = fakeAdapter('reddit', [{ status: 'failed', error: 'timeout', transient: true }, ok('t3_x')]);
@@ -868,7 +879,7 @@ describe('cross-platform analytics', () => {
     const DAY = 86_400_000;
     let lines = hub.platformSummary(G, Date.now() - 7 * DAY, Date.now());
     expect(lines[0]).toBe('Reddit members: unavailable — EPOCH Bridge is not connected');
-    expect(lines[1]).toBe('Bluesky followers: unavailable — not checked yet');
+    expect(lines.join('\n')).not.toContain('Bluesky followers'); // switched off: not reported at all
     expect(lines).toContain('Publications: none in this period');
     hub.reddit.recordMetric(G, 'reddit', 'subscribers', 0, 'epoch-bridge');
     lines = hub.platformSummary(G, Date.now() - 7 * DAY, Date.now());
@@ -897,14 +908,10 @@ describe('configuration, commands and migration', () => {
     expect(c.bluesky.enabled).toBe(false);
   });
 
-  it('registers the commands with administrator-only management', () => {
-    for (const c of ['publish', 'reddit', 'reddit-admin', 'bluesky']) expect(COMMAND_MAP.has(c)).toBe(true);
+  it('registers /publish with administrator-only management', () => {
+    expect(COMMAND_MAP.has('publish')).toBe(true);
     for (const s of ['draft', 'edit', 'preview', 'approve', 'discard', 'status', 'retry', 'history'])
       expect(requiredLevel('publish', s)).toBe('admin');
-    for (const s of ['status', 'configure', 'test', 'diagnostics', 'draft', 'refresh', 'notifications'])
-      expect(requiredLevel('reddit-admin', s)).toBe('admin');
-    for (const s of ['info', 'latest', 'stats', 'schedule'])
-      expect(requiredLevel('reddit', s)).toBe('member');
   });
 
   it('migration 011 is applied', () => {

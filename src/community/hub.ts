@@ -39,7 +39,7 @@ import {
   xAdapter,
   type PlatformAdapter,
 } from '../publishing/adapters.js';
-import { announcementDraft, breakthroughDraft, milestoneDraft } from '../publishing/format.js';
+import { breakthroughDraft, milestoneDraft } from '../publishing/format.js';
 import { reviewCard } from '../publishing/render.js';
 import { PublishingService } from '../publishing/service.js';
 import { PublicationStore, type Draft, type DraftInput, type Platform } from '../publishing/store.js';
@@ -53,13 +53,7 @@ import {
   type RedditConfig,
 } from '../reddit/service.js';
 import type { Evidence } from '../research/evidence.js';
-import {
-  EXPANSION_KIND,
-  EXPANSION_VERSION,
-  expansionAnnouncement,
-  type ListingView,
-  type SocialModel,
-} from './socialRender.js';
+import { type ListingView, type SocialModel } from './socialRender.js';
 import {
   Look,
   bumpDashboard,
@@ -75,29 +69,6 @@ import {
 export const PRIMARY_PROVIDER = 'disboard';
 /** At most this many comment notifications per 10 minutes (comments are opt-in and lower priority). */
 export const COMMENT_BURST = 5;
-
-export interface AnnouncementRow {
-  id: number;
-  guild_id: string;
-  kind: string;
-  channel_id: string;
-  message_id: string;
-  template_version: number;
-  registry_version: number;
-  content_hash: string;
-  active: number;
-  published_by: string | null;
-  published_at: number;
-  updated_at: number;
-}
-
-export type PublishResult =
-  | { status: 'published'; row: AnnouncementRow }
-  | { status: 'exists'; row: AnnouncementRow }
-  | { status: 'no-channel' };
-
-export type RefreshResult =
-  { status: 'edited' | 'unchanged'; row: AnnouncementRow } | { status: 'missing' } | { status: 'none' };
 
 interface DashboardRow {
   channel_id: string;
@@ -780,28 +751,6 @@ export class CommunityHub {
     };
   }
 
-  activeAnnouncement(guildId: string, kind = EXPANSION_KIND): AnnouncementRow | undefined {
-    return this.db.get<AnnouncementRow>(
-      'SELECT * FROM community_announcements WHERE guild_id = ? AND kind = ? AND active = 1',
-      [guildId, kind],
-    );
-  }
-
-  announcementHistory(guildId: string, kind = EXPANSION_KIND): AnnouncementRow[] {
-    return this.db.all<AnnouncementRow>(
-      'SELECT * FROM community_announcements WHERE guild_id = ? AND kind = ? ORDER BY id DESC LIMIT 10',
-      [guildId, kind],
-    );
-  }
-
-  async expansionPayload(guildId: string, publishedAt: number): Promise<Payload> {
-    return expansionAnnouncement(
-      this.look(guildId),
-      this.socialModel(await this.client.guilds.fetch(guildId)),
-      publishedAt,
-    );
-  }
-
   private async messageAlive(guildId: string, channelId: string, messageId: string): Promise<boolean> {
     const ch = await this.textChannel(guildId, channelId);
     if (!ch) return false;
@@ -812,91 +761,6 @@ export class CommunityHub {
       if ((err as { code?: number }).code === 10008) return false;
       throw err;
     }
-  }
-
-  /**
-   * Publish the community-expansion announcement. Refuses to duplicate a live one unless `forceNew`
-   * (the explicit administrator option); a deleted one is retired automatically. Never mentions anyone.
-   */
-  async publishExpansion(
-    guildId: string,
-    actorId: string,
-    opts: { forceNew?: boolean; channelKey?: string } = {},
-  ): Promise<PublishResult> {
-    return this.mutex.run(`announce:${guildId}`, async () => {
-      const cur = this.activeAnnouncement(guildId);
-      if (cur) {
-        if (await this.messageAlive(guildId, cur.channel_id, cur.message_id)) {
-          if (!opts.forceNew) return { status: 'exists' as const, row: cur };
-        }
-        this.db.run('UPDATE community_announcements SET active = 0, updated_at = ? WHERE id = ?', [
-          this.clock(),
-          cur.id,
-        ]);
-      }
-      const t = this.clock();
-      const payload = await this.expansionPayload(guildId, t);
-      const sent = await this.send(guildId, opts.channelKey ?? 'announcements', payload);
-      if (!sent) return { status: 'no-channel' as const };
-      const r = this.db.run(
-        `INSERT INTO community_announcements (guild_id, kind, channel_id, message_id, template_version, registry_version, content_hash, active, published_by, published_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
-        [
-          guildId,
-          EXPANSION_KIND,
-          sent.channelId,
-          sent.messageId,
-          EXPANSION_VERSION,
-          this.socials.version(guildId),
-          hashPayload(payload),
-          actorId,
-          t,
-          t,
-        ],
-      );
-      if (this.settings.get(guildId).community.bluesky.drafts.announcements)
-        await this.propose(
-          guildId,
-          announcementDraft({
-            messageId: sent.messageId,
-            invite: this.inviteFor(guildId, 'bluesky'),
-            reddit: this.socials.get(guildId, 'reddit')?.url ?? null,
-          }),
-        ).catch((err) => this.log.warn({ err }, 'announcement draft failed'));
-      return {
-        status: 'published' as const,
-        row: this.db.get<AnnouncementRow>('SELECT * FROM community_announcements WHERE id = ?', [
-          Number(r.lastInsertRowid),
-        ])!,
-      };
-    });
-  }
-
-  /** Re-render the live announcement from the current registry and edit it in place (no new message). */
-  async refreshExpansion(guildId: string): Promise<RefreshResult> {
-    return this.mutex.run(`announce:${guildId}`, async () => {
-      const cur = this.activeAnnouncement(guildId);
-      if (!cur) return { status: 'none' as const };
-      const payload = await this.expansionPayload(guildId, cur.published_at);
-      const hash = hashPayload(payload);
-      if (hash === cur.content_hash && (await this.messageAlive(guildId, cur.channel_id, cur.message_id)))
-        return { status: 'unchanged' as const, row: cur };
-      if (!(await this.edit(guildId, cur.channel_id, cur.message_id, payload))) {
-        this.db.run('UPDATE community_announcements SET active = 0, updated_at = ? WHERE id = ?', [
-          this.clock(),
-          cur.id,
-        ]);
-        return { status: 'missing' as const };
-      }
-      this.db.run(
-        'UPDATE community_announcements SET content_hash = ?, template_version = ?, registry_version = ?, updated_at = ? WHERE id = ?',
-        [hash, EXPANSION_VERSION, this.socials.version(guildId), this.clock(), cur.id],
-      );
-      return {
-        status: 'edited' as const,
-        row: this.db.get<AnnouncementRow>('SELECT * FROM community_announcements WHERE id = ?', [cur.id])!,
-      };
-    });
   }
 
   // ── Cross-platform publishing ─────────────────────────────────────────────────
@@ -1372,9 +1236,14 @@ export class CommunityHub {
       const stale = this.clock() - m.observed_at > 2 * 86_400_000 ? ' (stale)' : '';
       return `${label}: **${m.value.toLocaleString('en-US')}** (${source}, ${ago(m.observed_at)})${stale}`;
     };
+    const c = this.settings.get(guildId).community;
     const lines = [
-      metric('reddit', 'subscribers', 'Reddit members', 'EPOCH Bridge', 'EPOCH Bridge is not connected'),
-      metric('bluesky', 'followers', 'Bluesky followers', 'Bluesky public API', 'not checked yet'),
+      ...(c.reddit.enabled
+        ? [metric('reddit', 'subscribers', 'Reddit members', 'EPOCH Bridge', 'EPOCH Bridge is not connected')]
+        : []),
+      ...(c.bluesky.enabled
+        ? [metric('bluesky', 'followers', 'Bluesky followers', 'Bluesky public API', 'not checked yet')]
+        : []),
     ];
     const pubs = this.db.all<{ platform: string; status: string; n: number }>(
       `SELECT d.platform, d.status, COUNT(*) AS n FROM publication_deliveries d JOIN publication_drafts p ON p.id = d.draft_id
@@ -1402,10 +1271,11 @@ export class CommunityHub {
     return lines;
   }
 
-  /** Hourly: Bluesky session check (when enabled) and public follower count. */
+  /** Hourly, only while Bluesky is enabled: session check and public follower count. */
   async checkPlatforms(guildId: string): Promise<void> {
     const c = this.settings.get(guildId).community;
-    if (c.bluesky.enabled && credentialsFromEnv()) {
+    if (!c.bluesky.enabled) return;
+    if (credentialsFromEnv()) {
       const h = await this.adapters.bluesky.healthCheck(guildId);
       this.reddit.setState(
         guildId,

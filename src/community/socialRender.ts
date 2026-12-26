@@ -1,10 +1,9 @@
 /**
- * Rendering for official platforms, server listings and the community-expansion announcement.
+ * Rendering for server listings and ways to support the community.
  * Pure functions over registry data: every URL comes from the social registry or the listing registry,
  * never from this file. Link buttons only — nothing here can be pressed to make EPOCH act.
  */
 import { ButtonBuilder, ButtonStyle, EmbedBuilder, type APIEmbed } from 'discord.js';
-import { BUILD_MOTTO, MOTTO } from '../initialization/compose.js';
 import { LIMITS, sanitizeInline, truncate } from '../services/embeds.js';
 import type { ListingRow, ProviderRow } from './providers.js';
 import type { Look, Payload } from './render.js';
@@ -17,10 +16,6 @@ export const BRAND = {
   champagne: 0xb89a60,
   highlight: 0xd6b77c,
 } as const;
-
-export const EXPANSION_KIND = 'community-expansion';
-/** Bump when the announcement copy or layout changes, so /socials-admin refresh knows to edit it. */
-export const EXPANSION_VERSION = 1;
 
 export const EPOCH_FOOTER = 'EPOCH  ◈  THE NEXT EPOCH';
 
@@ -85,23 +80,6 @@ export function linkRows(buttons: LinkButton[], perRow = 4): Payload['components
   return out;
 }
 
-const platformLabel = (p: SocialPlatform) => p.buttonLabel ?? p.name;
-const mark = (p: SocialPlatform) => (p.emoji ? `${p.emoji} ` : '');
-
-/** Platform buttons, then (when available) a "Server Listings" button to #bump. */
-function platformButtons(m: SocialModel): LinkButton[] {
-  const b: LinkButton[] = m.platforms.map((p) => ({ label: platformLabel(p), url: p.url, emoji: p.emoji }));
-  if (m.bumpChannelId)
-    b.push({ label: 'Server Listings', url: channelUrl(m.guildId, m.bumpChannelId), emoji: '📈' });
-  return b;
-}
-
-/** Rows that follow the announcement's layout: the first four platforms, then the rest. */
-function announcementRows(m: SocialModel): Payload['components'] {
-  const b = platformButtons(m);
-  return [...linkRows(b.slice(0, 4), 4), ...linkRows(b.slice(4), 5)].slice(0, 5);
-}
-
 /** One listing as a member-facing line. Only facts from the registry: no invented commands or cooldowns. */
 export function listingLine(v: ListingView, bump: string): string {
   const p = v.provider;
@@ -130,20 +108,6 @@ export function fmtCooldown(s: number): string {
 
 const bumpRef = (m: SocialModel) => (m.bumpChannelId ? `<#${m.bumpChannelId}>` : '#bump');
 
-/** Split blocks across embeds so no description exceeds Discord's limit. */
-function pack(blocks: string[], max = 3900): string[] {
-  const out: string[] = [];
-  let cur = '';
-  for (const b of blocks) {
-    if (cur && (cur + '\n\n' + b).length > max) {
-      out.push(cur);
-      cur = b;
-    } else cur = cur ? `${cur}\n\n${b}` : b;
-  }
-  if (cur) out.push(cur);
-  return out;
-}
-
 /** Total characters Discord counts toward the 6000-per-message embed budget. */
 export function embedChars(embeds: APIEmbed[]): number {
   return embeds.reduce(
@@ -156,78 +120,6 @@ export function embedChars(embeds: APIEmbed[]): number {
       (e.fields ?? []).reduce((x, f) => x + f.name.length + f.value.length, 0),
     0,
   );
-}
-
-// ── The community-expansion announcement ─────────────────────────────────────
-
-export function expansionAnnouncement(look: Look, m: SocialModel, publishedAt: number): Payload {
-  const head = embed('THE NEXT EPOCH — A NEW CHAPTER BEGINS');
-  if (m.logoUrl) head.setThumbnail(m.logoUrl);
-  head.setDescription(
-    [
-      `${look.p('growth')}**Our horizons are expanding.**`,
-      'The Next Epoch is growing beyond Discord. We’re establishing a broader presence across the internet to bring together people who share our curiosity, optimism, and passion for humanity’s future.',
-      'Over the past several days, we’ve been working behind the scenes to build the foundations of a larger, more connected community.',
-      'Today, we’re excited to share what we’ve been working on.',
-    ].join('\n\n'),
-  );
-
-  const platformBlocks = m.platforms.map(
-    (p) =>
-      `${mark(p)}**[${sanitizeInline(p.name)}](${p.url})**${p.description ? `\n${sanitizeInline(p.description)}` : ''}`,
-  );
-  const platformEmbeds = pack(platformBlocks).map((d, i) =>
-    embed(i === 0 ? 'OUR OFFICIAL PLATFORMS' : 'OUR OFFICIAL PLATFORMS (CONTINUED)').setDescription(d),
-  );
-
-  const discovery = embed('NEW BOTS & COMMUNITY DISCOVERY', BRAND.highlight).setDescription(
-    [
-      `${look.p('directory')}You may have also noticed that we’ve recently added some new bots to the Discord server.`,
-      'This is because we’ve listed The Next Epoch on additional Discord server discovery platforms to help more like-minded individuals find and join our community.',
-      'Some of these platforms require their own Discord bots to verify the server, maintain its listing, or provide community discovery features.',
-      'These additions are part of our ongoing effort to grow The Next Epoch and establish a welcoming community for futurists, transhumanists, researchers, developers, philosophers, and anyone interested in humanity’s next chapter.',
-      ...(m.listings.length
-        ? [`**Where to find us**\n${m.listings.map((v) => listingLine(v, bumpRef(m))).join('\n')}`]
-        : []),
-      `Where supported, members can help our community gain visibility by voting for the server or using the listing platform’s bump features — always by hand, with your own account, in ${bumpRef(m)}.`,
-      'Every little contribution helps!',
-    ].join('\n\n'),
-  );
-
-  const closing = embed('HELP SHAPE OUR GROWING COMMUNITY').setDescription(
-    [
-      'We’re still in the early stages of building The Next Epoch, which means every member has an opportunity to help shape its future.',
-      `You can support the community by:\n${[
-        'Joining our official subreddit.',
-        'Following our social media accounts.',
-        'Participating in community discussions.',
-        'Sharing interesting scientific and technological discoveries.',
-        'Inviting like-minded friends.',
-        'Supporting our Discord server listings.',
-        'Sharing your projects, ideas, and predictions.',
-        'Providing suggestions for improving the community.',
-      ]
-        .map((x) => `• ${x}`)
-        .join('\n')}`,
-      'Our goal isn’t simply to accumulate members. It’s to build a meaningful community of people who genuinely care about the future.',
-      `${look.p('milestone')}**Looking ahead**`,
-      'The Next Epoch is more than a Discord server.',
-      'Our long-term vision is to establish a thriving, interconnected community dedicated to exploring the possibilities of synthetic intelligence (SI), scientific advancement, human enhancement, and the evolution of civilization.',
-      'We’re building the foundations today for something that could become much greater tomorrow.',
-      'Thank you to everyone who has joined us during these early stages. Your participation, curiosity, and enthusiasm are what make this community possible.',
-      'This is only the beginning.',
-      `**${BUILD_MOTTO}**\n**${MOTTO}**`,
-      '— The Next Epoch Administration & EPOCH',
-    ].join('\n\n'),
-  );
-  if (m.bannerUrl) closing.setImage(m.bannerUrl);
-  footer(look, closing, publishedAt);
-
-  return {
-    embeds: [head, ...platformEmbeds, discovery, closing].map((e) => e.toJSON()),
-    components: announcementRows(m),
-    allowedMentions: { parse: [] },
-  };
 }
 
 // ── Public commands ─────────────────────────────────────────────────────────
@@ -270,22 +162,14 @@ export function listingsPayload(look: Look, m: SocialModel): Payload {
 export function supportPayload(look: Look, m: SocialModel): Payload {
   const e = embed('◈ SUPPORT THE NEXT EPOCH');
   if (m.logoUrl) e.setThumbnail(m.logoUrl);
-  const reddit = m.platforms.find((p) => p.key === 'reddit');
   const invite = m.platforms.find((p) => p.key === 'discord');
-  const others = m.platforms.filter((p) => p.key !== 'reddit' && p.key !== 'discord');
   const sections = [
     `${look.p('growth')}The Next Epoch grows through its members. Here is how you can help.`,
-    reddit ? `**Reddit community**\n${mark(reddit)}[${sanitizeInline(reddit.name)}](${reddit.url})` : null,
-    others.length
-      ? `**Official platforms**\n${others.map((p) => `${mark(p)}[${sanitizeInline(p.name)}](${p.url})`).join('\n')}`
-      : null,
     invite ? `**Invite a friend**\n${invite.url}` : null,
     m.listings.length
       ? `**Server listings**\n${m.listings.map((v) => listingLine(v, bumpRef(m))).join('\n')}`
       : null,
     `**Ways to contribute**\n${[
-      'Join the subreddit and take part in its discussions.',
-      'Follow our accounts and share posts you find valuable.',
       'Share discoveries, projects, ideas and predictions in the community channels.',
       'Invite friends who would enjoy the conversation.',
       `Bump or vote for our listings by hand in ${bumpRef(m)}.`,
@@ -297,8 +181,6 @@ export function supportPayload(look: Look, m: SocialModel): Payload {
   e.setDescription(truncate(sections.join('\n\n'), LIMITS.description));
   footer(look, e);
   const buttons: LinkButton[] = [];
-  if (reddit)
-    buttons.push({ label: reddit.buttonLabel ?? 'Join Reddit', url: reddit.url, emoji: reddit.emoji });
   if (invite) buttons.push({ label: 'Invite a Friend', url: invite.url, emoji: invite.emoji });
   if (m.bumpChannelId)
     buttons.push({ label: 'Server Listings', url: channelUrl(m.guildId, m.bumpChannelId), emoji: '📈' });
