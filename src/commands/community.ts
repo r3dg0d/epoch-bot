@@ -306,7 +306,7 @@ export const epochHelpSub: [
     field(
       e,
       'Community',
-      `\`/promotion status\` · \`/promotion subscribe\` · \`/promotion leaderboard\` in ${ch('bump')}\n\`/partnership apply\` · \`/partnership list\`\n\`/stats\` · \`/profile\` · \`/suggest\` · \`/topic random\`\nBeyond Discord: \`/socials\` · \`/listings\` · \`/support\``,
+      `\`/promotion status\` · \`/promotion subscribe\` · \`/promotion leaderboard\` in ${ch('bump')}\n\`/partnership apply\` · \`/partnership list\`\n\`/stats\` · \`/profile\` · \`/suggest\` · \`/topic random\`\nHelp us grow: \`/listings\` · \`/support\``,
     );
     field(
       e,

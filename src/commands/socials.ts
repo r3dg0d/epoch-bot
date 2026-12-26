@@ -1,5 +1,5 @@
 /**
- * /socials, /listings, /support (members) and /socials-admin, /listings-admin (administrators).
+ * /listings, /support (members) and /socials-admin, /listings-admin (administrators).
  * Everything reads the social registry and the listing registry; nothing here hard-codes a URL.
  */
 import {
@@ -17,7 +17,6 @@ import {
   embedChars,
   fmtCooldown,
   listingsPayload,
-  socialsPayload,
   supportPayload,
 } from '../community/socialRender.js';
 import { SOCIAL_CATEGORIES, validateMark, validateUrl, type SocialCategory } from '../community/socials.js';
@@ -43,18 +42,6 @@ async function guarded(ctx: AppContext, i: I, fn: () => Promise<unknown>) {
 }
 
 // ── Member commands ──────────────────────────────────────────────────────────
-
-export const socialsCommand: Command = {
-  data: new SlashCommandBuilder()
-    .setName('socials')
-    .setDescription('Discover all official The Next Epoch platforms')
-    .setContexts(InteractionContextType.Guild)
-    .toJSON(),
-  execute(ctx, i) {
-    const hub = ctx.community;
-    return i.reply(ephemeral(socialsPayload(hub.look(i.guildId), hub.socialModel(i.guild))));
-  },
-};
 
 export const listingsCommand: Command = {
   data: new SlashCommandBuilder()
@@ -616,7 +603,6 @@ export const listingsAdminCommand: Command = {
 };
 
 export const SOCIAL_COMMANDS: Command[] = [
-  socialsCommand,
   listingsCommand,
   supportCommand,
   socialsAdminCommand,

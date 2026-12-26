@@ -177,7 +177,7 @@ review. EPOCH never messages other servers or their members.
 
 ## Official platforms, listings and announcements
 
-**Social registry** (`social_platforms`, migration 009). Every official link EPOCH shows — `/socials`, `/support`,
+**Social registry** (`social_platforms`, migration 009). Every official link EPOCH shows — `/support`,
 the community-expansion announcement — comes from this table. Each platform has a key,
 display name, https URL, button label, description, emoji/mark, category (`community`, `social`, `directory`,
 `resource`), display order and an enabled flag. Well-known keys are pinned to their real hosts (`reddit`/`wiki` →
@@ -202,7 +202,7 @@ automatically.
 
 | Command | Level | Purpose |
 |---|---|---|
-| `/socials` · `/listings` · `/support` | member | Official platforms · server listings · how to help (private replies) |
+| `/listings` · `/support` | member | Server listings · how to help (private replies) |
 | `/socials-admin announce [publish-new]` · `preview` · `refresh` | admin | Publish, preview privately, update in place |
 | `/socials-admin add` · `edit` · `remove` · `list` | admin | Manage platforms (validated https URLs) |
 | `/listings-admin add` · `edit [clear]` · `remove` · `list` | admin | Manage listings (built-ins are hidden, not deleted) |

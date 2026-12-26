@@ -20,7 +20,6 @@ import {
   expansionAnnouncement,
   listingLine,
   listingsPayload,
-  socialsPayload,
   supportPayload,
   type ListingView,
   type SocialModel,
@@ -246,12 +245,11 @@ describe('community-expansion announcement', () => {
   it('member commands reuse the registry and stay within limits', () => {
     const env = testEnv();
     const m = model(env);
-    for (const p of [socialsPayload(look, m), listingsPayload(look, m), supportPayload(look, m)]) {
+    for (const p of [listingsPayload(look, m), supportPayload(look, m)]) {
       expect(embedChars(p.embeds)).toBeLessThanOrEqual(6000);
       expect(p.components.every((r) => r.components.length <= 5)).toBe(true);
       expect(JSON.stringify(p)).not.toMatch(/@everyone|@here/);
     }
-    expect(JSON.stringify(socialsPayload(look, m))).toContain('bsky.app/profile/example.bsky.social');
     expect(JSON.stringify(listingsPayload(look, m))).toContain('discordservers.com/server/1');
     expect(JSON.stringify(supportPayload(look, m))).toContain('https://discord.gg/example');
   });
@@ -356,13 +354,14 @@ describe('managed announcement (mocked discord.js client)', () => {
 
 describe('commands and permissions', () => {
   it('registers the public and admin commands with server-side admin checks', () => {
-    for (const c of ['socials', 'listings', 'support', 'socials-admin', 'listings-admin'])
+    for (const c of ['listings', 'support', 'socials-admin', 'listings-admin'])
       expect(COMMAND_MAP.has(c)).toBe(true);
-    for (const c of ['socials', 'listings', 'support']) expect(requiredLevel(c)).toBe('member');
+    for (const c of ['listings', 'support']) expect(requiredLevel(c)).toBe('member');
     for (const s of ['announce', 'preview', 'refresh', 'add', 'remove', 'edit', 'list'])
       expect(requiredLevel('socials-admin', s)).toBe('admin');
     for (const s of ['add', 'remove', 'edit', 'list'])
       expect(requiredLevel('listings-admin', s)).toBe('admin');
+    expect(COMMAND_MAP.has('socials')).toBe(false);
     const cmds = implementedCommands();
     expect(cmds.has('socials-admin announce')).toBe(true);
     expect(COMMAND_MAP.get('socials-admin')!.data.default_member_permissions).toBeTruthy();
@@ -408,10 +407,7 @@ describe('The Next Epoch YouTube rollout', () => {
       const env = testEnv();
       const view = model(env, { guildId, platforms: registry.all(guildId, { enabledOnly: true }) });
       const look = new Look(G);
-      for (const payload of [
-        socialsPayload(look, view),
-        expansionAnnouncement(look, view, 1_700_000_000_000),
-      ]) {
+      for (const payload of [expansionAnnouncement(look, view, 1_700_000_000_000)]) {
         const json = JSON.stringify(payload);
         expect(json).toContain(channel);
         expect(json).not.toMatch(/grivio|griv\.io/i);

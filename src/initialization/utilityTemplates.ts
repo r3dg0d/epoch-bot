@@ -78,8 +78,8 @@ export const UTILITY_TEMPLATES: InitTemplate[] = [
                 cmd(ctx, 'predict leaderboard'),
               ) &&
                 `Observatory & forecasts: ${list(cmd(ctx, 'observatory overview'), cmd(ctx, 'predict list'), cmd(ctx, 'predict leaderboard'))}`,
-              list(cmd(ctx, 'socials'), cmd(ctx, 'listings'), cmd(ctx, 'support')) &&
-                `Beyond Discord — our subreddit, wiki, socials and listings: ${list(cmd(ctx, 'socials'), cmd(ctx, 'listings'), cmd(ctx, 'support'))}`,
+              list(cmd(ctx, 'listings'), cmd(ctx, 'support')) &&
+                `Help us grow — server listings and support: ${list(cmd(ctx, 'listings'), cmd(ctx, 'support'))}`,
               list(cmd(ctx, 'topic random'), cmd(ctx, 'poll')) &&
                 `Fun & discussion: ${list(cmd(ctx, 'topic random'), cmd(ctx, 'poll'))}`,
               `Roles: choose interests and notifications in ${ch(ctx, 'roles')}`,

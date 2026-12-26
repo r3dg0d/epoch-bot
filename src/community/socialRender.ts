@@ -89,16 +89,16 @@ const platformLabel = (p: SocialPlatform) => p.buttonLabel ?? p.name;
 const mark = (p: SocialPlatform) => (p.emoji ? `${p.emoji} ` : '');
 
 /** Platform buttons, then (when available) a "Server Listings" button to #bump. */
-function platformButtons(m: SocialModel, opts: { listings: boolean }): LinkButton[] {
+function platformButtons(m: SocialModel): LinkButton[] {
   const b: LinkButton[] = m.platforms.map((p) => ({ label: platformLabel(p), url: p.url, emoji: p.emoji }));
-  if (opts.listings && m.bumpChannelId)
+  if (m.bumpChannelId)
     b.push({ label: 'Server Listings', url: channelUrl(m.guildId, m.bumpChannelId), emoji: '📈' });
   return b;
 }
 
 /** Rows that follow the announcement's layout: the first four platforms, then the rest. */
 function announcementRows(m: SocialModel): Payload['components'] {
-  const b = platformButtons(m, { listings: true });
+  const b = platformButtons(m);
   return [...linkRows(b.slice(0, 4), 4), ...linkRows(b.slice(4), 5)].slice(0, 5);
 }
 
@@ -232,34 +232,6 @@ export function expansionAnnouncement(look: Look, m: SocialModel, publishedAt: n
 
 // ── Public commands ─────────────────────────────────────────────────────────
 
-const INTRO =
-  'The Next Epoch is a community exploring synthetic intelligence (SI), AGI and ASI, transhumanism, radical longevity, digital immortality, space exploration, philosophy, and the advancement of civilization.';
-
-export function socialsPayload(look: Look, m: SocialModel): Payload {
-  const e = embed('◈ THE NEXT EPOCH · OFFICIAL PLATFORMS');
-  if (m.logoUrl) e.setThumbnail(m.logoUrl);
-  e.setDescription(
-    [
-      `${look.p('epoch')}${INTRO}`,
-      m.platforms.length
-        ? m.platforms
-            .map(
-              (p) =>
-                `${mark(p)}**[${sanitizeInline(p.name)}](${p.url})**${p.description ? `\n${truncate(sanitizeInline(firstSentence(p.description)), 200)}` : ''}`,
-            )
-            .join('\n\n')
-        : 'No official platforms have been registered yet.',
-      `*${BUILD_MOTTO}*`,
-    ].join('\n\n'),
-  );
-  footer(look, e);
-  return {
-    embeds: [e.toJSON()],
-    components: linkRows(platformButtons(m, { listings: false }), 4),
-    allowedMentions: { parse: [] },
-  };
-}
-
 export function listingsPayload(look: Look, m: SocialModel): Payload {
   const e = embed('◈ THE NEXT EPOCH · SERVER LISTINGS');
   const thumb = look.image('directory', 128);
@@ -332,6 +304,3 @@ export function supportPayload(look: Look, m: SocialModel): Payload {
     buttons.push({ label: 'Server Listings', url: channelUrl(m.guildId, m.bumpChannelId), emoji: '📈' });
   return { embeds: [e.toJSON()], components: linkRows(buttons, 5), allowedMentions: { parse: [] } };
 }
-
-/** The first paragraph of a description (the summary line /socials shows). */
-const firstSentence = (s: string) => s.split('\n')[0] ?? s;
