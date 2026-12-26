@@ -1,5 +1,6 @@
 import {
   ChannelType,
+  Collection,
   OverwriteType,
   PermissionFlagsBits as P,
   type ButtonInteraction,
@@ -38,6 +39,9 @@ describe('private staff applications', () => {
   it('validates the role and limits answers', () => {
     expect(normalizeAnswer(0, ' moderator ')).toBe('Moderator');
     expect(normalizeAnswer(0, 'founder')).toBe('Co-founder');
+    expect(normalizeAnswer(0, '**Either**.')).toBe('Either');
+    expect(normalizeAnswer(0, 'either is fine')).toBe('Either');
+    expect(normalizeAnswer(0, 'co founder')).toBe('Co-founder');
     expect(normalizeAnswer(0, 'admin')).toBeNull();
     expect(normalizeAnswer(1, 'x'.repeat(801))).toBeNull();
     expect(normalizeAnswer(2, '   ')).toBeNull();
@@ -46,10 +50,6 @@ describe('private staff applications', () => {
     const f = fixture('100000000000000101');
     await f.open();
     expect(f.userSend.mock.calls[0]?.[0].content).toContain('Question 1');
-    await f.message('ignore unrelated standalone texts', null);
-    expect(f.reviewSend).not.toHaveBeenCalled();
-    await f.message('Founder', 'wrong-message');
-    expect(f.dmSend).not.toHaveBeenCalled();
     let lastId = 'first';
     for (const body of [
       'Founder',
@@ -72,6 +72,59 @@ describe('private staff applications', () => {
     expect(f.dmSend.mock.calls.at(-1)?.[0].content).toContain('Application sent');
     await f.message('SUBMIT', lastId);
     expect(f.reviewSend).toHaveBeenCalledTimes(1);
+  });
+  it('accepts answers typed as normal messages, without Discord’s Reply', async () => {
+    const f = fixture('100000000000000107');
+    await f.open();
+    await f.message('Either', null);
+    expect(f.dmSend.mock.calls.at(-1)?.[0].content).toContain('Question 2');
+    for (const body of ['Reasons', 'Experience', 'Weekends', 'De-escalate']) await f.message(body, null);
+    const last = f.dmSend.mock.calls.at(-1)![0];
+    expect(last.content).toContain('SUBMIT');
+    // The applicant sees exactly what will be sent before confirming.
+    expect(last.embeds?.[0]?.data.fields.map((x) => x.value)).toEqual([
+      'Either',
+      'Reasons',
+      'Experience',
+      'Weekends',
+      'De-escalate',
+    ]);
+    expect(f.reviewSend).not.toHaveBeenCalled();
+    await f.message('submit', null);
+    expect(f.reviewSend).toHaveBeenCalledTimes(1);
+  });
+  it('repeats the current question for a reply to some other message instead of recording it', async () => {
+    const f = fixture('100000000000000108');
+    await f.open();
+    await f.message('Founder', 'wrong-message');
+    expect(f.dmSend).toHaveBeenCalledTimes(1);
+    expect(f.dmSend.mock.calls[0]![0].content).toContain('Question 1');
+    await f.message('Founder', null);
+    expect(f.dmSend.mock.calls.at(-1)?.[0].content).toContain('Question 2');
+  });
+  it('sends the current question again when Apply is clicked twice, keeping earlier answers', async () => {
+    const f = fixture('100000000000000109');
+    await f.open();
+    await f.message('Either', null);
+    await f.open();
+    expect(f.userSend).toHaveBeenCalledTimes(2);
+    expect(f.userSend.mock.calls[1]![0].content).toContain('Question 2');
+    await f.message('Reasons', null);
+    expect(f.dmSend.mock.calls.at(-1)?.[0].content).toContain('Question 3');
+  });
+  it('says so when the application was lost to a restart, once, and ignores unrelated DMs', async () => {
+    const f = fixture('100000000000000110');
+    f.history.push({ author: { id: bot }, content: 'Welcome to the server!' });
+    await f.message('hello', null);
+    expect(f.dmSend).not.toHaveBeenCalled();
+    f.history.unshift({ author: { id: bot }, content: `**Question 1 of 5**\n${QUESTIONS[0][1]}` });
+    await f.message('Either', null);
+    expect(f.dmSend).toHaveBeenCalledTimes(1);
+    const notice = f.dmSend.mock.calls[0]![0].content;
+    expect(notice).toContain('Apply for staff');
+    f.history.unshift({ author: { id: bot }, content: notice });
+    await f.message('Either', null);
+    expect(f.dmSend).toHaveBeenCalledTimes(1);
   });
   it('can cancel a private draft without sending', async () => {
     const f = fixture('100000000000000102');
@@ -146,9 +199,12 @@ function fixture(uid: string) {
   const userSend = vi.fn((_payload: { content: string }) =>
     Promise.resolve({ id: 'first', channelId: 'dm' }),
   );
-  const dmSend = vi.fn((_payload: { content: string }) =>
-    Promise.resolve({ id: `question-${dmSend.mock.calls.length}` }),
+  const dmSend = vi.fn(
+    (_payload: { content: string; embeds?: { data: { fields: { value: string }[] } }[] }) =>
+      Promise.resolve({ id: `question-${dmSend.mock.calls.length}` }),
   );
+  /** Earlier messages in the DM, newest first, as Discord returns them. */
+  const history: { author: { id: string }; content: string }[] = [];
   const review = {
     type: ChannelType.GuildText,
     guildId: gid,
@@ -198,7 +254,13 @@ function fixture(uid: string) {
       reference: ref && { messageId: ref },
       content,
       attachments: { size: 0 },
-      channel: { isSendable: () => true, send: dmSend },
+      channel: {
+        isSendable: () => true,
+        send: dmSend,
+        messages: {
+          fetch: () => Promise.resolve(new Collection(history.map((x, n) => [String(n), x] as const))),
+        },
+      },
     } as unknown as Message);
   return {
     ctx,
@@ -207,6 +269,7 @@ function fixture(uid: string) {
     open,
     message,
     dmSend,
+    history,
     userSend,
     reviewSend,
     interaction,
