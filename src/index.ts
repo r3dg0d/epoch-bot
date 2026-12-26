@@ -101,7 +101,7 @@ async function main() {
       GatewayIntentBits.Guilds,
       GatewayIntentBits.GuildMembers, // privileged: join verification and raid detection
       GatewayIntentBits.GuildMessages,
-      GatewayIntentBits.DirectMessages, // staff applications are opt-in and bound to DM replies
+      GatewayIntentBits.DirectMessages, // staff applications are opt-in; other DMs are ignored
       GatewayIntentBits.MessageContent, // privileged: anti-spam / link safety heuristics
       GatewayIntentBits.GuildModeration,
       GatewayIntentBits.GuildExpressions, // emoji deletions keep the emoji registry accurate

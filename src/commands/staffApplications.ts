@@ -23,7 +23,7 @@ const EMBED_TITLE = 'We’re still looking for staff';
 const PING =
   '@everyone We’re still looking for 1–2 co-founders and moderators. Click **Apply for staff** in the announcement above to start your application in DMs with EPOCH.';
 export const QUESTIONS = [
-  ['Role', 'Which role are you applying for? Reply **Co-founder**, **Moderator**, or **Either**.'],
+  ['Role', 'Which role are you applying for? Type **Co-founder**, **Moderator**, or **Either**.'],
   [
     'Why you’re applying',
     'What draws you to this community, and what would you like to help build or improve?',
@@ -50,7 +50,8 @@ type Draft = {
   reviewerId: string;
   ownerId: string;
   channelId?: string;
-  questionId?: string;
+  /** Every copy sent of the current question, so a Reply to any of them counts. */
+  questionIds: string[];
   answers: string[];
   busy: boolean;
 };
@@ -252,31 +253,63 @@ export const staffApplicationsCommand: Command = {
   },
 };
 
+const QUESTION_START = '**Question ';
+const CONFIRM_START = '**Ready to send?**';
 function prompt(index: number) {
   return index < QUESTIONS.length
-    ? `**Question ${index + 1} of ${QUESTIONS.length}**\n${QUESTIONS[index]![1]}`
-    : '**Ready to send?** Reply **SUBMIT** to send your answers to the server’s founder review channel, or **CANCEL** to discard the draft.';
+    ? `${QUESTION_START}${index + 1} of ${QUESTIONS.length}**\n${QUESTIONS[index]![1]}`
+    : CONFIRM_START +
+        ' Your answers are below. Type **SUBMIT** to send them to the server’s founder review channel, or **CANCEL** to discard the draft.';
 }
 export function normalizeAnswer(index: number, body: string): string | null {
   const text = body.trim();
   if (!text || text.length > MAX_ANSWER) return null;
   if (index !== 0) return text;
-  switch (text.toLowerCase()) {
-    case 'co-founder':
+  // People copy the bold, add a full stop, or write a short phrase.
+  const words = text.toLowerCase().replace(/[^a-z\s]/g, '');
+  if (/^(either|both)\b/.test(words)) return 'Either';
+  switch (words.replace(/\s/g, '')) {
     case 'cofounder':
     case 'founder':
       return 'Co-founder';
     case 'moderator':
     case 'mod':
       return 'Moderator';
-    case 'either':
-      return 'Either';
     default:
       return null;
   }
 }
-export function matchesQuestion(d: Draft, m: Pick<Message, 'channelId' | 'reference'>) {
-  return !!d.questionId && m.channelId === d.channelId && m.reference?.messageId === d.questionId;
+/** The current question, plus the applicant's own answers once they are ready to confirm. */
+function promptPayload(ctx: AppContext, userId: string, answers: readonly string[], prefix = '') {
+  return {
+    content: prefix + prompt(answers.length),
+    embeds:
+      answers.length === QUESTIONS.length
+        ? [applicantEmbed(ctx, userId, answers).setTitle('Your staff application')]
+        : [],
+    allowedMentions: { parse: [], repliedUser: false },
+  };
+}
+
+/** Send the open question again: the applicant may have missed it or not known how to answer. */
+async function resendQuestion(ctx: AppContext, i: ButtonInteraction<'cached'>, d: Draft) {
+  if (d.busy) return i.editReply('Your application is being processed. Check your DMs with EPOCH.');
+  if (!ctx.limiter.hit(`staff-resend:${i.guildId}:${i.user.id}`, 5, 10 * 60_000).ok)
+    return i.editReply('You already have an application open. Check your DMs with EPOCH.');
+  d.busy = true;
+  try {
+    const dm = await i.user.send(promptPayload(ctx, i.user.id, d.answers)).catch(() => null);
+    if (!dm)
+      return await i.editReply(
+        'I couldn’t DM you. Enable DMs from server members for this server, then try the application button again.',
+      );
+    d.questionIds.push(dm.id);
+    return await i.editReply(
+      'You already have an application open, so I sent the current question again. Type your answer in your DMs with EPOCH.',
+    );
+  } finally {
+    d.busy = false;
+  }
 }
 
 export async function startStaffApplication(ctx: AppContext, i: ButtonInteraction<'cached'>, p: ParsedId) {
@@ -293,12 +326,20 @@ export async function startStaffApplication(ctx: AppContext, i: ButtonInteractio
     return replyError(ctx, i, 'This application button is no longer available.');
   }
   await i.deferReply({ flags: MessageFlags.Ephemeral });
-  if (drafts.has(i.user.id))
-    return i.editReply('You already have an application open. Check your DMs with EPOCH.');
+  const open = drafts.get(i.user.id);
+  if (open) return resendQuestion(ctx, i, open);
   if (drafts.size >= MAX_DRAFTS || !ctx.limiter.hit(`staff-dm:${i.guildId}:${i.user.id}`, 3, 3_600_000).ok) {
     return i.editReply('Applications are temporarily rate-limited. Try again later.');
   }
-  const d: Draft = { guildId: i.guildId, reviewId, reviewerId, ownerId, answers: [], busy: true };
+  const d: Draft = {
+    guildId: i.guildId,
+    reviewId,
+    reviewerId,
+    ownerId,
+    questionIds: [],
+    answers: [],
+    busy: true,
+  };
   drafts.set(i.user.id, d);
   setTimeout(() => {
     if (drafts.get(i.user.id) === d) drafts.delete(i.user.id);
@@ -309,7 +350,7 @@ export async function startStaffApplication(ctx: AppContext, i: ButtonInteractio
   }
   const dm = await i.user
     .send({
-      content: `**Staff application for ${escapeMarkdown(i.guild.name)}**\nUse Discord’s **Reply** on each question. Your answers are sent to founder review only if you confirm at the end. Don’t share personal contact details, passwords, or other sensitive information. Reply **CANCEL** at any step to discard this draft. The session expires in 30 minutes.\n\n${prompt(0)}`,
+      content: `**Staff application for ${escapeMarkdown(i.guild.name)}**\nType your answer to each question here as a normal message. Your answers are sent to founder review only if you confirm at the end. Don’t share personal contact details, passwords, or other sensitive information. Type **CANCEL** at any step to discard this draft. The session expires in 30 minutes.\n\n${prompt(0)}`,
       allowedMentions: { parse: [], repliedUser: false },
     })
     .catch(() => null);
@@ -320,9 +361,9 @@ export async function startStaffApplication(ctx: AppContext, i: ButtonInteractio
     );
   }
   d.channelId = dm.channelId;
-  d.questionId = dm.id;
+  d.questionIds = [dm.id];
   d.busy = false;
-  return i.editReply('Check your DMs with EPOCH for question 1.');
+  return i.editReply('Check your DMs with EPOCH for question 1, and type your answer there.');
 }
 
 export function applicantEmbed(ctx: AppContext, userId: string, values: readonly string[]) {
@@ -332,14 +373,38 @@ export function applicantEmbed(ctx: AppContext, userId: string, values: readonly
   }
   return e;
 }
+/**
+ * Drafts live in memory, so a restart or the time limit ends them. If the last thing EPOCH said here
+ * was an application question, tell the applicant rather than leaving their answer unanswered.
+ * The notice then becomes the last message, so it is sent once; unrelated DMs stay ignored.
+ */
+async function explainLostDraft(ctx: AppContext, m: Message) {
+  if (!m.channel.isSendable() || !ctx.limiter.hit(`staff-lost:${m.author.id}`, 5, 60_000).ok) return;
+  const earlier = await m.channel.messages.fetch({ limit: 10, before: m.id }).catch(() => null);
+  const last = earlier?.find((x) => x.author.id === ctx.client.user?.id);
+  if (!last || (!last.content.includes(QUESTION_START) && !last.content.startsWith(CONFIRM_START))) return;
+  await m.channel
+    .send({
+      content:
+        'Your staff application is no longer open: it ran past 30 minutes or EPOCH restarted. Nothing was sent to the founders. Click **Apply for staff** in the server to start again.',
+      allowedMentions: { parse: [], repliedUser: false },
+    })
+    .catch(() => null);
+}
+
 export async function handleStaffApplicationDm(ctx: AppContext, m: Message) {
   if (m.inGuild() || m.author.bot || m.webhookId) return;
   const d = drafts.get(m.author.id);
-  // Ignore DMs unrelated to the current question; never log or process their contents.
-  if (!d || d.busy || !matchesQuestion(d, m) || !m.channel.isSendable()) return;
+  if (!d) return explainLostDraft(ctx, m);
+  // Never log answers. A message sent while the last one is being handled gets the next question anyway.
+  if (d.busy || m.channelId !== d.channelId || !m.channel.isSendable()) return;
   const post = (content: string) =>
     m.channel.isSendable()
       ? m.channel.send({ content, allowedMentions: { parse: [], repliedUser: false } }).catch(() => null)
+      : Promise.resolve(null);
+  const ask = (answers: readonly string[], prefix = '') =>
+    m.channel.isSendable()
+      ? m.channel.send(promptPayload(ctx, m.author.id, answers, prefix)).catch(() => null)
       : Promise.resolve(null);
   d.busy = true;
   try {
@@ -349,10 +414,17 @@ export async function handleStaffApplicationDm(ctx: AppContext, m: Message) {
       await post('Draft discarded. Nothing was sent to founder review.');
       return;
     }
+    // A Reply to an older question would be recorded under the wrong one, so ask again instead.
+    const repliedTo = m.reference?.messageId;
+    if (repliedTo && !d.questionIds.includes(repliedTo)) {
+      const again = await ask(d.answers, 'That was a reply to a different message, so I didn’t save it.\n\n');
+      if (again) d.questionIds.push(again.id);
+      return;
+    }
     if (d.answers.length === QUESTIONS.length) {
       if (value.toLowerCase() !== 'submit') {
-        const next = await post(prompt(QUESTIONS.length));
-        if (next) d.questionId = next.id;
+        const next = await ask(d.answers);
+        if (next) d.questionIds.push(next.id);
         return;
       }
       const guild = ctx.client.guilds.cache.get(d.guildId);
@@ -385,19 +457,20 @@ export async function handleStaffApplicationDm(ctx: AppContext, m: Message) {
     }
     const answer = normalizeAnswer(d.answers.length, value);
     if (!answer || m.attachments.size > 0) {
-      const retry = await post(
-        `Please reply with ${d.answers.length === 0 ? '**Co-founder**, **Moderator**, or **Either**' : 'a text answer of up to 800 characters'} (no attachments).\n\n${prompt(d.answers.length)}`,
+      const retry = await ask(
+        d.answers,
+        `Please answer with ${d.answers.length === 0 ? '**Co-founder**, **Moderator**, or **Either**' : 'a text answer of up to 800 characters'} (no attachments).\n\n`,
       );
-      if (retry) d.questionId = retry.id;
+      if (retry) d.questionIds.push(retry.id);
       return;
     }
-    const next = await post(prompt(d.answers.length + 1));
+    const next = await ask([...d.answers, answer]);
     if (!next) {
       drafts.delete(m.author.id);
       return;
     }
     d.answers.push(answer);
-    d.questionId = next.id;
+    d.questionIds = [next.id];
   } finally {
     d.busy = false;
   }
