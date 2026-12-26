@@ -194,6 +194,15 @@ export class EngagementService {
     ]).changes;
     n += this.db.run('DELETE FROM ein_saved WHERE guild_id = ? AND user_id = ?', [guildId, userId]).changes;
     n += this.db.run('DELETE FROM join_events WHERE guild_id = ? AND user_id = ?', [guildId, userId]).changes;
+    // Horizon drafts and ballots are private. Accepted entries are the public, permanent archive.
+    n += this.db.run('DELETE FROM horizon_drafts WHERE guild_id = ? AND author_id = ?', [
+      guildId,
+      userId,
+    ]).changes;
+    n += this.db.run(
+      'DELETE FROM horizon_ballots WHERE voter_id = ? AND entry_id IN (SELECT id FROM horizon_entries WHERE guild_id = ?)',
+      [userId, guildId],
+    ).changes;
     return n;
   }
 }

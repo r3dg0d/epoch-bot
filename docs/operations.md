@@ -64,6 +64,9 @@ Migrations run on start-up after an automatic database backup.
 | `announcement refresh [--yes]` | Re-render the community-expansion announcement in place |
 | `youtube-launch [--yes]` | Post the official Beyond Biology launch embed and one native `@everyone` reply |
 | `kairo-launch [--yes]` | Post the Kairo mascot announcement (embed with Kairo's art) and one native `@everyone` reply in #announcements; without `--yes` it prints the full text |
+| `horizon status`, `preview`, `snapshot` | Horizon Challenge state, every announcement as text (offline), server permissions as JSON |
+| `horizon stage [--yes]` | Create the hidden Horizon channels and roles, which arms the event ([guide](horizon.md)) |
+| `horizon pause` / `resume [--yes]` | Stop or restart Horizon submissions, voting and announcements |
 | `invite <source…> [--yes]` | Permanent tracked invite per recruitment source, landing in #welcome |
 | `backup` | Consistent database backup now |
 | `restore-drill <snapshot.db>` | Verify and migrate a private temporary copy |

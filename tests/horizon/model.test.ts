@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Database, openDatabase, readMigrations } from '../../src/database/db.js';
+import { EngagementService } from '../../src/engagement/service.js';
 import { entryEmbed } from '../../src/horizon/messages.js';
 import {
   ENTRY_LIMITS,
@@ -406,6 +407,20 @@ describe('Horizon storage', () => {
       `DELETE FROM horizon_revisions`,
     ])
       expect(() => db.exec(sql), sql).toThrow(/final|append-only/);
+  });
+  it('forgets a member’s drafts and ballots, but not published entries or final results', () => {
+    const e = store.submit(G, 'a', goodDraft());
+    store.saveDraft(G, 'v', { title: 'Private' });
+    now = d27.votingOpen;
+    vote(e.id, 'v');
+    vote(e.id, 'w');
+    now = d27.winners;
+    const result = store.finalize(G, 2027);
+    const engagement = new EngagementService(db);
+    expect(engagement.forgetMember(G, 'v')).toBe(1);
+    expect(engagement.forgetMember(G, 'a')).toBe(0);
+    expect(db.all('SELECT voter_id FROM horizon_ballots')).toEqual([{ voter_id: 'w' }]);
+    expect(store.results(G, 2027)).toEqual(result);
   });
   it('lets staff reverse an exclusion before results are final', () => {
     const e = store.submit(G, 'a', goodDraft());

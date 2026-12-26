@@ -26,6 +26,9 @@
 | Join events (account creation time) | raid detection | 14 days |
 | Moderation cases, reports, appeals | community safety | kept (deleting a member's other data does not delete cases) |
 | Anti-spam review copies of removed messages | false-positive recovery | scrubbed after 30 days |
+| Horizon Challenge entries, revisions and assessments | public by design | permanent |
+| Horizon Challenge drafts | visible only to their author | until submitted, or results are final |
+| Horizon Challenge ballots | five scores per entry; never shown, logged or audited | until `/config forget-member` |
 | Member statistics | aggregate counts only, never content | until `/config forget-member` |
 | SI conversation history | optional (off by default) | 7 days (configurable); deleted on opt-out |
 | Anonymous suggestions | author stored only as a keyed HMAC | kept |
