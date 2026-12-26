@@ -1,5 +1,5 @@
 /* The fake server is deliberately untyped. */
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-call */
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { COMMAND_MAP, commandPayload } from '../../src/commands/index.js';
 import { ensureLaunchEvent, revealHorizon, stageHorizon } from '../../src/horizon/infrastructure.js';

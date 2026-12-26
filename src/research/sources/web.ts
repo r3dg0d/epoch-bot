@@ -170,7 +170,7 @@ export const searxngAdapter: SourceAdapter = {
           url: typeof r.url === 'string' ? r.url : '',
           authors: [],
           institutions: [],
-          publishedAt: parseDate(r.publishedDate as string | undefined),
+          publishedAt: parseDate(r.publishedDate),
           abstract: clip(stripHtml(typeof r.content === 'string' ? r.content : ''), 1500),
           sourceType: 'news',
         }))
