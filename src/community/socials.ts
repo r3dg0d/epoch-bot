@@ -1,8 +1,6 @@
 /**
- * Official platform registry (Reddit, X, Bluesky, YouTube, …). The single source of every social URL EPOCH
- * shows: /support, the community-expansion announcement and onboarding all read from here, and
- * administrators change it only through /socials-admin. Every change bumps the per-guild registry version
- * so managed announcements know whether they are current.
+ * Official link registry. Members only see the Discord invite (/support and invites); the social platforms were
+ * retired in migration 039 and their rows are kept, disabled, for history.
  */
 import type { Database } from '../database/db.js';
 

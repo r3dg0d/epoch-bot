@@ -35,16 +35,6 @@ Ban a user
 |---|---|---|
 | `/ban` | moderator | `user` (user) — User (member or not)<br>`reason` (text) — Reason (recorded in the case)<br>`delete-messages?` (integer: 0 \| 3600 \| 86400 \| 604800) — Delete their recent messages<br>`notify?` (true/false) — Send the member a DM about this action (default: yes) |
 
-## /bluesky
-
-[Admin] Staff-approved posts to the official Bluesky account
-
-| Command | Level | Options |
-|---|---|---|
-| `/bluesky status` — Configuration, credentials and the draft queue | admin | — |
-| `/bluesky configure` — Turn drafting on or off and choose what EPOCH proposes | admin | `enabled?` (true/false) — Create drafts and allow posting<br>`review-channel?` (text: staff-chat \| moderation-logs \| verification-logs \| security-alerts \| member-reports \| intelligence-review \| bot-status) — Private staff channel for draft review<br>`announcements?` (true/false) — Draft a post when a community announcement is published<br>`milestones?` (true/false) — Draft a post for member milestones<br>`breakthroughs?` (true/false) — Draft a post for Intelligence Network breakthroughs |
-| `/bluesky draft` — Write a post for review (nothing is posted until an administrator approves it) | admin | `text` (text) — Post text (up to 300 characters) |
-
 ## /briefing
 
 Generate and publish intelligence briefings
@@ -582,17 +572,17 @@ Community promotion: manual server-directory bumps, reminders and statistics
 
 ## /publish
 
-[Admin] Cross-platform publication drafts with approval
+[Admin] Announcement drafts with approval
 
 | Command | Level | Options |
 |---|---|---|
-| `/publish draft` — Create a draft for review (nothing is published yet) | admin | `body` (text) — Post text<br>`targets` (text: all \| bluesky \| reddit \| discord \| bluesky,reddit) — Where to publish<br>`title?` (text) — Title (required for Reddit)<br>`link?` (text) — Source link (https://)<br>`reddit-flair?` (text) — Existing Reddit post flair |
+| `/publish draft` — Create a draft for review (nothing is published yet) | admin | `body` (text) — Post text<br>`title?` (text) — Title<br>`link?` (text) — Source link (https://) |
 | `/publish edit` — Edit a draft (clears any approval) | admin | `id` (integer) — Draft number<br>`body?` (text) — New text<br>`title?` (text) — New title<br>`link?` (text) — Replace the source link |
-| `/publish preview` — Show each platform’s formatting | admin | `id` (integer) — Draft number |
+| `/publish preview` — Show how it will look | admin | `id` (integer) — Draft number |
 | `/publish approve` — Approve the current version and publish | admin | `id` (integer) — Draft number |
 | `/publish discard` — Discard a draft | admin | `id` (integer) — Draft number |
-| `/publish status` — Delivery status per platform | admin | `id` (integer) — Draft number |
-| `/publish retry` — Retry failed platforms (no duplicates) | admin | `id` (integer) — Draft number |
+| `/publish status` — Delivery status | admin | `id` (integer) — Draft number |
+| `/publish retry` — Retry a failed delivery (no duplicates) | admin | `id` (integer) — Draft number |
 | `/publish history` — Recent drafts and publications | admin | — |
 
 ## /purge
@@ -701,31 +691,6 @@ Nominate research and join guided paper discussions
 | `/recruitment disable` — [Admin] Stop attributing a tracked invite (the invite itself is not deleted) | admin | `code` (text) — Invite code |
 | `/recruitment export` — [Admin] Download tracked invites (CSV) | admin | — |
 
-## /reddit
-
-The Next Epoch on Reddit: r/TheNextEpoch
-
-| Command | Level | Options |
-|---|---|---|
-| `/reddit info` — Subreddit, wiki, weekly discussions and statistics | member | — |
-| `/reddit latest` — Recent posts in r/TheNextEpoch | member | — |
-| `/reddit stats` — Community statistics with their sources | member | — |
-| `/reddit schedule` — The weekly discussion schedule | member | — |
-
-## /reddit-admin
-
-[Admin] EPOCH Bridge (r/TheNextEpoch) integration
-
-| Command | Level | Options |
-|---|---|---|
-| `/reddit-admin status` — Integration state, heartbeat and event counts | admin | — |
-| `/reddit-admin configure` — Integration settings | admin | `enabled?` (true/false) — Accept events from EPOCH Bridge<br>`publishing?` (true/false) — Allow approved drafts to target Reddit<br>`feed-channel?` (text: welcome \| rules \| verification \| server-guide \| roles \| general \| reddit-feed \| introductions \| questions \| suggestions \| memes \| off-topic \| si-discussion \| agi-and-asi \| singularity \| local-models \| si-development \| robotics \| alignment-and-safety \| transhumanism \| longevity \| anti-aging-research \| human-augmentation \| biological-immortality \| brain-computer-interfaces) — Channel for new-post notifications<br>`flairs?` (text) — Only these flairs (comma-separated; "none" = all)<br>`ignore?` (text) — Ignored accounts (comma-separated)<br>`min-interval?` (integer) — Seconds between notifications<br>`breakthrough-flair?` (text) — Existing flair for research posts ("none" to clear) |
-| `/reddit-admin notifications` — Which Reddit events produce notifications | admin | `posts?` (true/false) — New posts (default on)<br>`comments?` (true/false) — New comments (default off — can be noisy)<br>`removals?` (true/false) — Take notifications down when a post is removed |
-| `/reddit-admin test` — Verify the signing secret and preview a notification (nothing is posted) | admin | — |
-| `/reddit-admin diagnostics` — Recent event receipts and rejections (no payloads) | admin | `filter?` (text: pending \| processed \| ignored \| rejected \| failed) — Only these receipts |
-| `/reddit-admin refresh` — Read Bridge events that arrived while EPOCH was offline | admin | — |
-| `/reddit-admin draft` — Create a Reddit publication draft for approval | admin | `title` (text) — Post title<br>`body` (text) — Post text (Markdown)<br>`flair?` (text) — Existing post flair |
-
 ## /reminders
 
 Manage your private Discord message reminders
@@ -831,20 +796,6 @@ Set channel slowmode
 | Command | Level | Options |
 |---|---|---|
 | `/slowmode` | moderator | `seconds` (integer) — 0 to disable, max 21600<br>`channel?` (channel) — Channel (default: this one) |
-
-## /socials-admin
-
-[Admin] Official platforms and the community-expansion announcement
-
-| Command | Level | Options |
-|---|---|---|
-| `/socials-admin announce` — Publish the community-expansion announcement in #announcements | admin | `publish-new?` (true/false) — Publish a new message even though one already exists (the old one stays) |
-| `/socials-admin preview` — Privately preview the announcement | admin | — |
-| `/socials-admin refresh` — Update the existing announcement in place from the registry | admin | — |
-| `/socials-admin add` — Register a new official platform | admin | `key` (text) — Identifier, e.g. reddit<br>`name` (text) — Display name<br>`url` (text) — Official https:// URL<br>`category?` (text: community \| social \| directory \| resource) — Platform category<br>`button-label?` (text) — Button text, e.g. Follow on X<br>`description?` (text) — What members find there<br>`emoji?` (text) — One emoji or symbol<br>`position?` (integer) — Display order (lower first)<br>`enabled?` (true/false) — Show it (default: yes) |
-| `/socials-admin edit` — Modify a platform | admin | `key` (text) — Platform<br>`name?` (text) — Display name<br>`url?` (text) — Official https:// URL<br>`category?` (text: community \| social \| directory \| resource) — Platform category<br>`button-label?` (text) — Button text<br>`description?` (text) — What members find there<br>`emoji?` (text) — One emoji or symbol ("none" to clear)<br>`position?` (integer) — Display order (lower first)<br>`enabled?` (true/false) — Show or hide it |
-| `/socials-admin remove` — Remove a platform | admin | `key` (text) — Platform |
-| `/socials-admin list` — Display configured platforms | admin | — |
 
 ## /soundboard
 

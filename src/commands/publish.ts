@@ -1,5 +1,5 @@
 /**
- * /publish — administrator-only cross-platform publishing (Discord, Bluesky, Reddit via EPOCH Bridge).
+ * /publish — administrator-only announcements with approval, delivered to Discord (#announcements).
  * Every public post needs an approval of an exact draft version; retries never duplicate a delivered post.
  */
 import {
@@ -13,27 +13,19 @@ import type { AppContext } from '../context.js';
 import { PUBLISH_WINDOW_MS } from '../reddit/protocol.js';
 import { handoffCode } from '../publishing/adapters.js';
 import { reviewCard } from '../publishing/render.js';
-import type { Link, Platform } from '../publishing/store.js';
+import type { Link } from '../publishing/store.js';
 import { secretsFromEnv } from '../reddit/service.js';
 import { validateUrl } from '../community/socials.js';
 import { sanitizeInline } from '../services/embeds.js';
 import type { Command } from './types.js';
 import { audit, defer, ok, reply, replyError, warn } from './util.js';
 
-const TARGETS: Array<{ name: string; value: string }> = [
-  { name: 'All enabled platforms', value: 'all' },
-  { name: 'Bluesky', value: 'bluesky' },
-  { name: 'Reddit (r/TheNextEpoch)', value: 'reddit' },
-  { name: 'Discord (#announcements)', value: 'discord' },
-  { name: 'Bluesky + Reddit', value: 'bluesky,reddit' },
-];
-
 const idOpt = (s: SlashCommandSubcommandBuilder) =>
   s.addIntegerOption((o) => o.setName('id').setDescription('Draft number').setRequired(true).setMinValue(1));
 
 const data = new SlashCommandBuilder()
   .setName('publish')
-  .setDescription('[Admin] Cross-platform publication drafts with approval')
+  .setDescription('[Admin] Announcement drafts with approval')
   .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
   .setContexts(InteractionContextType.Guild)
   .addSubcommand((s) =>
@@ -43,20 +35,8 @@ const data = new SlashCommandBuilder()
       .addStringOption((o) =>
         o.setName('body').setDescription('Post text').setRequired(true).setMaxLength(3000),
       )
-      .addStringOption((o) =>
-        o
-          .setName('targets')
-          .setDescription('Where to publish')
-          .setRequired(true)
-          .addChoices(...TARGETS),
-      )
-      .addStringOption((o) =>
-        o.setName('title').setDescription('Title (required for Reddit)').setMaxLength(300),
-      )
-      .addStringOption((o) => o.setName('link').setDescription('Source link (https://)').setMaxLength(512))
-      .addStringOption((o) =>
-        o.setName('reddit-flair').setDescription('Existing Reddit post flair').setMaxLength(64),
-      ),
+      .addStringOption((o) => o.setName('title').setDescription('Title').setMaxLength(300))
+      .addStringOption((o) => o.setName('link').setDescription('Source link (https://)').setMaxLength(512)),
   )
   .addSubcommand((s) =>
     idOpt(s.setName('edit').setDescription('Edit a draft (clears any approval)'))
@@ -64,11 +44,11 @@ const data = new SlashCommandBuilder()
       .addStringOption((o) => o.setName('title').setDescription('New title').setMaxLength(300))
       .addStringOption((o) => o.setName('link').setDescription('Replace the source link').setMaxLength(512)),
   )
-  .addSubcommand((s) => idOpt(s.setName('preview').setDescription('Show each platform’s formatting')))
+  .addSubcommand((s) => idOpt(s.setName('preview').setDescription('Show how it will look')))
   .addSubcommand((s) => idOpt(s.setName('approve').setDescription('Approve the current version and publish')))
   .addSubcommand((s) => idOpt(s.setName('discard').setDescription('Discard a draft')))
-  .addSubcommand((s) => idOpt(s.setName('status').setDescription('Delivery status per platform')))
-  .addSubcommand((s) => idOpt(s.setName('retry').setDescription('Retry failed platforms (no duplicates)')))
+  .addSubcommand((s) => idOpt(s.setName('status').setDescription('Delivery status')))
+  .addSubcommand((s) => idOpt(s.setName('retry').setDescription('Retry a failed delivery (no duplicates)')))
   .addSubcommand((s) => s.setName('history').setDescription('Recent drafts and publications'))
   .toJSON();
 
@@ -168,39 +148,29 @@ export const publishCommand: Command = {
     const o = i.options;
     try {
       if (sub === 'draft') {
-        const raw = o.getString('targets', true);
-        const targets = (raw === 'all' ? ['discord', 'bluesky', 'reddit'] : raw.split(',')) as Platform[];
         const link = o.getString('link');
         const links: Link[] = link ? [{ label: 'Source', url: validateUrl(link) }] : [];
-        const flair = o.getString('reddit-flair');
         await defer(i);
         const r = await pub.create(gid, {
           sourceKind: 'manual',
           title: o.getString('title'),
           body: sanitizeInline(o.getString('body', true)),
           links,
-          targets,
-          variants: flair ? { reddit: { flair } } : {},
+          targets: ['discord'],
           createdBy: i.user.id,
         });
         if ('error' in r) {
-          if (r.error === 'none')
-            return replyError(
-              ctx,
-              i,
-              `None of those platforms is available right now:\n${targets.map((t) => `• ${ctx.community.adapters[t].label}: ${ctx.community.adapters[t].explain(gid)}`).join('\n')}`,
-            );
+          if (r.error === 'none') return replyError(ctx, i, ctx.community.adapters.discord.explain(gid));
           if (r.error === 'invalid') return replyError(ctx, i, r.problems.join('\n'));
           return replyError(ctx, i, 'That draft already exists.');
         }
         audit(ctx, gid, i.user.id, 'publish.draft', { draft: r.draft.id, targets: r.draft.targets });
-        const dropped = targets.filter((t) => !r.draft.targets.includes(t));
         return reply(
           i,
           ok(
             ctx,
             `Draft #${r.draft.id} created`,
-            `Targets: ${r.draft.targets.join(', ')}${dropped.length ? `\nSkipped (not available): ${dropped.join(', ')}` : ''}\nReview it in the staff channel or with \`/publish preview id:${r.draft.id}\`.`,
+            `Review it in the staff channel or with \`/publish preview id:${r.draft.id}\`.`,
           ),
         );
       }

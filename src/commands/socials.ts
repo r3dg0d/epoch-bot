@@ -1,5 +1,5 @@
 /**
- * /listings, /support (members) and /socials-admin, /listings-admin (administrators).
+ * /listings, /support (members) and /listings-admin (administrators).
  * Everything reads the social registry and the listing registry; nothing here hard-codes a URL.
  */
 import {
@@ -12,18 +12,12 @@ import {
 } from 'discord.js';
 import type { AppContext } from '../context.js';
 import { KEY_RE, listings, updateListing, type ProviderRow } from '../community/providers.js';
-import {
-  EXPANSION_VERSION,
-  embedChars,
-  fmtCooldown,
-  listingsPayload,
-  supportPayload,
-} from '../community/socialRender.js';
-import { SOCIAL_CATEGORIES, validateMark, validateUrl, type SocialCategory } from '../community/socials.js';
+import { fmtCooldown, listingsPayload, supportPayload } from '../community/socialRender.js';
+import { validateUrl } from '../community/socials.js';
 import type { Payload } from '../community/render.js';
-import { field, sanitizeInline } from '../services/embeds.js';
+import { sanitizeInline } from '../services/embeds.js';
 import type { Command } from './types.js';
-import { audit, defer, ok, reply, replyError, warn } from './util.js';
+import { audit, ok, reply, replyError } from './util.js';
 
 type I = ChatInputCommandInteraction<'cached'>;
 
@@ -68,293 +62,6 @@ export const supportCommand: Command = {
   },
 };
 
-// ── /socials-admin ───────────────────────────────────────────────────────────
-
-const categoryChoices = SOCIAL_CATEGORIES.map((c) => ({ name: c, value: c }));
-
-const socialsAdminData = new SlashCommandBuilder()
-  .setName('socials-admin')
-  .setDescription('[Admin] Official platforms and the community-expansion announcement')
-  .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
-  .setContexts(InteractionContextType.Guild)
-  .addSubcommand((s) =>
-    s
-      .setName('announce')
-      .setDescription('Publish the community-expansion announcement in #announcements')
-      .addBooleanOption((o) =>
-        o
-          .setName('publish-new')
-          .setDescription('Publish a new message even though one already exists (the old one stays)'),
-      ),
-  )
-  .addSubcommand((s) => s.setName('preview').setDescription('Privately preview the announcement'))
-  .addSubcommand((s) =>
-    s.setName('refresh').setDescription('Update the existing announcement in place from the registry'),
-  )
-  .addSubcommand((s) =>
-    s
-      .setName('add')
-      .setDescription('Register a new official platform')
-      .addStringOption((o) =>
-        o.setName('key').setDescription('Identifier, e.g. reddit').setRequired(true).setMaxLength(32),
-      )
-      .addStringOption((o) =>
-        o.setName('name').setDescription('Display name').setRequired(true).setMaxLength(80),
-      )
-      .addStringOption((o) =>
-        o.setName('url').setDescription('Official https:// URL').setRequired(true).setMaxLength(512),
-      )
-      .addStringOption((o) =>
-        o
-          .setName('category')
-          .setDescription('Platform category')
-          .addChoices(...categoryChoices),
-      )
-      .addStringOption((o) =>
-        o.setName('button-label').setDescription('Button text, e.g. Follow on X').setMaxLength(40),
-      )
-      .addStringOption((o) =>
-        o.setName('description').setDescription('What members find there').setMaxLength(700),
-      )
-      .addStringOption((o) => o.setName('emoji').setDescription('One emoji or symbol').setMaxLength(64))
-      .addIntegerOption((o) =>
-        o.setName('position').setDescription('Display order (lower first)').setMinValue(0).setMaxValue(1000),
-      )
-      .addBooleanOption((o) => o.setName('enabled').setDescription('Show it (default: yes)')),
-  )
-  .addSubcommand((s) =>
-    s
-      .setName('edit')
-      .setDescription('Modify a platform')
-      .addStringOption((o) =>
-        o.setName('key').setDescription('Platform').setRequired(true).setAutocomplete(true),
-      )
-      .addStringOption((o) => o.setName('name').setDescription('Display name').setMaxLength(80))
-      .addStringOption((o) => o.setName('url').setDescription('Official https:// URL').setMaxLength(512))
-      .addStringOption((o) =>
-        o
-          .setName('category')
-          .setDescription('Platform category')
-          .addChoices(...categoryChoices),
-      )
-      .addStringOption((o) => o.setName('button-label').setDescription('Button text').setMaxLength(40))
-      .addStringOption((o) =>
-        o.setName('description').setDescription('What members find there').setMaxLength(700),
-      )
-      .addStringOption((o) =>
-        o.setName('emoji').setDescription('One emoji or symbol ("none" to clear)').setMaxLength(64),
-      )
-      .addIntegerOption((o) =>
-        o.setName('position').setDescription('Display order (lower first)').setMinValue(0).setMaxValue(1000),
-      )
-      .addBooleanOption((o) => o.setName('enabled').setDescription('Show or hide it')),
-  )
-  .addSubcommand((s) =>
-    s
-      .setName('remove')
-      .setDescription('Remove a platform')
-      .addStringOption((o) =>
-        o.setName('key').setDescription('Platform').setRequired(true).setAutocomplete(true),
-      ),
-  )
-  .addSubcommand((s) => s.setName('list').setDescription('Display configured platforms'))
-  .toJSON();
-
-/** Custom emoji must belong to this server or EPOCH; Unicode marks are validated syntactically. */
-function checkEmoji(i: I, raw: string | null): string | null | undefined {
-  if (raw === null) return undefined;
-  if (raw.trim().toLowerCase() === 'none') return null;
-  const m = validateMark(raw);
-  const custom = /:(\d{17,20})>$/.exec(m);
-  if (custom && !i.guild.emojis.cache.has(custom[1]!) && !i.client.application.emojis.cache.has(custom[1]!))
-    throw new Error('That custom emoji is not available to EPOCH in this server.');
-  return m;
-}
-
-export const socialsAdminCommand: Command = {
-  data: socialsAdminData,
-  async autocomplete(ctx, i) {
-    const q = i.options.getFocused().toLowerCase();
-    await i.respond(
-      ctx.community.socials
-        .all(i.guildId)
-        .filter((p) => p.key.includes(q) || p.name.toLowerCase().includes(q))
-        .slice(0, 25)
-        .map((p) => ({
-          name: `${p.name} (${p.key})${p.enabled ? '' : ' · hidden'}`.slice(0, 100),
-          value: p.key,
-        })),
-    );
-  },
-  async execute(ctx, i) {
-    const hub = ctx.community;
-    const gid = i.guildId;
-    const o = i.options;
-    const sub = o.getSubcommand();
-    return guarded(ctx, i, async () => {
-      switch (sub) {
-        case 'preview': {
-          await defer(i);
-          const p = await hub.expansionPayload(gid, Date.now());
-          const cur = hub.activeAnnouncement(gid);
-          await i.editReply({ ...p });
-          return i.followUp({
-            embeds: [
-              ok(
-                ctx,
-                'Announcement preview',
-                [
-                  `${p.embeds.length} embeds · ${embedChars(p.embeds)}/6000 characters · ${p.components.reduce((a, r) => a + r.components.length, 0)} link buttons`,
-                  cur
-                    ? `Live: https://discord.com/channels/${gid}/${cur.channel_id}/${cur.message_id} (v${cur.template_version}, registry v${cur.registry_version}; current registry v${hub.socials.version(gid)})`
-                    : 'Not published yet — `/socials-admin announce` posts it in #announcements.',
-                ].join('\n'),
-              ).toJSON(),
-            ],
-            flags: MessageFlags.Ephemeral,
-            allowedMentions: { parse: [] },
-          });
-        }
-        case 'announce': {
-          await defer(i);
-          const res = await hub.publishExpansion(gid, i.user.id, {
-            forceNew: o.getBoolean('publish-new') ?? false,
-          });
-          if (res.status === 'no-channel')
-            return replyError(ctx, i, 'The announcements channel was not found.');
-          if (res.status === 'exists')
-            return reply(
-              i,
-              warn(
-                ctx,
-                'Already published',
-                `The announcement is live: ${link(gid, res.row)}\nUse \`/socials-admin refresh\` to update it in place, or \`/socials-admin announce publish-new:true\` to post a new one.`,
-              ),
-            );
-          audit(ctx, gid, i.user.id, 'socials.announce', {
-            channelId: res.row.channel_id,
-            messageId: res.row.message_id,
-            version: EXPANSION_VERSION,
-            registryVersion: res.row.registry_version,
-          });
-          return reply(i, ok(ctx, 'Announcement published', link(gid, res.row)));
-        }
-        case 'refresh': {
-          await defer(i);
-          const res = await hub.refreshExpansion(gid);
-          if (res.status === 'none')
-            return replyError(ctx, i, 'No announcement is published yet — use `/socials-admin announce`.');
-          if (res.status === 'missing')
-            return replyError(
-              ctx,
-              i,
-              'The announcement message no longer exists. Publish it again with `/socials-admin announce`.',
-            );
-          if (res.status === 'edited')
-            audit(ctx, gid, i.user.id, 'socials.refresh', { messageId: res.row.message_id });
-          return reply(
-            i,
-            ok(
-              ctx,
-              res.status === 'edited' ? 'Announcement updated' : 'Already up to date',
-              link(gid, res.row),
-            ),
-          );
-        }
-        case 'add': {
-          const p = hub.socials.add(
-            gid,
-            {
-              key: o.getString('key', true).trim().toLowerCase(),
-              name: o.getString('name', true),
-              url: o.getString('url', true),
-              ...opt('category', o.getString('category') as SocialCategory | null),
-              ...opt('buttonLabel', o.getString('button-label')),
-              ...opt('description', o.getString('description')),
-              ...emojiOpt(checkEmoji(i, o.getString('emoji'))),
-              ...opt('position', o.getInteger('position')),
-              ...opt('enabled', o.getBoolean('enabled')),
-            },
-            i.user.id,
-          );
-          audit(ctx, gid, i.user.id, 'socials.add', { key: p.key, url: p.url });
-          return reply(i, ok(ctx, 'Platform added', platformSummary(p)).setFooter({ text: refreshHint }));
-        }
-        case 'edit': {
-          const key = o.getString('key', true);
-          const p = hub.socials.edit(
-            gid,
-            key,
-            {
-              ...opt('name', o.getString('name')),
-              ...opt('url', o.getString('url')),
-              ...opt('category', o.getString('category') as SocialCategory | null),
-              ...opt('buttonLabel', o.getString('button-label')),
-              ...opt('description', o.getString('description')),
-              ...emojiOpt(checkEmoji(i, o.getString('emoji'))),
-              ...opt('position', o.getInteger('position')),
-              ...opt('enabled', o.getBoolean('enabled')),
-            },
-            i.user.id,
-          );
-          audit(ctx, gid, i.user.id, 'socials.edit', { key });
-          return reply(i, ok(ctx, 'Platform updated', platformSummary(p)).setFooter({ text: refreshHint }));
-        }
-        case 'remove': {
-          const key = o.getString('key', true);
-          if (!hub.socials.remove(gid, key)) return replyError(ctx, i, `Unknown platform \`${key}\`.`);
-          audit(ctx, gid, i.user.id, 'socials.remove', { key });
-          return reply(i, ok(ctx, 'Platform removed', `\`${key}\``).setFooter({ text: refreshHint }));
-        }
-        case 'list': {
-          const all = hub.socials.all(gid);
-          const cur = hub.activeAnnouncement(gid);
-          const e = ok(
-            ctx,
-            'Official platforms',
-            all.length ? all.map(platformSummary).join('\n\n') : 'No platforms registered.',
-          );
-          field(
-            e,
-            'Announcement',
-            cur
-              ? `${link(gid, cur)}\nv${cur.template_version} · registry v${cur.registry_version} (current v${hub.socials.version(gid)})${cur.registry_version !== hub.socials.version(gid) ? ' — run `/socials-admin refresh`' : ''}`
-              : 'not published',
-          );
-          return reply(i, e);
-        }
-      }
-      return replyError(ctx, i, 'Unknown subcommand.');
-    });
-  },
-};
-
-const refreshHint = 'Run /socials-admin refresh to apply registry changes to the live announcement.';
-
-const link = (gid: string, r: { channel_id: string; message_id: string }) =>
-  `https://discord.com/channels/${gid}/${r.channel_id}/${r.message_id}`;
-
-/** `{ [k]: v }` when the option was given, `{}` otherwise. */
-function opt<K extends string, V>(k: K, v: V | null): Partial<Record<K, V>> {
-  return v === null ? {} : ({ [k]: v } as Record<K, V>);
-}
-
-/** The emoji option: undefined = not given, null = clear ("none"), string = set. */
-const emojiOpt = (v: string | null | undefined) => (v === undefined ? {} : { emoji: v });
-
-function platformSummary(p: {
-  key: string;
-  name: string;
-  url: string;
-  emoji: string | null;
-  enabled: boolean;
-  category: string;
-  position: number;
-  buttonLabel: string | null;
-}) {
-  return `${p.emoji ? `${p.emoji} ` : ''}**${sanitizeInline(p.name)}** · \`${p.key}\` · ${p.category} · #${p.position}${p.enabled ? '' : ' · **hidden**'}\n${p.url}${p.buttonLabel ? ` · button “${sanitizeInline(p.buttonLabel)}”` : ''}`;
-}
-
 // ── /listings-admin ──────────────────────────────────────────────────────────
 
 const CLEARABLE = ['listing-url', 'vote-url', 'description', 'bot-id', 'bump-command', 'cooldown'] as const;
@@ -390,9 +97,7 @@ const listingFields = <T extends SlashCommandSubcommandBuilder>(s: T) =>
     .addStringOption((o) =>
       o.setName('description').setDescription('Short platform description').setMaxLength(300),
     )
-    .addBooleanOption((o) =>
-      o.setName('public').setDescription('Show it in /listings, /support and announcements'),
-    );
+    .addBooleanOption((o) => o.setName('public').setDescription('Show it in /listings and /support'));
 
 const listingsAdminData = new SlashCommandBuilder()
   .setName('listings-admin')
@@ -495,7 +200,6 @@ export const listingsAdminCommand: Command = {
         if (!p) return replyError(ctx, i, `Unknown listing \`${key}\`.`);
         if (p.builtin) {
           updateListing(ctx.db, gid, key, i.user.id, { public: false });
-          hub.socials.touch(gid);
           audit(ctx, gid, i.user.id, 'listings.hide', { key });
           return reply(
             i,
@@ -507,7 +211,6 @@ export const listingsAdminCommand: Command = {
           );
         }
         hub.providers.remove(gid, key);
-        hub.socials.touch(gid);
         audit(ctx, gid, i.user.id, 'listings.remove', { key });
         return reply(i, ok(ctx, 'Listing removed', `\`${key}\``));
       }
@@ -589,22 +292,14 @@ export const listingsAdminCommand: Command = {
         ...(description !== null ? { description: sanitizeInline(description) } : {}),
         ...(isPublic !== null ? { public: isPublic } : sub === 'add' ? { public: true } : {}),
       });
-      hub.socials.touch(gid);
       audit(ctx, gid, i.user.id, `listings.${sub}`, { key });
       const p = hub.providers.get(gid, key)!;
       return reply(
         i,
-        ok(ctx, sub === 'add' ? 'Listing registered' : 'Listing updated', listingRow(ctx, gid, p)).setFooter({
-          text: refreshHint,
-        }),
+        ok(ctx, sub === 'add' ? 'Listing registered' : 'Listing updated', listingRow(ctx, gid, p)),
       );
     });
   },
 };
 
-export const SOCIAL_COMMANDS: Command[] = [
-  listingsCommand,
-  supportCommand,
-  socialsAdminCommand,
-  listingsAdminCommand,
-];
+export const SOCIAL_COMMANDS: Command[] = [listingsCommand, supportCommand, listingsAdminCommand];

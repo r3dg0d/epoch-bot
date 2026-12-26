@@ -201,31 +201,6 @@ export function breakthroughDraft(
   };
 }
 
-export function announcementDraft(opts: {
-  messageId: string;
-  invite: string | null;
-  reddit: string | null;
-}): DraftInput {
-  const tail = [opts.reddit ? `Reddit: ${opts.reddit}` : null, opts.invite ? `Discord: ${opts.invite}` : null]
-    .filter(Boolean)
-    .join('\n');
-  return {
-    sourceKind: 'announcement',
-    sourceRef: `expansion:${opts.messageId}`,
-    title: null,
-    body: 'The Next Epoch is growing beyond Discord. Join a community exploring synthetic intelligence, transhumanism, radical longevity and the future of civilization.',
-    targets: ['bluesky'],
-    variants: {
-      bluesky: {
-        text: fitPost({
-          head: 'The Next Epoch is growing beyond Discord. Join a community exploring synthetic intelligence, transhumanism, radical longevity and the future of civilization.',
-          tail,
-        }),
-      },
-    },
-  };
-}
-
 export function milestoneDraft(members: number, invite: string | null): DraftInput {
   const head = `The Next Epoch just reached ${members.toLocaleString('en-US')} members. Thank you to everyone building the future with us.`;
   return {

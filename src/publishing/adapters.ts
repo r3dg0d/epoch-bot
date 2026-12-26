@@ -83,7 +83,7 @@ export function blueskyAdapter(deps: {
     state: (g) => (!deps.enabled(g) ? 'disabled' : credentialsFromEnv() ? 'ok' : 'not-configured'),
     explain: (g) =>
       !deps.enabled(g)
-        ? 'Turned off (/bluesky configure enabled:true).'
+        ? 'Bluesky publishing is retired.'
         : credentialsFromEnv()
           ? `Signed in as @${credentialsFromEnv()!.handle}.`
           : 'No app password stored — run `sudo epoch-bluesky-login` on the server.',
@@ -155,7 +155,7 @@ export function redditAdapter(cfg: RedditBridgeConfig): PlatformAdapter {
     state: (g) => (!cfg.enabled(g) ? 'disabled' : cfg.secret() ? 'ok' : 'not-configured'),
     explain: (g) =>
       !cfg.enabled(g)
-        ? 'Reddit publishing is off (/reddit-admin configure publishing:true).'
+        ? 'Reddit publishing is retired.'
         : !cfg.secret()
           ? 'EPOCH Bridge signing secret is not configured on the server.'
           : cfg.endpoint()

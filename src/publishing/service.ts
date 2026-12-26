@@ -103,7 +103,8 @@ export class PublishingService {
       )
         continue;
       const adapter = this.adapter(dl.platform);
-      if (!adapter.capabilities.publish) {
+      // A platform that was switched off after the draft was approved must not receive it.
+      if (!adapter.capabilities.publish || adapter.state(draft.guildId) === 'disabled') {
         this.store.settle(id, dl.platform, draft.version, ['queued', 'failed'], {
           status: 'unsupported',
           error: adapter.explain(draft.guildId),

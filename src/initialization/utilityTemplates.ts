@@ -182,7 +182,7 @@ export const UTILITY_TEMPLATES: InitTemplate[] = [
   },
   {
     key: 'reddit-feed',
-    version: 1,
+    version: 2,
     channelKey: 'reddit-feed',
     names: ['reddit-feed', 'reddit'],
     pin: true,
@@ -192,10 +192,7 @@ export const UTILITY_TEMPLATES: InitTemplate[] = [
       if (thumb) e.setThumbnail(thumb);
       e.setDescription(
         [
-          `${ctx.emoji.p('community')}New discussions from our subreddit appear here, delivered by **EPOCH Bridge**. Press **View Discussion** on any post to read and reply on Reddit.`,
-          `**Weekly discussions** — ${list(cmd(ctx, 'reddit schedule')) || 'see the subreddit'}\nIntelligence Monday · Transhumanist Tuesday · Future Horizons · Beyond Biology · Frontier Friday · Philosophical Saturday · The Epoch Weekly`,
-          `**More** — ${list(cmd(ctx, 'reddit info'), cmd(ctx, 'reddit latest'), cmd(ctx, 'reddit stats'))}`,
-          'Removed or spam-filtered posts are never shown here, and a notification disappears if its post is removed.',
+          `${ctx.emoji.p('community')}The Next Epoch now lives on Discord. New Reddit posts no longer appear here; earlier ones stay as an archive.`,
           `*${MOTTO}*`,
         ].join('\n\n'),
       );

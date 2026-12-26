@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { ButtonStyle } from 'discord.js';
-import { CommunityHub } from '../../src/community/hub.js';
 import {
   BUILTIN_PROVIDERS,
   ProviderRegistry,
@@ -17,19 +15,15 @@ import {
 } from '../../src/community/socials.js';
 import {
   embedChars,
-  expansionAnnouncement,
   listingLine,
   listingsPayload,
   supportPayload,
   type ListingView,
   type SocialModel,
 } from '../../src/community/socialRender.js';
-import { COMMAND_MAP, implementedCommands } from '../../src/commands/index.js';
+import { COMMAND_MAP } from '../../src/commands/index.js';
 import { LISTING_BOTS } from '../../src/provisioning/permissions.js';
-import { ProvisioningService } from '../../src/provisioning/service.js';
 import { requiredLevel } from '../../src/security/authz.js';
-import { nullLogger } from '../../src/services/logger.js';
-import { KeyedMutex } from '../../src/services/retry.js';
 import { Database, readMigrations } from '../../src/database/db.js';
 import { testEnv } from '../helpers/env.js';
 
@@ -184,63 +178,8 @@ describe('listing registry', () => {
   });
 });
 
-describe('community-expansion announcement', () => {
+describe('member commands', () => {
   const look = new Look(G);
-
-  it('fits Discord limits, never mentions anyone, and lays out the link buttons as specified', () => {
-    const env = testEnv();
-    const p = expansionAnnouncement(look, model(env), Date.UTC(2026, 10, 27));
-    expect(p.embeds.length).toBeLessThanOrEqual(10);
-    expect(embedChars(p.embeds)).toBeLessThanOrEqual(6000);
-    for (const e of p.embeds) {
-      expect((e.description ?? '').length).toBeLessThanOrEqual(4096);
-      expect((e.title ?? '').length).toBeLessThanOrEqual(256);
-      expect([0xb89a60, 0xd6b77c]).toContain(e.color);
-    }
-    const text = JSON.stringify(p.embeds);
-    expect(text).not.toMatch(/@everyone|@here/);
-    expect(text).toContain('The future is not something we wait for. It is something we build.');
-    expect(text).toContain('Beyond the limits of today.');
-    expect(text).toContain('— The Next Epoch Administration & EPOCH');
-    expect(p.allowedMentions).toEqual({ parse: [] });
-    expect(p.embeds[0]!.thumbnail?.url).toContain('cdn.discordapp.com/icons');
-    expect(p.embeds.at(-1)!.timestamp).toBe(new Date(Date.UTC(2026, 10, 27)).toISOString());
-    expect(p.embeds.at(-1)!.footer?.text).toMatch(/EPOCH/);
-
-    expect(p.components.length).toBeLessThanOrEqual(5);
-    const rows = p.components.map((r) => r.components.map((b) => (b as { label: string }).label));
-    expect(rows).toEqual([
-      ['Join Reddit', 'Follow on X', 'Follow on Bluesky', 'Find us on Grivio'],
-      ['Community Wiki', 'Invite a Friend', 'Server Listings'],
-    ]);
-    for (const b of p.components.flatMap((r) => r.components) as Array<{
-      style: number;
-      url: string;
-      emoji?: unknown;
-      label: string;
-    }>) {
-      expect(b.style).toBe(ButtonStyle.Link);
-      expect(b.url).toMatch(/^https:\/\//);
-      if (b.label === 'Follow on X') expect(b.emoji).toBeUndefined(); // 𝕏 is not an emoji
-    }
-  });
-
-  it('splits a long platform list across embeds without truncating it', () => {
-    const env = testEnv();
-    const reg = new SocialRegistry(env.db);
-    platforms(reg);
-    for (const p of reg.all(G)) reg.edit(G, p.key, { description: 'x'.repeat(690) }, ADMIN);
-    const p = expansionAnnouncement(look, model(env), Date.now());
-    expect(p.embeds.filter((e) => e.title?.startsWith('OUR OFFICIAL PLATFORMS')).length).toBeGreaterThan(1);
-    expect(JSON.stringify(p.embeds).split('x'.repeat(690)).length - 1).toBe(6);
-  });
-
-  it('leaves out a platform that is hidden, including its button', () => {
-    const env = testEnv();
-    const m = model(env);
-    const p = expansionAnnouncement(look, { ...m, platforms: m.platforms.filter((x) => x.key !== 'x') }, 1);
-    expect(JSON.stringify(p)).not.toContain('x.com');
-  });
 
   it('member commands reuse the registry and stay within limits', () => {
     const env = testEnv();
@@ -251,120 +190,20 @@ describe('community-expansion announcement', () => {
       expect(JSON.stringify(p)).not.toMatch(/@everyone|@here/);
     }
     expect(JSON.stringify(listingsPayload(look, m))).toContain('discordservers.com/server/1');
-    expect(JSON.stringify(supportPayload(look, m))).toContain('https://discord.gg/example');
-  });
-});
-
-describe('managed announcement (mocked discord.js client)', () => {
-  function harness() {
-    const env = testEnv();
-    const sent: Array<{ channelId: string; payload: unknown }> = [];
-    const edited: string[] = [];
-    const alive = new Set<string>();
-    const channel = (id: string) => ({
-      id,
-      isSendable: () => true,
-      send: (payload: unknown) => {
-        sent.push({ channelId: id, payload });
-        const mid = `msg-${sent.length}`;
-        alive.add(mid);
-        return Promise.resolve({ id: mid, pin: () => Promise.resolve() });
-      },
-      messages: {
-        fetch: (mid: string) =>
-          alive.has(mid)
-            ? Promise.resolve({
-                id: mid,
-                author: { id: '999999999999999999' },
-                edit: () => {
-                  edited.push(mid);
-                  return Promise.resolve();
-                },
-              })
-            : Promise.reject(Object.assign(new Error('Unknown Message'), { code: 10008 })),
-      },
-    });
-    const guild = {
-      id: G,
-      channels: { fetch: (id: string) => Promise.resolve(channel(id)) },
-      roles: { cache: new Map() },
-      iconURL: () => 'https://cdn.discordapp.com/icons/1/abc.png',
-      bannerURL: () => null,
-    };
-    const client = {
-      user: { id: '999999999999999999' },
-      guilds: { fetch: () => Promise.resolve(guild), cache: new Map([[G, guild]]) },
-    };
-    const provisioning = new ProvisioningService(env.db, env.cfg, env.settings, nullLogger, () => ({}));
-    provisioning.store.set(G, 'channel:announcements', 'text', 'ANN');
-    provisioning.store.set(G, 'channel:bump', 'text', 'BUMP');
-    const hub = new CommunityHub(
-      env.db,
-      env.cfg,
-      env.settings,
-      provisioning.store,
-      client as never,
-      nullLogger,
-      new KeyedMutex(),
-    );
-    hub.seed(G);
-    platforms(hub.socials);
-    return { env, hub, sent, edited, alive };
-  }
-
-  it('publishes once, refuses duplicates, refreshes in place and allows an explicit new post', async () => {
-    const { hub, sent, edited, alive } = harness();
-    const first = await hub.publishExpansion(G, ADMIN);
-    expect(first.status).toBe('published');
-    expect(sent).toHaveLength(1);
-    expect(sent[0]!.channelId).toBe('ANN');
-    expect(JSON.stringify(sent[0]!.payload)).toContain('"parse":[]');
-
-    // Concurrent and repeated attempts do not duplicate it.
-    const again = await Promise.all([hub.publishExpansion(G, ADMIN), hub.publishExpansion(G, ADMIN)]);
-    expect(again.map((r) => r.status)).toEqual(['exists', 'exists']);
-    expect(sent).toHaveLength(1);
-
-    expect((await hub.refreshExpansion(G)).status).toBe('unchanged');
-    hub.socials.edit(G, 'bluesky', { description: 'Updated.' }, ADMIN);
-    const r = await hub.refreshExpansion(G);
-    expect(r.status).toBe('edited');
-    expect(edited).toEqual(['msg-1']);
-    if (r.status === 'edited') expect(r.row.registry_version).toBe(hub.socials.version(G));
-
-    const forced = await hub.publishExpansion(G, ADMIN, { forceNew: true });
-    expect(forced.status).toBe('published');
-    expect(sent).toHaveLength(2);
-    expect(hub.announcementHistory(G).filter((a) => a.active)).toHaveLength(1);
-
-    // A deleted announcement is retired and can be published again without the override.
-    alive.clear();
-    expect((await hub.refreshExpansion(G)).status).toBe('missing');
-    expect((await hub.publishExpansion(G, ADMIN)).status).toBe('published');
-  });
-
-  it('retires the record when the message delete event arrives', async () => {
-    const { hub } = harness();
-    const r = await hub.publishExpansion(G, ADMIN);
-    if (r.status !== 'published') throw new Error('expected publish');
-    expect(hub.markDeleted(r.row.message_id)).toBe(true);
-    expect(hub.activeAnnouncement(G)).toBeUndefined();
+    const support = JSON.stringify(supportPayload(look, m));
+    expect(support).toContain('https://discord.gg/example');
+    expect(support).not.toMatch(/reddit|bsky|x\.com|griv\.io/i);
   });
 });
 
 describe('commands and permissions', () => {
   it('registers the public and admin commands with server-side admin checks', () => {
-    for (const c of ['listings', 'support', 'socials-admin', 'listings-admin'])
-      expect(COMMAND_MAP.has(c)).toBe(true);
+    for (const c of ['listings', 'support', 'listings-admin']) expect(COMMAND_MAP.has(c)).toBe(true);
     for (const c of ['listings', 'support']) expect(requiredLevel(c)).toBe('member');
-    for (const s of ['announce', 'preview', 'refresh', 'add', 'remove', 'edit', 'list'])
-      expect(requiredLevel('socials-admin', s)).toBe('admin');
     for (const s of ['add', 'remove', 'edit', 'list'])
       expect(requiredLevel('listings-admin', s)).toBe('admin');
-    expect(COMMAND_MAP.has('socials')).toBe(false);
-    const cmds = implementedCommands();
-    expect(cmds.has('socials-admin announce')).toBe(true);
-    expect(COMMAND_MAP.get('socials-admin')!.data.default_member_permissions).toBeTruthy();
+    for (const c of ['socials', 'socials-admin', 'reddit', 'reddit-admin', 'bluesky'])
+      expect(COMMAND_MAP.has(c)).toBe(false);
     expect(COMMAND_MAP.get('listings-admin')!.data.default_member_permissions).toBeTruthy();
   });
 
@@ -403,26 +242,6 @@ describe('The Next Epoch YouTube rollout', () => {
         category: 'social',
         enabled: true,
       });
-
-      const env = testEnv();
-      const view = model(env, { guildId, platforms: registry.all(guildId, { enabledOnly: true }) });
-      const look = new Look(G);
-      for (const payload of [expansionAnnouncement(look, view, 1_700_000_000_000)]) {
-        const json = JSON.stringify(payload);
-        expect(json).toContain(channel);
-        expect(json).not.toMatch(/grivio|griv\.io/i);
-        for (const p of previous) expect(json).toContain(p.url);
-        expect(payload.allowedMentions).toEqual({ parse: [] });
-        expect(embedChars(payload.embeds)).toBeLessThanOrEqual(6000);
-        expect(payload.components[0]?.components[3]).toMatchObject({
-          style: ButtonStyle.Link,
-          url: channel,
-          emoji: { name: '🎬' },
-        });
-      }
-      expect(JSON.stringify(expansionAnnouncement(look, view, 1_700_000_000_000))).toContain(
-        'https://discordservers.com/server/1',
-      );
     } finally {
       db.close();
     }
@@ -436,5 +255,47 @@ describe('The Next Epoch YouTube rollout', () => {
       "This platform's link must be on youtube.com.",
     );
     expect(registry.add(G, { ...input, url: channel }, ADMIN).url).toBe(channel);
+  });
+});
+
+describe('retiring the social platforms (migration 039)', () => {
+  it('switches Reddit and Bluesky off, keeps other settings and shows only the Discord invite', () => {
+    const db = new Database(':memory:');
+    try {
+      const migrations = readMigrations();
+      db.migrate(migrations.filter((m) => m.version < 39));
+      platforms(new SocialRegistry(db));
+      const save = (id: string, data: unknown) =>
+        db.run('INSERT INTO guild_settings (guild_id, data, updated_at) VALUES (?, ?, 1)', [
+          id,
+          JSON.stringify(data),
+        ]);
+      save(G, {
+        extras: ['reddit-feed'],
+        community: {
+          reddit: { enabled: true, publishing: true, subreddit: 'TheNextEpoch' },
+          bluesky: { enabled: true, reviewChannel: 'bot-status' },
+        },
+      });
+      save('plain', { extras: [] });
+      db.migrate(migrations);
+      const data = (id: string) =>
+        JSON.parse(
+          db.get<{ data: string }>('SELECT data FROM guild_settings WHERE guild_id = ?', [id])!.data,
+        ) as unknown;
+      expect(data(G)).toEqual({
+        extras: ['reddit-feed'],
+        community: {
+          reddit: { enabled: false, publishing: false, subreddit: 'TheNextEpoch' },
+          bluesky: { enabled: false, reviewChannel: 'bot-status' },
+        },
+      });
+      expect(data('plain')).toEqual({ extras: [] });
+      const reg = new SocialRegistry(db);
+      expect(reg.all(G)).toHaveLength(6);
+      expect(reg.all(G, { enabledOnly: true }).map((p) => p.key)).toEqual(['discord']);
+    } finally {
+      db.close();
+    }
   });
 });
