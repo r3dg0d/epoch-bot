@@ -427,6 +427,7 @@ export function activeRoles(features: ReadonlySet<string> = new Set()): RoleSpec
 
 export const ROLE_BY_KEY = new Map(ROLES.map((r) => [r.key, r]));
 export const LIMITED_STAFF_ROLE_KEYS = ['co-founder', 'co-founder-trial', 'moderator-trial'] as const;
+export const FOUNDER_ROLE_KEYS = ['founder', 'co-founder', 'co-founder-trial'] as const;
 export const STAFF_ROLE_KEYS = ['founder', 'administrator', 'moderator'] as const;
 export const SELF_ASSIGNABLE_GROUPS: RoleGroup[] = ['interest', 'notification'];
 

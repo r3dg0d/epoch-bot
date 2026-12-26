@@ -15,6 +15,7 @@ import {
 import type { ParsedId } from '../components/ids.js';
 import type { AppContext } from '../context.js';
 import { field, sanitizeInline } from '../services/embeds.js';
+import { FOUNDER_ROLE_KEYS, ROLE_BY_KEY } from '../templates/architecture.js';
 import type { Command } from './types.js';
 import { ok, replyError } from './util.js';
 
@@ -62,6 +63,7 @@ export function privateOverwrites(
   guildId: string,
   allowedMembers: ReadonlySet<string>,
   entries: readonly { id: string; type: OverwriteType; allow: bigint; deny: bigint }[],
+  founderRoles: ReadonlySet<string> = new Set(),
 ): boolean {
   const everyone = entries.find((o) => o.id === guildId && o.type === OverwriteType.Role);
   return (
@@ -69,12 +71,16 @@ export function privateOverwrites(
     (everyone.deny & P.ViewChannel) !== 0n &&
     entries.every(
       (o) =>
-        (o.allow & P.ViewChannel) === 0n || (o.type === OverwriteType.Member && allowedMembers.has(o.id)),
+        (o.allow & P.ViewChannel) === 0n ||
+        (o.type === OverwriteType.Member ? allowedMembers.has(o.id) : founderRoles.has(o.id)),
     )
   );
 }
 
-async function reviewChannel(guild: Guild, id: string, reviewer: string, ownerId: string) {
+const founderRoleIds = (ctx: AppContext, guildId: string) =>
+  new Set(FOUNDER_ROLE_KEYS.map((key) => ctx.store.roleId(guildId, key)).filter((id) => id !== undefined));
+
+async function reviewChannel(ctx: AppContext, guild: Guild, id: string, reviewer: string, ownerId: string) {
   if (guild.ownerId !== ownerId) return null;
   const channel = await guild.channels.fetch(id, { force: true }).catch(() => null);
   if (channel?.type !== ChannelType.GuildText || channel.guildId !== guild.id) return null;
@@ -94,6 +100,7 @@ async function reviewChannel(guild: Guild, id: string, reviewer: string, ownerId
         allow: o.allow.bitfield,
         deny: o.deny.bitfield,
       })),
+      founderRoleIds(ctx, guild.id),
     )
   )
     return null;
@@ -154,7 +161,61 @@ const data = new SlashCommandBuilder()
       .addBooleanOption((o) =>
         o.setName('notify').setDescription('Reply to the embed once with @everyone (default false)'),
       ),
+  )
+  .addSubcommand((s) =>
+    s
+      .setName('access')
+      .setDescription('Let every founder read the private review channel')
+      .addChannelOption((o) =>
+        o
+          .setName('review')
+          .setDescription('Private founder review channel')
+          .addChannelTypes(ChannelType.GuildText)
+          .setRequired(true),
+      )
+      .addBooleanOption((o) =>
+        o.setName('include-trial').setDescription('Also let trial co-founders in (default false)'),
+      ),
   );
+
+/** Grant by role, so people who become founders later get access too. Only view and history are granted. */
+async function grantFounderAccess(ctx: AppContext, i: Parameters<Command['execute']>[1]) {
+  await i.deferReply({ flags: MessageFlags.Ephemeral });
+  const picked = i.options.getChannel('review', true, [ChannelType.GuildText]);
+  const channel = await i.guild.channels.fetch(picked.id, { force: true }).catch(() => null);
+  const everyone =
+    channel?.type === ChannelType.GuildText ? channel.permissionOverwrites.cache.get(i.guild.id) : undefined;
+  if (channel?.type !== ChannelType.GuildText || !everyone?.deny.has(P.ViewChannel))
+    return replyError(
+      ctx,
+      i,
+      'That channel isn’t private: it must deny View Channel to @everyone. Nothing was changed.',
+    );
+  const trial = i.options.getBoolean('include-trial') === true;
+  const lines: string[] = [];
+  for (const key of FOUNDER_ROLE_KEYS) {
+    if (key === 'co-founder-trial' && !trial) continue;
+    const name = ROLE_BY_KEY.get(key)?.name ?? key;
+    const id = ctx.store.roleId(i.guild.id, key);
+    if (!id || !(await i.guild.roles.fetch(id).catch(() => null))) {
+      lines.push(`⚠️ **${name}**: EPOCH doesn’t know this role, so nothing was changed for it.`);
+      continue;
+    }
+    const done = await channel.permissionOverwrites
+      .edit(
+        id,
+        { ViewChannel: true, ReadMessageHistory: true },
+        { type: OverwriteType.Role, reason: 'EPOCH: founder access to staff applications (server owner)' },
+      )
+      .catch(() => null);
+    lines.push(
+      done
+        ? `✅ <@&${id}> can read <#${channel.id}>`
+        : `⚠️ <@&${id}>: Discord refused the change. Check that EPOCH can manage permissions in <#${channel.id}>.`,
+    );
+  }
+  return i.editReply({ content: lines.join('\n'), allowedMentions: { parse: [], repliedUser: false } });
+}
 
 export const staffApplicationsCommand: Command = {
   data: data.toJSON(),
@@ -169,6 +230,7 @@ export const staffApplicationsCommand: Command = {
         allowedMentions: { parse: [], repliedUser: false },
       });
     }
+    if (i.options.getSubcommand() === 'access') return grantFounderAccess(ctx, i);
     await i.deferReply({ flags: MessageFlags.Ephemeral });
     const channel = i.options.getChannel('channel', true, [
       ChannelType.GuildText,
@@ -182,12 +244,12 @@ export const staffApplicationsCommand: Command = {
       channel.id === review.id ||
       reviewer.id === i.user.id ||
       reviewer.bot ||
-      !(await reviewChannel(i.guild, review.id, reviewer.id, i.user.id))
+      !(await reviewChannel(ctx, i.guild, review.id, reviewer.id, i.user.id))
     ) {
       return replyError(
         ctx,
         i,
-        'Use a separate review channel that denies @everyone View Channel and grants direct access only to the other founder, the owner and EPOCH. Discord administrators can still bypass channel restrictions.',
+        'Use a separate review channel that denies @everyone View Channel and grants access only to the other founder, the owner, EPOCH and the founder roles. Discord administrators can still bypass channel restrictions.',
       );
     }
     if (
@@ -344,7 +406,7 @@ export async function startStaffApplication(ctx: AppContext, i: ButtonInteractio
   setTimeout(() => {
     if (drafts.get(i.user.id) === d) drafts.delete(i.user.id);
   }, TTL).unref();
-  if (!(await reviewChannel(i.guild, reviewId, reviewerId, ownerId))) {
+  if (!(await reviewChannel(ctx, i.guild, reviewId, reviewerId, ownerId))) {
     drafts.delete(i.user.id);
     return i.editReply('Applications are paused because the founder review channel is unavailable.');
   }
@@ -430,7 +492,8 @@ export async function handleStaffApplicationDm(ctx: AppContext, m: Message) {
       const guild = ctx.client.guilds.cache.get(d.guildId);
       const eligible =
         guild && (await guild.members.fetch({ user: m.author.id, force: true }).catch(() => null));
-      const channel = guild && eligible && (await reviewChannel(guild, d.reviewId, d.reviewerId, d.ownerId));
+      const channel =
+        guild && eligible && (await reviewChannel(ctx, guild, d.reviewId, d.reviewerId, d.ownerId));
       if (!channel || drafts.get(m.author.id) !== d) {
         drafts.delete(m.author.id);
         await post(
