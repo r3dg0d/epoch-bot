@@ -40,12 +40,57 @@ const LAB_WORDS: Array<[string, RegExp]> = [
   ['Mistral AI', /\bmistral\b/i],
 ];
 
+/** Headline and prose words that follow a model name but are never part of it ("Claude Opus 5.6 Takes…"). */
+const PROSE = new Set(
+  [
+    // Verbs, with their -s, -ed and -ing forms.
+    ...'add aim appear arrive beat become bring build climb close come crush debut deliver drop edge expand face fail fall fix gain get give go hint hit join jump keep land launch lead leak leap leave look lose make match meet miss move open outperform outscore overtake pass power push rank reach reveal rise roll run score see seem ship show sit slip solve spot start surface surpass take test tie top trail turn unlock win work'
+      .split(' ')
+      .flatMap((v) => {
+        const stem = v.replace(/e$/, '');
+        const s = /(?:s|ss|sh|ch|x|o)$/.test(v) ? `${v}es` : `${v}s`;
+        return [v, s, `${stem}ed`, `${stem}ing`, `${v}${v.at(-1)}ing`, `${v}${v.at(-1)}ed`];
+      }),
+    ...'became came fell found gave goes got hits led left lost made met ran rose saw shown spotted took went won'.split(
+      ' ',
+    ),
+    ...'a about after against ahead all also an and are as at available be before benchmark benchmarks but by can could coming date details does during explained first for from guide had has have here how if in into is its just leaks may might model models more new news not now of off on or our out over price prices pricing release released rumor rumors rumour should so soon system than that the their this to today tutorial under update up using via vs versus was were what when while who why will with without would you your'.split(
+      ' ',
+    ),
+  ].filter((w) => w !== 'power' && w !== 'edge'),
+);
+/** A second lab or family name after a version is the next word of a screenshot or sentence. */
+const FOREIGN = new Set(
+  'gpt chatgpt claude gemini grok openai anthropic google deepmind xai llama deepseek qwen kimi mistral perplexity copilot'.split(
+    ' ',
+  ),
+);
+/** Reasoning-effort settings are not separate models ("claude-opus-5.5-medium"). */
+const EFFORT = /-(?:minimal|low|medium|high|xhigh)$/;
+
 /**
- * One spelling per model: single-digit version parts joined by a hyphen become dotted
- * ("claude-opus-5-5" → "claude-opus-5.5", "claude-3-5-sonnet" → "claude-3.5-sonnet"); dates stay intact.
+ * One spelling per model, without words that only surrounded it:
+ * - single-digit version parts joined by a hyphen become dotted ("claude-opus-5-5" → "claude-opus-5.5",
+ *   "claude-3-5-sonnet" → "claude-3.5-sonnet"); dates stay intact;
+ * - lost separators are restored ("gpt-6.2astra" → "gpt-6.2-astra", "glm-53" → "glm-5.3");
+ * - effort settings, headline words and other labs' names after the version are dropped.
  */
 export function canonicalId(id: string): string {
-  return id.toLowerCase().replace(/(?<=-)(\d)-(\d)(?=$|-[a-z])/g, '$1.$2');
+  let out = id.toLowerCase().replace(/(?<=-)(\d)-(\d)(?=$|-[a-z])/g, '$1.$2');
+  if (!/^(?:gpt|claude|gemini|grok|glm)-/.test(out)) return out;
+  out = out
+    .replace(/^([a-z]+(?:-[a-z]+)?-\d+(?:\.\d+)?)(?=[a-z]{3,})/, '$1-')
+    .replace(/^([a-z]+(?:-[a-z]+)?-)([2-9])([1-9])(?=$|-)/, '$1$2.$3');
+  const segments = out.split('-');
+  const version = segments.findIndex((s) => /^\d/.test(s));
+  if (version > 0) {
+    const cut = segments.findIndex((s, i) => i > version && (PROSE.has(s) || FOREIGN.has(s)));
+    if (cut > 0) out = segments.slice(0, cut).join('-');
+    out = out.replace(EFFORT, '');
+    // Anthropic's modes; "gpt-5.1-codex-max" is a real model.
+    if (out.startsWith('claude-')) out = out.replace(/-(?:max|thinking)$/, '');
+  }
+  return out;
 }
 
 /**

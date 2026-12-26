@@ -81,6 +81,39 @@ describe('Radar Intel identifier spelling', () => {
   });
 });
 
+describe('Radar Intel names without surrounding words', () => {
+  it.each([
+    ['claude-opus-5.6-takes', 'claude-opus-5.6'],
+    ['claude-sonnet-5-6-makes', 'claude-sonnet-5.6'],
+    ['claude-sonnet-5.5-claude', 'claude-sonnet-5.5'],
+    ['gpt-6.3-gemini', 'gpt-6.3'],
+    ['claude-opus-5-5-medium', 'claude-opus-5.5'],
+    ['claude-onigiri-eap-2-xhigh', 'claude-onigiri-eap-2'],
+    ['gpt-6.2astra', 'gpt-6.2-astra'],
+    ['glm-53', 'glm-5.3'],
+    ['gpt-35-turbo', 'gpt-3.5-turbo'],
+  ])('%s → %s', (raw, clean) => {
+    expect(canonicalId(raw)).toBe(clean);
+    expect(canonicalId(clean)).toBe(clean);
+  });
+  it('leaves real model names alone', () => {
+    for (const id of [
+      'gpt-6.3-astra',
+      'gpt-6.2-sol-pro',
+      'gpt-5.1-codex-max',
+      'gpt-4o-mini-2024-07-18',
+      'gpt-oss-120b',
+      'gemini-4.1-flash-live',
+      'gemini-3.5-flash-lite',
+      'grok-4.20-multi-agent',
+      'mistral-medium-3',
+      'claude-3.7-sonnet',
+      'glm-130b',
+    ])
+      expect(canonicalId(id)).toBe(id);
+  });
+});
+
 describe('Radar Intel OCR clean-up', () => {
   it('undoes 0/1/5 confusions in word segments only', () => {
     expect(fixOcrIdentifier('gpt-5.6-s0l')).toBe('gpt-5.6-sol');
@@ -781,6 +814,78 @@ describe('Radar Intel service', () => {
     feeds.tc = [post('new', 'OpenAI preps GPT-6.3 Astra', { url: 'https://www.testingcatalog.com/astra/' })];
     await tick();
     expect(service.repo.publications('pending')).toHaveLength(1);
+  });
+
+  const at = (when: number) => {
+    now = when;
+    return service.tick();
+  };
+  const proposed = () =>
+    service.repo.publications('pending').map((p) => service.repo.codename(p.codename_id)!.canonical);
+  const listed = (id: string, created: number): IntelItem => ({
+    externalId: `openai/${id}`,
+    url: `https://openrouter.ai/openai/${id}`,
+    text: id,
+    publishedAt: created,
+    mentions: [{ identifier: id, kind: 'model' }],
+  });
+
+  it('does not report old or misread models from the December 2026 false positives', async () => {
+    const day = Date.UTC(2026, 11, 28);
+    feeds.or = [
+      listed('gpt-6-sol', Date.UTC(2026, 8, 22)),
+      listed('gpt-6.3-astra', Date.UTC(2026, 11, 11)),
+      listed('claude-opus-5.6', Date.UTC(2026, 11, 21)),
+      listed('claude-opus-5.5', Date.UTC(2026, 8, 22)),
+      listed('grok-4.7', Date.UTC(2026, 8, 21)),
+    ];
+    await at(day);
+    feeds.tc = [
+      ['a', 'New tests mention gpt-3.5-turbo, gpt-3.5-turbo-instruct and claude-3-haiku-20240307'],
+      ['b', 'Claude Opus 5.6 Takes the Crown in Coding'],
+      ['c', 'The picker shows claude-opus-5.5-medium and claude-opus-5.5-xhigh'],
+      ['d', 'Screenshot: GPT-6.3 Gemini comparison'],
+      ['e', 'Grok 1.5 Lite and Claude 3.7 and gpt-5.6 are discussed again'],
+    ].map(([id, text]) =>
+      post(id!, text!, { url: `https://www.testingcatalog.com/${id}/`, publishedAt: day + 60_000 }),
+    );
+    await at(day + 2 * 3_600_000);
+    expect(proposed()).toEqual([]);
+    expect(service.repo.latest(50)).toEqual([]);
+    expect(service.repo.findCodename('gpt-3.5-turbo')).toBeDefined(); // kept as evidence
+
+    // Something really new still gets through.
+    feeds.tc = [
+      post('new', 'OpenAI is testing GPT-6.4 Orbit and Claude Opus 5.7', {
+        url: 'https://www.testingcatalog.com/new/',
+        publishedAt: day + 3 * 3_600_000,
+      }),
+    ];
+    await at(day + 4 * 3_600_000);
+    expect(proposed().sort()).toEqual(['claude-opus-5.7', 'gpt-6.4-orbit']);
+  });
+
+  it('withdraws reports that were already waiting when they turn out to be old or misread', async () => {
+    feeds.tc = [post('1', 'OpenAI preps GPT-6.4 Orbit', { url: 'https://www.testingcatalog.com/orbit/' })];
+    await tick();
+    const [pending] = service.repo.publications('pending');
+    db.run("UPDATE intel_codenames SET canonical = 'claude-opus-5.6-takes' WHERE id = ?", [
+      pending!.codename_id,
+    ]);
+    expect(service.repo.alreadyPublic(pending!.codename_id)).toBe('misread name of claude-opus-5.6');
+    expect(service.repo.withdrawSettled()).toBe(1);
+    expect(service.repo.publications('pending')).toEqual([]);
+  });
+
+  it('treats a post from the provider’s own account as the announcement', async () => {
+    service.repo.discover('openai', null);
+    db.run("UPDATE intel_sources SET researcher = 'openai' WHERE id = 'kim'");
+    feeds.kim = [post('1', 'Introducing GPT-6.4 Orbit', { publishedAt: now })];
+    await tick();
+    const { id } = service.repo.findCodename('gpt-6.4-orbit')!;
+    expect(service.repo.alreadyPublic(id)).toBeNull();
+    now += 8 * 86_400_000;
+    expect(service.repo.alreadyPublic(id)).toBe('@openai already announced it');
   });
 
   it('posts each staff card once even when delivery passes overlap, and withdraws settled reports', async () => {

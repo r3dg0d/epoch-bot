@@ -295,6 +295,8 @@ export class RadarService {
     if (!this.cfg.radar.enabled || this.scanning || this.controller.signal.aborted) return;
     this.scanning = true;
     try {
+      const closed = this.repo.retireKnown();
+      if (closed) this.log.info({ closed }, 'Radar closed reviews of already public models');
       const state = this.repo.sources();
       const hosts = new Set<string>();
       const take = (host: string) => {

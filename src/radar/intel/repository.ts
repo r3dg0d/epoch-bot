@@ -1,9 +1,17 @@
 import type { Database } from '../../database/db.js';
 import { parseJson } from '../../database/db.js';
-import { codenameSegment, type MentionKind } from './extract.js';
+import { KnownModels } from '../known.js';
+import { canonicalId, codenameSegment, type MentionKind } from './extract.js';
 import { assess, reliability, type Assessment, type Evidence, type Stage } from './lifecycle.js';
 import type { PriorItem } from './repost.js';
 import type { IntelSourceDef, ResearcherSeed, Signal, SourceClass } from './types.js';
+
+/** Accounts that speak for a lab: a post there is the announcement, not a finding. */
+const OFFICIAL_ACCOUNTS = new Set(
+  'openai openaidevs chatgptapp anthropicai claudeai claudedevs googledeepmind googleai googleaistudio geminiapp googleaidevs xai grok aiatmeta deepseek_ai mistralai alibaba_qwen kimi_moonshot zai_org minimax_ai'.split(
+    ' ',
+  ),
+);
 
 export interface SourceRow {
   id: string;
@@ -703,6 +711,29 @@ export class IntelRepository {
     this.db.run('UPDATE intel_codenames SET credited = ? WHERE id = ?', [target, c.id]);
   }
 
+  /**
+   * Why a tracked model is not news, or null: it is already public, its name was misread, or the
+   * provider's own account named it more than a week ago. Rows keep their evidence either way.
+   */
+  alreadyPublic(codenameId: number, known = KnownModels.load(this.db)): string | null {
+    const c = this.codename(codenameId);
+    if (!c) return null;
+    const now = this.clock();
+    if (c.kind === 'model' && canonicalId(c.canonical) !== c.canonical)
+      return `misread name of ${canonicalId(c.canonical)}`;
+    for (const name of [c.official_name, c.kind === 'model' ? c.canonical : null]) {
+      const why = name ? known.reason(name, now) : null;
+      if (why) return why;
+    }
+    const official = this.evidenceRows(codenameId, 400).find(
+      (r) =>
+        r.researcher !== null &&
+        OFFICIAL_ACCOUNTS.has(r.researcher) &&
+        now - (r.published_at ?? r.fetched_at) > 7 * 86_400_000,
+    );
+    return official ? `${official.researcher_name ?? official.researcher} already announced it` : null;
+  }
+
   /** Codenames whose last evidence is old enough to go stale. */
   staleCandidates(beforeMs: number): number[] {
     return this.db
@@ -714,12 +745,19 @@ export class IntelRepository {
   }
 
   latest(limit = 10, offset = 0, includeReleased = false): CodenameRow[] {
-    return this.db.all<CodenameRow>(
+    const rows = this.db.all<CodenameRow>(
       `SELECT * FROM intel_codenames WHERE ${includeReleased ? '1' : "stage NOT IN ('released')"}
        AND (score >= 30 OR kind = 'codename')
-       ORDER BY stage_changed DESC, id DESC LIMIT ? OFFSET ?`,
-      [limit, offset],
+       ORDER BY stage_changed DESC, id DESC LIMIT 1000`,
     );
+    if (includeReleased) return rows.slice(offset, offset + limit);
+    const known = KnownModels.load(this.db);
+    const out: CodenameRow[] = [];
+    for (const row of rows) {
+      if (out.length >= offset + limit) break;
+      if (!this.alreadyPublic(row.id, known)) out.push(row);
+    }
+    return out.slice(offset);
   }
 
   // ── Community reports ─────────────────────────────────────────────────────────────────────
@@ -785,11 +823,16 @@ export class IntelRepository {
     );
   }
 
-  /** Close pending reports for codenames that were released, went stale or were debunked meanwhile. */
+  /** Close pending reports for codenames that were released, went stale, were debunked or are not news. */
   withdrawSettled(): number {
-    const rows = this.db.all<{ id: number; queue_id: number | null }>(
-      `SELECT p.id, p.queue_id FROM intel_publications p JOIN intel_codenames c ON c.id = p.codename_id
-       WHERE p.state = 'pending' AND c.stage IN ('released', 'stale', 'debunked')`,
+    const pending = this.db.all<{ id: number; queue_id: number | null; codename_id: number; stage: Stage }>(
+      `SELECT p.id, p.queue_id, p.codename_id, c.stage FROM intel_publications p
+       JOIN intel_codenames c ON c.id = p.codename_id WHERE p.state = 'pending'`,
+    );
+    if (!pending.length) return 0;
+    const known = KnownModels.load(this.db);
+    const rows = pending.filter(
+      (r) => ['released', 'stale', 'debunked'].includes(r.stage) || this.alreadyPublic(r.codename_id, known),
     );
     for (const r of rows) {
       this.db.run(

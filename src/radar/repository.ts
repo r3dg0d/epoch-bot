@@ -8,6 +8,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { parseJson, type Database } from '../database/db.js';
 import { ReviewQueue } from '../moderation/reviewQueue.js';
+import { KnownModels } from './known.js';
 import type { Discovery, RadarVersion } from './adapters.js';
 import { confidence, PARSER_VERSION, type Signal, type Snapshot, type Verification } from './analysis.js';
 import type { OfficialReference } from './reconciliation.js';
@@ -633,7 +634,9 @@ export class RadarRepository {
         ])
       )
         continue;
-      const decision = this.decide(guild, card);
+      const decision = this.knownReason(card)
+        ? { action: 'archive' as const, flash: false, failed: ['already a public model'] }
+        : this.decide(guild, card);
       this.policyAudit(guild.guild_id, id, revision, decision);
       if (decision.action === 'archive' || decision.action === 'discard') continue;
       const priority = decision.action === 'priority-review';
@@ -661,6 +664,37 @@ export class RadarRepository {
         this.storeDelivery(guild.guild_id, card, channel!, decision.action, decision.flash);
       }
     }
+  }
+
+  /** Why a detection names a model that is already public. Official release events are never filtered. */
+  private knownReason(card: RadarCard, known = KnownModels.load(this.db)): string | null {
+    if (card.status === 'released' || card.status === 'officially-announced') return null;
+    return known.reason(card.identifier, this.clock());
+  }
+
+  /** Close open reviews of models that are, or have since become, public. Returns how many were closed. */
+  retireKnown(): number {
+    const open = this.db.all<{ guild_id: string; event_id: number; revision: number; queue_id: number }>(
+      'SELECT guild_id, event_id, revision, queue_id FROM radar_reviews WHERE decision IS NULL',
+    );
+    if (!open.length) return 0;
+    const known = KnownModels.load(this.db);
+    let closed = 0;
+    for (const r of open) {
+      const card = this.card(r.event_id, r.revision);
+      const why = card && this.knownReason(card, known);
+      if (!why) continue;
+      this.db.tx(() => {
+        this.reviews.resolve(r.guild_id, r.queue_id, 'dismissed', 'radar');
+        this.db.run(
+          `UPDATE radar_reviews SET decision = 'superseded', decided_at = ?, reason = ?
+           WHERE guild_id = ? AND event_id = ? AND revision = ? AND decision IS NULL`,
+          [this.clock(), `Not new: ${why}`.slice(0, 300), r.guild_id, r.event_id, r.revision],
+        );
+      });
+      closed++;
+    }
+    return closed;
   }
 
   private destination(guild: GuildRow) {

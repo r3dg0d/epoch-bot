@@ -12,7 +12,7 @@ import { HttpError } from '../../security/net.js';
 import { robotsAllows } from '../../research/sources/web.js';
 import { WorkDrain } from '../../services/drain.js';
 import type { Scheduler } from '../../services/scheduler.js';
-import { extractMentions, fixOcrIdentifier, type Mention } from './extract.js';
+import { extractMentions, canonicalId, fixOcrIdentifier, type Mention } from './extract.js';
 import { FETCHERS } from './fetchers.js';
 import { reportable, STAGE_ORDER, STALE_AFTER_MS, type Stage } from './lifecycle.js';
 import type { Ocr } from './ocr.js';
@@ -409,7 +409,7 @@ export class IntelService {
       const text = texts.join('\n');
       this.repo.setOcr(q.id, text);
       for (const m of extractMentions(text)) {
-        const identifier = m.kind === 'model' ? fixOcrIdentifier(m.identifier) : m.identifier;
+        const identifier = m.kind === 'model' ? canonicalId(fixOcrIdentifier(m.identifier)) : m.identifier;
         this.record(
           q.id,
           { ...m, identifier, lab: m.lab ?? q.lab },
@@ -426,7 +426,7 @@ export class IntelService {
   private consider(codename: number, from: Stage | null, to: Stage, score: number) {
     if (to === 'released' || to === 'stale' || to === 'debunked') return;
     const advanced = from === null || rank(to) > rank(from) || from === 'stale';
-    if (!advanced || !reportable(to, score)) return;
+    if (!advanced || !reportable(to, score) || this.repo.alreadyPublic(codename)) return;
     // Trademark filings and docs pages alone are not leaks: a report needs a researcher finding, a
     // Radar package string, a code commit, app release notes or an arena listing behind it.
     const e = this.repo.evidence(codename);
