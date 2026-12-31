@@ -629,7 +629,7 @@
     "statement": "US recession beginning in or before 2027 (NBER declaration)?",
     "probability": 0.26,
     "confidence": "Unlikely",
-    "title": "US recession begins by 2027",
+    "title": "US recession begins by end of 2027",
     "explanation": "The US would enter a recession in or before 2027.",
     "category": "ECO",
     "tags": ["recession", "us-economy"],

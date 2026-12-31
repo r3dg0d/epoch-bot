@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{year}} Forecast · The Next Epoch</title>
+    <meta
+      name="description"
+      content="{{total}} predictions for {{year}} by the founders of The Next Epoch, each with its original probability. Explore them, disagree with them, and watch what comes true."
+    />
+    <link rel="canonical" href="{{site}}/{{year}}/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="The Next Epoch: {{year}} Forecast" />
+    <meta property="og:description" content="{{total}} predictions. Two founders. One extraordinary year." />
+    <meta property="og:url" content="{{site}}/{{year}}/" />
+    <meta property="og:image" content="{{site}}/{{year}}/media/card.jpg" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="720" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#05070b" />
+    <link rel="icon" href="/assets/logo.png" />
+    <link rel="stylesheet" href="/assets/style.css?v={{v}}" />
+    <script type="module" src="/assets/app.js?v={{v}}"></script>
+  </head>
+  <body data-year="{{year}}" data-end="{{end}}">
+    <a class="skip" href="#explore">Skip to the predictions</a>
+    <nav aria-label="Main">
+      <a class="brand" href="#top"
+        ><img src="/assets/logo.png" alt="" width="32" height="32" />The Next Epoch</a
+      >
+      <a href="#explore">Explore</a><a class="opt" href="#charts">Charts</a
+      ><a class="opt" href="#how">How it’s scored</a><a href="{{discord}}">Discord</a>
+    </nav>
+    <main id="top">
+      <section class="hero">
+        <canvas
+          id="net"
+          role="img"
+          aria-label="A rotating network with one point for each of the {{total}} predictions"
+        ></canvas>
+        <h1>{{year}} <span>Forecast</span></h1>
+        <p class="lead">{{total}} predictions. Two founders. One year.</p>
+        <div class="actions">
+          <a class="btn main" href="#explore">Explore all {{total}}</a
+          ><a class="btn" href="#film">Watch the film</a
+          ><button class="btn" data-random>Random prediction</button>
+        </div>
+        <dl class="strip">
+          <div>
+            <dt>Until December 31, {{year}} ends (Pacific time)</dt>
+            <dd id="clock" role="timer" aria-live="off">–</dd>
+          </div>
+          <div>
+            <dt>Predictions</dt>
+            <dd>{{total}}</dd>
+          </div>
+          <div>
+            <dt>Resolved</dt>
+            <dd data-n="resolved">0</dd>
+          </div>
+          <div>
+            <dt>Pending</dt>
+            <dd data-n="pending">{{total}}</dd>
+          </div>
+        </dl>
+      </section>
+      <section id="film">
+        <header><h2>The year ahead, in one minute</h2></header>
+        <video
+          controls
+          playsinline
+          preload="none"
+          poster="/{{year}}/media/poster.jpg"
+          aria-label="{{year}} Forecast film. Music only; all information is shown as on-screen text."
+        >
+          <source src="/{{year}}/media/film.mp4" type="video/mp4" />
+          <track kind="captions" src="/{{year}}/media/film.vtt" srclang="en" label="English" />
+        </video>
+      </section>
+      <section id="featured">
+        <header>
+          <h2>Start with these</h2>
+          <p>
+            Forecasts, not facts. Each number is how likely one founder thought the event was when they
+            recorded it in December {{prev}}.
+          </p>
+        </header>
+        <div class="grid" id="feat"></div>
+      </section>
+      <section id="founders">
+        <header>
+          <h2>Two people, two lists</h2>
+          <p>Each founder owns only their own probabilities. Neither has endorsed the other’s.</p>
+        </header>
+        <div class="founders">{{founders}}</div>
+        <div class="cmp">{{comparisons}}</div>
+      </section>
+      <section id="explore">
+        <header><h2>Explore all {{total}}</h2></header>
+        <form class="tools" role="search" onsubmit="return false;">
+          <div class="row">
+            <label class="vh" for="q">Search</label
+            ><input
+              id="q"
+              type="search"
+              placeholder="Search predictions, topics or IDs"
+              autocomplete="off"
+            /><button type="button" class="btn small" data-random>Random</button
+            ><button type="button" class="btn small" id="clear">Clear</button>
+          </div>
+          <div class="row">
+            <select id="category" aria-label="Category">
+              <option value="">All categories</option>
+              {{categoryOptions}}
+            </select>
+            <select id="founder" aria-label="Founder">
+              <option value="">Both founders</option>
+              {{founderOptions}}
+            </select>
+            <select id="status" aria-label="Status">
+              <option value="">Any status</option>
+              <option value="pending">Pending</option>
+              <option value="under_review">Under review</option>
+              <option value="yes">Resolved YES</option>
+              <option value="no">Resolved NO</option>
+              <option value="ambiguous">Ambiguous</option>
+              <option value="void">Void</option>
+            </select>
+            <select id="sort" aria-label="Sort">
+              <option value="">Original order</option>
+              <option value="high">Most likely first</option>
+              <option value="low">Least likely first</option>
+              <option value="even">Closest to 50%</option>
+              <option value="author">Author</option>
+              <option value="deadline">Deadline</option>
+            </select>
+            <div class="range">
+              <label class="vh" for="min">Lowest probability</label
+              ><input id="min" type="range" min="0" max="100" value="0" /><label class="vh" for="max"
+                >Highest probability</label
+              ><input id="max" type="range" min="0" max="100" value="100" /><output id="rng" for="min max"
+                >0–100%</output
+              >
+            </div>
+          </div>
+          <div class="row"><span class="count" id="count" role="status"></span></div>
+        </form>
+        <div class="grid" id="list"></div>
+        <noscript
+          ><p>The explorer needs JavaScript. Every prediction also has its own page:</p>
+          <ul>
+            {{links}}
+          </ul></noscript
+        >
+      </section>
+      <section id="charts">
+        <header><h2>The shape of the forecast</h2></header>
+        <div class="charts" id="figs"></div>
+      </section>
+      <section id="how">
+        <header><h2>How we’ll know who was right</h2></header>
+        <div class="how">
+          <div>
+            <h3>The originals can’t change</h3>
+            <p>
+              The founders’ exact words and numbers were recorded on December 30, {{prev}} with the SHA-256
+              checksum <code>{{sha}}</code>. Check it against the
+              <a href="/{{year}}/baseline.json" download>original file</a>.
+            </p>
+          </div>
+          <div>
+            <h3>Outcomes need evidence</h3>
+            <p>
+              A prediction resolves when a public source shows it happened. It cannot resolve NO before its
+              deadline. Rumours don’t count, and every decision stays in a public history.
+            </p>
+          </div>
+          <div>
+            <h3>Scoring rewards honesty</h3>
+            <p>
+              The Brier score squares the gap between the probability and what happened. 0 is perfect, and
+              always saying 50% scores 0.25. Lower is better.
+            </p>
+          </div>
+          <div>
+            <h3>The two scores aren’t a duel</h3>
+            <p>
+              One founder made 300 forecasts and the other 50, on different questions with different
+              difficulty. Only identical questions can be compared fairly.
+            </p>
+          </div>
+          <div>
+            <h3>Resolution rules</h3>
+            <p>
+              EPOCH wrote the detailed criteria from each prediction’s wording, and some wording leaves room
+              for judgement. Unclear cases go to the founders and can be marked Ambiguous.
+            </p>
+          </div>
+          <div>
+            <h3>Make your own</h3>
+            <p>
+              Join <a href="{{discord}}">The Next Epoch on Discord</a> and use <code>/forecast predict</code>.
+              It is for reputation only. No money is involved.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <span>The Next Epoch · Personal forecasts, not established facts or financial advice.</span
+      ><span
+        >Data: <a href="/{{year}}/data.json">all predictions</a> ·
+        <a href="/{{year}}/tracker.json">outcomes</a> · <a href="/{{year}}/baseline.sha256">checksum</a>.
+        Earth imagery in the film: NASA.</span
+      >
+    </footer>
+    <div id="tip" role="tooltip"></div>
+  </body>
+</html>

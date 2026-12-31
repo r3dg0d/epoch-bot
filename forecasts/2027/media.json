@@ -1,0 +1,12 @@
+{
+  "standard": {
+    "file": "discord-10mb.mp4",
+    "sha256": "304f3bebd14a1b43c8e446761dfa7beecc7f01990937e5fcdd1e38249ef313e9",
+    "bytes": 9355132
+  },
+  "boosted": {
+    "file": "film.mp4",
+    "sha256": "2258eeaa192f3b55195ece135c6915ba8cb6da9074ef096fe29435dc6ecfb636",
+    "bytes": 22682076
+  }
+}
