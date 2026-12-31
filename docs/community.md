@@ -139,7 +139,7 @@ optionally in #announcements (`/growth configure public-milestones:true`).
 ## EPOCH Assistant
 
 - **Activation:** mention @EPOCH or reply to EPOCH in #epoch-assistant or its threads; `/ask`, `/explain`,
-  `/summarize`, `/debate`, `/forecast` anywhere the SI allowlist permits; optional conversational mode
+  `/summarize`, `/debate`, `/forecast ask` anywhere the SI allowlist permits; optional conversational mode
   (`/community configure assistant-conversational:true`). Existing `/research` subcommands cover archive
   search (`/research search`, `/research query`, `/research sources`); `/epoch help` explains everything.
 - **Context:** the member's message, the EPOCH message being replied to (same channel only), and up to three

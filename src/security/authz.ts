@@ -240,6 +240,10 @@ export const COMMAND_LEVELS: Record<string, Level> = {
   // Server listings (management only; /listings, /support are public)
   'listings-admin': 'admin',
   publish: 'admin',
+  // Annual founder forecast: everyone browses and predicts; outcomes are recorded by founders and admins
+  'forecast.review': 'curator',
+  'forecast.evidence': 'curator',
+  'forecast.resolve': 'admin',
   // Forecasts: members predict; staff create/resolve/annul (re-checked in the command)
   'predict.create': 'moderator',
   'predict.resolve': 'moderator',

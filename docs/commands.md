@@ -87,7 +87,7 @@ Admin: EPOCH configuration for this server
 | Command | Level | Options |
 |---|---|---|
 | `/config view` — Show effective configuration (secrets are never shown) | admin | — |
-| `/config si` — SI assistant settings | admin | `enabled?` (true/false) — Enable the assistant here<br>`allow-channel?` (channel) — Add a channel to the allowlist (empty list = everywhere)<br>`clear-allowlist?` (true/false) — Remove all allowlisted channels<br>`history?` (true/false) — Keep short per-user conversation history<br>`channel-context?` (true/false) — Let the assistant read recent messages in the channel<br>`web-search?` (true/false) — Search the web before answering /ask, /explain, /debate, /forecast<br>`knowledge?` (true/false) — Use the community knowledge base (/knowledge) |
+| `/config si` — SI assistant settings | admin | `enabled?` (true/false) — Enable the assistant here<br>`allow-channel?` (channel) — Add a channel to the allowlist (empty list = everywhere)<br>`clear-allowlist?` (true/false) — Remove all allowlisted channels<br>`history?` (true/false) — Keep short per-user conversation history<br>`channel-context?` (true/false) — Let the assistant read recent messages in the channel<br>`web-search?` (true/false) — Search the web before answering /ask, /explain, /debate, /forecast ask<br>`knowledge?` (true/false) — Use the community knowledge base (/knowledge) |
 | `/config moderation` — Moderation settings | admin | `anti-spam?` (true/false) — Heuristic anti-spam<br>`allow-domain?` (text) — Never flag links to this domain<br>`escalation?` (text) — Warnings ladder, e.g. "3:timeout:60, 5:detain, 8:ban" (detain/kick/ban need staff confirm)<br>`escalation-window?` (integer) — Count warnings from the last N days (default 90)<br>`reset-escalation?` (true/false) — Go back to the default ladder and window<br>`staff-summary?` (true/false) — Post a weekly moderation summary in #staff-chat |
 | `/config links` — X/Twitter link fixer (embeds with video, likes and reposts) | admin | `fix-twitter?` (true/false) — Reply to x.com links with a working embed<br>`service?` (text: fxtwitter \| fixupx \| vxtwitter) — Embed service |
 | `/config engagement` — Engagement settings | admin | `daily-topic?` (true/false) — Post a daily discussion question in #general<br>`milestones?` (true/false) — Announce message milestones (no pings) |
@@ -231,11 +231,25 @@ Send feedback about the server or EPOCH to the staff
 
 ## /forecast
 
-Structured forecast with scenarios (clearly labelled as speculation)
+Explore the founders’ 2027 forecast and make your own predictions
 
 | Command | Level | Options |
 |---|---|---|
-| `/forecast` | member | `question` (text) — What should be forecast? |
+| `/forecast browse` — Browse the founders’ predictions | member | `category?` (text: AI \| RSI \| AGT \| CMP \| ROB \| JOB \| ECO \| TRD \| GEO \| MIL \| CYB \| ENE \| CLI \| SPC \| MED \| BCI \| VRG \| GEN \| POL) — Topic<br>`founder?` (text: PAL \| VIN) — Whose predictions<br>`status?` (text: pending \| under_review \| yes \| no \| ambiguous \| void) — Status<br>`sort?` (text: original \| high \| low \| even \| deadline) — Order |
+| `/forecast category` — Browse one topic | member | `category` (text: AI \| RSI \| AGT \| CMP \| ROB \| JOB \| ECO \| TRD \| GEO \| MIL \| CYB \| ENE \| CLI \| SPC \| MED \| BCI \| VRG \| GEN \| POL) — Topic<br>`sort?` (text: original \| high \| low \| even \| deadline) — Order |
+| `/forecast founder` — Browse one founder’s predictions | member | `founder` (text: PAL \| VIN) — Whose predictions<br>`sort?` (text: original \| high \| low \| even \| deadline) — Order |
+| `/forecast search` — Search every prediction | member | `words` (text) — Words to look for |
+| `/forecast view` — Open one prediction | member | `prediction` (text) — ID or words from the title |
+| `/forecast random` — Open a random prediction | member | — |
+| `/forecast predict` — Submit your own probabilities | member | `prediction?` (text) — ID or words from the title (default: your next one)<br>`probability?` (number) — Your probability in percent<br>`anonymous?` (true/false) — Hide your name on the leaderboard from now on |
+| `/forecast compare` — See where you disagree with the founders | member | — |
+| `/forecast leaderboard` — Most accurate forecasters | member | — |
+| `/forecast results` — Verified outcomes and founder scores | member | — |
+| `/forecast stats` — Numbers behind the forecast | member | — |
+| `/forecast ask` — Ask EPOCH for a structured forecast on any question | member | `question` (text) — What should be forecast? |
+| `/forecast review` — [Staff] Predictions to verify and unverified leads | curator | `prediction?` (text) — Only this one |
+| `/forecast evidence` — [Staff] Attach a public source to a prediction | curator | `prediction` (text) — ID or words from the title<br>`url` (text) — https link<br>`title` (text) — What the source shows |
+| `/forecast resolve` — [Founders] Record an outcome | admin | `prediction` (text) — ID or words from the title<br>`status` (text: pending \| under_review \| yes \| no \| ambiguous \| void) — Outcome<br>`reason` (text) — Public explanation<br>`source?` (text) — https link to the evidence<br>`event-date?` (text) — When it happened (YYYY-MM-DD); later member forecasts are not scored |
 
 ## /forecast-practice
 

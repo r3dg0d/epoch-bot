@@ -32,6 +32,15 @@ import { Client, Events, GatewayIntentBits } from 'discord.js';
 import { CommunityHub } from '../src/community/hub.js';
 import { publishYouTubeLaunch, YOUTUBE_GUILD } from '../src/community/youtubeLaunch.js';
 import { KAIRO_NOTIFICATION, kairoLaunchPayload, publishKairoLaunch } from '../src/community/kairoLaunch.js';
+import {
+  announcementMedia,
+  announcementPayload,
+  fetchMedia,
+  preflight,
+  publishAnnouncement,
+} from '../src/annual/announce.js';
+import { currentEdition } from '../src/annual/data.js';
+import { AnnualStore } from '../src/annual/store.js';
 import { astraReportPayload, postAstraReport } from '../src/radar/manualReport.js';
 import {
   HORIZON_CHANNELS,
@@ -74,7 +83,7 @@ const [cmd, ...rest] = positional;
 const YES = flag('--yes');
 const ACTOR = 'epoch-admin';
 
-const USAGE = `usage: epoch-admin <status | repair [--yes] | init <channel-key...> [--yes] | youtube-launch [--yes] | kairo-launch [--yes] | radar-astra-report [--yes] | horizon status|preview|stage|snapshot|pause|resume [--yes] | invite <source...> [--yes] | enable <key> [--yes] | forecasts publish [--yes] | bluesky verify|test-draft | backup | restore-drill <snapshot.db> | watchdog-work <heartbeat>> [--guild <id>]`;
+const USAGE = `usage: epoch-admin <status | repair [--yes] | init <channel-key...> [--yes] | youtube-launch [--yes] | kairo-launch [--yes] | radar-astra-report [--yes] | annual status|preflight|announce|export [--yes] | horizon status|preview|stage|snapshot|pause|resume [--yes] | invite <source...> [--yes] | enable <key> [--yes] | forecasts publish [--yes] | bluesky verify|test-draft | backup | restore-drill <snapshot.db> | watchdog-work <heartbeat>> [--guild <id>]`;
 if (!cmd || flag('--help')) {
   console.log(USAGE);
   process.exit(cmd ? 0 : 2);
@@ -158,13 +167,18 @@ try {
     (cmd === 'horizon' ||
       cmd === 'youtube-launch' ||
       cmd === 'kairo-launch' ||
+      cmd === 'annual' ||
       cmd === 'radar-astra-report') &&
     guildId !== YOUTUBE_GUILD
   )
     throw new Error('This command is restricted to The Next Epoch.');
   const guild = await client.guilds.fetch(guildId);
   const oneTime =
-    cmd === 'horizon' || cmd === 'youtube-launch' || cmd === 'kairo-launch' || cmd === 'radar-astra-report';
+    cmd === 'horizon' ||
+    cmd === 'youtube-launch' ||
+    cmd === 'kairo-launch' ||
+    cmd === 'annual' ||
+    cmd === 'radar-astra-report';
   if (!oneTime) {
     await syncAppEmojis(ready);
     await syncGuildEmojis(guild);
@@ -307,6 +321,53 @@ try {
       const id = await postAstraReport(guild, channelId);
       audit(guildId, 'radar.manual-report', { message: id });
       console.log(`Report: ${url}/${id}`);
+      break;
+    }
+    case 'annual': {
+      const e = currentEdition();
+      const store = new AnnualStore(db);
+      if (rest[0] === 'export') {
+        // Public tracker data for the website: npm run forecast:site picks this file up.
+        console.log(JSON.stringify(store.tracker(guildId, e.year), null, 1));
+        break;
+      }
+      const receipts = ['announcement', 'thread', 'thread-seed'].map(
+        (k) => `${k.padEnd(13)} ${store.receipt(guildId, e.year, k)?.phase ?? 'not sent'}`,
+      );
+      if (rest[0] === 'status') {
+        const p = store.participation(guildId, e.year);
+        console.log(
+          `${e.title} · ${e.predictions.length} predictions · baseline ${e.baselineSha256}\n${p.members} members, ${p.forecasts} forecasts · ${store.statuses(guildId, e.year).size} predictions with history\n${receipts.join('\n')}`,
+        );
+        break;
+      }
+      if (rest[0] !== 'preflight' && rest[0] !== 'announce') throw new Error(USAGE);
+      const issues = await preflight(e, guild);
+      const media = announcementMedia(e, guild.premiumTier);
+      const film = await fetchMedia(e, media).catch((err: unknown) => {
+        issues.push((err as Error).message);
+        return null;
+      });
+      const channelId = provisioning.store.channelId(guildId, 'announcements');
+      if (!channelId) issues.push('No #announcements channel is configured.');
+      console.log(
+        `film ${media.file} (${(media.bytes / 1e6).toFixed(1)} MB) for boost level ${guild.premiumTier}`,
+      );
+      console.log(issues.length ? `NOT READY\n- ${issues.join('\n- ')}` : 'READY');
+      if (rest[0] === 'preflight') break;
+      if (issues.length || !film || !channelId)
+        throw new Error('Fix the issues above first. Nothing was posted.');
+      if (!YES) {
+        const [embed] = announcementPayload(e, film).embeds!;
+        console.log(JSON.stringify(embed, null, 2));
+        console.log(
+          `${receipts.join('\n')}\n\nPlan only. --yes posts this once in #announcements, without pinging anyone, and opens the discussion thread.`,
+        );
+        break;
+      }
+      const done = await publishAnnouncement(db, guild, channelId, e, film);
+      audit(guildId, 'annual.announce', { year: e.year, ...done });
+      console.log(`announcement ${done.announcement}\nthread       ${done.thread}`);
       break;
     }
     case 'horizon': {

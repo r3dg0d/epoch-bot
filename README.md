@@ -45,7 +45,7 @@ Full command reference: **[docs/commands.md](docs/commands.md)** · Architecture
 | **One-command provisioning** | `/setup run` inspects the server, shows a plan, and after one confirmation creates categories, text/voice/forum channels, roles and hierarchy, permission overwrites, the verification gate, welcome/rules/guide/role-menu messages, log channels and AutoMod rules. **Idempotent** (re-running creates nothing new), **resumable** (each step is persisted), **duplicate-safe** (existing same-name channels/roles are adopted, not duplicated), **never deletes** anything. Three presets: Minimal, Standard (default), Full; enable more later with `/setup update`. |
 | **Verification** | Unverified role on join → rules acknowledgement → randomized challenge (visual button challenge or an accessible text-only alternative) → Verified + Member. Challenges are CSPRNG-generated, HMAC-hashed, single-use, user-bound and expire. Configurable account age, attempts, cooldowns, manual review, raid detection and optional automatic (reversible) lockdown. No passwords, tokens, IDs or biometrics — ever. |
 | **Moderation** | Warn / timeout / kick / ban / unban / purge / lock / unlock / slowmode / report / case / history / appeal, numbered persistent cases, hierarchy checks, escalation (only reversible timeouts are automatic; anything heavier goes to the review queue), anti-spam (bursts, duplicates, mention spam, phishing-link heuristics), raid lockdown with exact permission snapshot/restore, one-click false-positive recovery. |
-| **EPOCH Intelligence** | Optional SI assistant: `/ask` `/explain` `/summarize` `/debate` `/forecast`. Per-user limits, budgets, channel allowlists, opt-out, prompt-injection boundaries. It has **no tools and no Discord privileges** — it can only return sanitised text. |
+| **EPOCH Intelligence** | Optional SI assistant: `/ask` `/explain` `/summarize` `/debate` `/forecast ask`. Per-user limits, budgets, channel allowlists, opt-out, prompt-injection boundaries. It has **no tools and no Discord privileges** — it can only return sanitised text. |
 | **Intelligence Network** | 15 source adapters (RSS/Atom, arXiv, PubMed, Europe PMC, Crossref, OpenAlex, Semantic Scholar, ClinicalTrials.gov, bioRxiv/medRxiv, GitHub releases, public web pages with robots.txt, SearXNG web search, Hacker News, Hugging Face Papers, and X accounts) → dedup → classification across 47 topics → evidence grading → optional SI analysis → significance scoring → routing → Discord embeds → FTS5 research library. Daily briefing, weekly *State of Civilization*, monthly report, corrections workflow, review queue for exceptional claims. |
 | **Custom emojis** | 136 original emojis (126 static, 10 animated) drawn as vector code in the emblem's ivory-and-obsidian style, rendered to validated 128×128 PNG/GIF assets. `/emoji setup` detects free slots, recommends a preset and uploads after confirmation; reruns are idempotent and never touch other emojis. EPOCH's own messages use them with plain-text fallbacks. |
 | **Engagement** | Native Discord polls, scheduled events, anonymous suggestions, statistics, profiles, discussion topics, feedback. No streaks, no unsolicited DMs, no manipulative mechanics. |
@@ -322,7 +322,7 @@ SI_MONTHLY_BUDGET_USD=20
 
 Set `si.pricing` to your provider's per-million-token prices so spend is tracked and limits enforced. Before every paid call EPOCH computes a worst-case cost; if it could exceed the daily or monthly limit the call is **not made** (local fallback or deterministic processing is used instead). The Anthropic provider uses the official SDK with structured outputs and server-side refusal fallbacks enabled.
 
-**What it knows when it answers.** Before `/ask`, `/explain`, `/debate`, `/forecast` and #epoch-assistant replies,
+**What it knows when it answers.** Before `/ask`, `/explain`, `/debate`, `/forecast ask` and #epoch-assistant replies,
 EPOCH gathers context, each part switchable per server with `/config si`:
 
 - **Recent chat** (`channel-context`): up to 25 recent messages from the last two hours in that channel, so "what about
@@ -402,6 +402,8 @@ Check your sources against the live APIs at any time: `epoch-check-sources` (Nix
 ## EPOCH Radar
 
 Radar compares official public AI software packages, repositories and model metadata, then records reproducible model and capability observations. Discord administrators choose manual, hybrid, confirmed-only, or disabled publication. Hybrid sends qualified Radar Flash alerts and verified confirmations through a persistent delivery queue. See the [Radar guide](docs/radar.md) for opt-in, verification, review and operations. Radar Intel adds researcher findings, codename lifecycle tracking, reliability scoring and primary-source correlation; see the [Radar Intel guide](docs/radar-intel.md).
+
+**The annual forecast** records the founders' predictions for the coming year, lets members make their own, and scores everyone as outcomes are verified. See the [annual forecast guide](docs/annual-forecast.md).
 
 **The Horizon Challenge** is an annual forecasting competition: members find an overlooked scientific development and argue what it could do to civilization in thirty years. EPOCH runs the whole edition, from hidden staging to private voting, awards and a permanent archive. See the [Horizon guide](docs/horizon.md).
 

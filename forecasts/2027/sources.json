@@ -1,0 +1,989 @@
+{
+  "accer": {
+    "name": "EU gas and energy regulators (ACER)",
+    "url": "https://www.acer.europa.eu"
+  },
+  "acled": {
+    "name": "ACLED conflict data",
+    "url": "https://acleddata.com"
+  },
+  "agsi": {
+    "name": "AGSI gas storage inventory",
+    "url": "https://agsi.gie.eu"
+  },
+  "airbus": {
+    "name": "Airbus",
+    "url": "https://www.airbus.com"
+  },
+  "anhco": {
+    "name": "Colombia National Hydrocarbons Agency",
+    "url": "https://www.anh.gov.co"
+  },
+  "ap": {
+    "name": "Associated Press",
+    "url": "https://apnews.com"
+  },
+  "argus": {
+    "name": "Argus Media",
+    "url": "https://www.argusmedia.com"
+  },
+  "artificialanalysis": {
+    "name": "Artificial Analysis",
+    "url": "https://artificialanalysis.ai"
+  },
+  "arxiv": {
+    "name": "arXiv and peer-reviewed papers",
+    "url": "https://arxiv.org"
+  },
+  "asean": {
+    "name": "ASEAN Secretariat",
+    "url": "https://asean.org"
+  },
+  "ausdefence": {
+    "name": "Australian Department of Defence",
+    "url": "https://www.defence.gov.au"
+  },
+  "bangkokpost": {
+    "name": "Bangkok Post",
+    "url": "https://www.bangkokpost.com"
+  },
+  "bbc": {
+    "name": "BBC News",
+    "url": "https://www.bbc.com/news"
+  },
+  "bcb": {
+    "name": "Central Bank of Brazil",
+    "url": "https://www.bcb.gov.br"
+  },
+  "bea": {
+    "name": "US Bureau of Economic Analysis",
+    "url": "https://www.bea.gov"
+  },
+  "bernstein": {
+    "name": "Published industry analyst estimates"
+  },
+  "bfv": {
+    "name": "German BfV",
+    "url": "https://www.verfassungsschutz.de"
+  },
+  "bis": {
+    "name": "US Bureau of Industry and Security",
+    "url": "https://www.bis.gov"
+  },
+  "bisorg": {
+    "name": "Bank for International Settlements",
+    "url": "https://www.bis.org"
+  },
+  "bloomberg": {
+    "name": "Bloomberg",
+    "url": "https://www.bloomberg.com"
+  },
+  "bls": {
+    "name": "US Bureau of Labor Statistics",
+    "url": "https://www.bls.gov"
+  },
+  "blueorigin": {
+    "name": "Blue Origin",
+    "url": "https://www.blueorigin.com"
+  },
+  "bnef": {
+    "name": "BloombergNEF",
+    "url": "https://about.bnef.com"
+  },
+  "boc": {
+    "name": "Bank of Canada",
+    "url": "https://www.bankofcanada.ca"
+  },
+  "boe": {
+    "name": "Bank of England",
+    "url": "https://www.bankofengland.co.uk"
+  },
+  "boeing": {
+    "name": "Boeing",
+    "url": "https://www.boeing.com"
+  },
+  "bofit": {
+    "name": "Bank of Finland BOFIT",
+    "url": "https://www.bofit.fi"
+  },
+  "boxofficemojo": {
+    "name": "Box Office Mojo",
+    "url": "https://www.boxofficemojo.com"
+  },
+  "bundestag": {
+    "name": "German Bundestag",
+    "url": "https://www.bundestag.de"
+  },
+  "byd": {
+    "name": "BYD investor filings"
+  },
+  "cameco": {
+    "name": "Cameco uranium price page",
+    "url": "https://www.cameco.com"
+  },
+  "cameraitaly": {
+    "name": "Italian Parliament",
+    "url": "https://www.camera.it"
+  },
+  "carb": {
+    "name": "California Air Resources Board",
+    "url": "https://ww2.arb.ca.gov"
+  },
+  "cato": {
+    "name": "Published Taiwan arms-backlog trackers"
+  },
+  "cbinsights": {
+    "name": "CB Insights",
+    "url": "https://www.cbinsights.com"
+  },
+  "cbo": {
+    "name": "US Congressional Budget Office",
+    "url": "https://www.cbo.gov"
+  },
+  "cdc": {
+    "name": "US CDC",
+    "url": "https://www.cdc.gov"
+  },
+  "cec-ps": {
+    "name": "Palestinian Central Elections Commission",
+    "url": "https://www.elections.ps"
+  },
+  "census": {
+    "name": "US Census Bureau",
+    "url": "https://www.census.gov"
+  },
+  "centcom": {
+    "name": "US Central Command",
+    "url": "https://www.centcom.mil"
+  },
+  "centralbanks": {
+    "name": "Central bank publications"
+  },
+  "chainalysis": {
+    "name": "Chainalysis",
+    "url": "https://www.chainalysis.com"
+  },
+  "cisa": {
+    "name": "US CISA",
+    "url": "https://www.cisa.gov"
+  },
+  "clay": {
+    "name": "Clay Mathematics Institute",
+    "url": "https://www.claymath.org"
+  },
+  "cloudflare": {
+    "name": "Cloudflare Radar",
+    "url": "https://radar.cloudflare.com"
+  },
+  "cloudstatus": {
+    "name": "Cloud provider status pages and incident reports"
+  },
+  "cms": {
+    "name": "US Centers for Medicare & Medicaid Services",
+    "url": "https://www.cms.gov"
+  },
+  "cne-ar": {
+    "name": "Argentine electoral authorities"
+  },
+  "coingecko": {
+    "name": "CoinGecko and major exchange data",
+    "url": "https://www.coingecko.com"
+  },
+  "companyblog": {
+    "name": "Official company announcements"
+  },
+  "companyir": {
+    "name": "Company investor relations"
+  },
+  "congresoes": {
+    "name": "Spanish Congress",
+    "url": "https://www.congreso.es"
+  },
+  "congress": {
+    "name": "Congress.gov",
+    "url": "https://www.congress.gov"
+  },
+  "conseilfr": {
+    "name": "French Constitutional Council",
+    "url": "https://www.conseil-constitutionnel.fr"
+  },
+  "consilium": {
+    "name": "Council of the EU",
+    "url": "https://www.consilium.europa.eu"
+  },
+  "copernicus": {
+    "name": "Copernicus Climate Change Service",
+    "url": "https://climate.copernicus.eu"
+  },
+  "crisisgroup": {
+    "name": "International Crisis Group",
+    "url": "https://www.crisisgroup.org"
+  },
+  "crs": {
+    "name": "Congressional Research Service",
+    "url": "https://www.congress.gov/crs-products"
+  },
+  "csis": {
+    "name": "CSIS",
+    "url": "https://www.csis.org"
+  },
+  "ctbto": {
+    "name": "CTBTO",
+    "url": "https://www.ctbto.org"
+  },
+  "cushman": {
+    "name": "Cushman & Wakefield",
+    "url": "https://www.cushmanwakefield.com"
+  },
+  "dndca": {
+    "name": "Canadian Department of National Defence",
+    "url": "https://www.canada.ca/en/department-national-defence.html"
+  },
+  "dod": {
+    "name": "US Department of Defense",
+    "url": "https://www.defense.gov"
+  },
+  "doe": {
+    "name": "US Department of Energy",
+    "url": "https://www.energy.gov"
+  },
+  "doj": {
+    "name": "US Department of Justice",
+    "url": "https://www.justice.gov"
+  },
+  "drewry": {
+    "name": "Drewry",
+    "url": "https://www.drewry.co.uk"
+  },
+  "dsca": {
+    "name": "US Defense Security Cooperation Agency",
+    "url": "https://www.dsca.mil"
+  },
+  "dtcc": {
+    "name": "DTCC / FICC",
+    "url": "https://www.dtcc.com"
+  },
+  "dutchgov": {
+    "name": "Government of the Netherlands",
+    "url": "https://www.government.nl"
+  },
+  "easa": {
+    "name": "EASA",
+    "url": "https://www.easa.europa.eu"
+  },
+  "ecb": {
+    "name": "European Central Bank",
+    "url": "https://www.ecb.europa.eu"
+  },
+  "eci": {
+    "name": "Election Commission of India",
+    "url": "https://www.eci.gov.in"
+  },
+  "eda": {
+    "name": "European Defence Agency",
+    "url": "https://eda.europa.eu"
+  },
+  "eia": {
+    "name": "US Energy Information Administration",
+    "url": "https://www.eia.gov"
+  },
+  "electionscanada": {
+    "name": "Elections Canada",
+    "url": "https://www.elections.ca"
+  },
+  "elysee": {
+    "name": "French Presidency",
+    "url": "https://www.elysee.fr"
+  },
+  "ema": {
+    "name": "European Medicines Agency",
+    "url": "https://www.ema.europa.eu"
+  },
+  "epochai": {
+    "name": "Epoch AI",
+    "url": "https://epoch.ai"
+  },
+  "esdm": {
+    "name": "Indonesian energy ministry",
+    "url": "https://www.esdm.go.id"
+  },
+  "euc": {
+    "name": "European Commission",
+    "url": "https://commission.europa.eu"
+  },
+  "eumarmenia": {
+    "name": "EU Mission in Armenia"
+  },
+  "eunavfor": {
+    "name": "EU naval operations",
+    "url": "https://www.eeas.europa.eu"
+  },
+  "eurlex": {
+    "name": "EUR-Lex",
+    "url": "https://eur-lex.europa.eu"
+  },
+  "europarl": {
+    "name": "European Parliament",
+    "url": "https://www.europarl.europa.eu"
+  },
+  "europol": {
+    "name": "Europol",
+    "url": "https://www.europol.europa.eu"
+  },
+  "eurostat": {
+    "name": "Eurostat",
+    "url": "https://ec.europa.eu/eurostat"
+  },
+  "exxon": {
+    "name": "ExxonMobil Guyana"
+  },
+  "fao": {
+    "name": "UN FAO",
+    "url": "https://www.fao.org"
+  },
+  "fastmarkets": {
+    "name": "Fastmarkets",
+    "url": "https://www.fastmarkets.com"
+  },
+  "fbi": {
+    "name": "FBI",
+    "url": "https://www.fbi.gov"
+  },
+  "fbiic3": {
+    "name": "FBI Internet Crime Complaint Center",
+    "url": "https://www.ic3.gov"
+  },
+  "fcbny": {
+    "name": "New York State Financial Control Board",
+    "url": "https://fcb.ny.gov"
+  },
+  "fda": {
+    "name": "US FDA",
+    "url": "https://www.fda.gov"
+  },
+  "fdic": {
+    "name": "FDIC failed-bank list",
+    "url": "https://www.fdic.gov"
+  },
+  "fec": {
+    "name": "US Federal Election Commission",
+    "url": "https://www.fec.gov"
+  },
+  "fed": {
+    "name": "Federal Reserve",
+    "url": "https://www.federalreserve.gov"
+  },
+  "federalregister": {
+    "name": "Federal Register",
+    "url": "https://www.federalregister.gov"
+  },
+  "ferc": {
+    "name": "FERC",
+    "url": "https://www.ferc.gov"
+  },
+  "fhfa": {
+    "name": "US FHFA",
+    "url": "https://www.fhfa.gov"
+  },
+  "fia": {
+    "name": "Fusion Industry Association",
+    "url": "https://www.fusionindustryassociation.org"
+  },
+  "fitch": {
+    "name": "Fitch Ratings",
+    "url": "https://www.fitchratings.com"
+  },
+  "fred": {
+    "name": "FRED",
+    "url": "https://fred.stlouisfed.org"
+  },
+  "freddiemac": {
+    "name": "Freddie Mac PMMS",
+    "url": "https://www.freddiemac.com/pmms"
+  },
+  "ft": {
+    "name": "Financial Times",
+    "url": "https://www.ft.com"
+  },
+  "g7": {
+    "name": "Official G7 statements"
+  },
+  "gacc": {
+    "name": "China Customs"
+  },
+  "gartner": {
+    "name": "Gartner",
+    "url": "https://www.gartner.com"
+  },
+  "geaero": {
+    "name": "GE Aerospace",
+    "url": "https://www.geaerospace.com"
+  },
+  "github": {
+    "name": "GitHub",
+    "url": "https://github.com"
+  },
+  "globalswf": {
+    "name": "Global SWF",
+    "url": "https://globalswf.com"
+  },
+  "gpuindex": {
+    "name": "Published GPU rental price indices"
+  },
+  "guyanagov": {
+    "name": "Government of Guyana"
+  },
+  "gwec": {
+    "name": "Global Wind Energy Council",
+    "url": "https://www.gwec.net"
+  },
+  "hal": {
+    "name": "Hindustan Aeronautics Limited",
+    "url": "https://hal-india.co.in"
+  },
+  "hhs": {
+    "name": "US HHS",
+    "url": "https://www.hhs.gov"
+  },
+  "homeaffairsau": {
+    "name": "Australian Department of Home Affairs",
+    "url": "https://www.homeaffairs.gov.au"
+  },
+  "huggingface": {
+    "name": "Hugging Face",
+    "url": "https://huggingface.co"
+  },
+  "iaea": {
+    "name": "IAEA",
+    "url": "https://www.iaea.org"
+  },
+  "ibbis": {
+    "name": "IBBIS",
+    "url": "https://ibbis.bio"
+  },
+  "icao": {
+    "name": "ICAO",
+    "url": "https://www.icao.int"
+  },
+  "ice": {
+    "name": "ICE",
+    "url": "https://www.ice.com"
+  },
+  "iclr": {
+    "name": "ICLR",
+    "url": "https://iclr.cc"
+  },
+  "icml": {
+    "name": "ICML",
+    "url": "https://icml.cc"
+  },
+  "idc": {
+    "name": "IDC",
+    "url": "https://www.idc.com"
+  },
+  "iea": {
+    "name": "International Energy Agency",
+    "url": "https://www.iea.org"
+  },
+  "ifr": {
+    "name": "International Federation of Robotics",
+    "url": "https://ifr.org"
+  },
+  "imf": {
+    "name": "IMF",
+    "url": "https://www.imf.org"
+  },
+  "imfportwatch": {
+    "name": "IMF PortWatch",
+    "url": "https://portwatch.imf.org"
+  },
+  "imo": {
+    "name": "International Maritime Organization",
+    "url": "https://www.imo.org"
+  },
+  "indeedlab": {
+    "name": "Indeed Hiring Lab",
+    "url": "https://www.hiringlab.org"
+  },
+  "indiacommerce": {
+    "name": "Indian Ministry of Commerce",
+    "url": "https://www.commerce.gov.in"
+  },
+  "inec": {
+    "name": "INEC Nigeria",
+    "url": "https://www.inecnigeria.org"
+  },
+  "interieurfr": {
+    "name": "French Interior Ministry",
+    "url": "https://www.interieur.gouv.fr"
+  },
+  "ipc": {
+    "name": "IPC",
+    "url": "https://www.ipcinfo.org"
+  },
+  "isglobal": {
+    "name": "ISGlobal",
+    "url": "https://www.isglobal.org"
+  },
+  "isp": {
+    "name": "ISP Myanmar"
+  },
+  "isw": {
+    "name": "Institute for the Study of War",
+    "url": "https://understandingwar.org"
+  },
+  "itu": {
+    "name": "ITU",
+    "url": "https://www.itu.int"
+  },
+  "jmod": {
+    "name": "Japanese Ministry of Defense",
+    "url": "https://www.mod.go.jp/en/"
+  },
+  "knesset": {
+    "name": "Knesset",
+    "url": "https://www.knesset.gov.il"
+  },
+  "kremlin": {
+    "name": "Official Russian government statements"
+  },
+  "lbma": {
+    "name": "LBMA",
+    "url": "https://www.lbma.org.uk"
+  },
+  "lean": {
+    "name": "Machine-checked proof repositories"
+  },
+  "leveltenenergy": {
+    "name": "LevelTen Energy",
+    "url": "https://www.leveltenenergy.com"
+  },
+  "lightcast": {
+    "name": "Lightcast",
+    "url": "https://lightcast.io"
+  },
+  "lme": {
+    "name": "London Metal Exchange",
+    "url": "https://www.lme.com"
+  },
+  "lseg": {
+    "name": "LSEG",
+    "url": "https://www.lseg.com"
+  },
+  "mba": {
+    "name": "Mortgage Bankers Association",
+    "url": "https://www.mba.org"
+  },
+  "meaindia": {
+    "name": "Indian Ministry of External Affairs",
+    "url": "https://www.mea.gov.in"
+  },
+  "meti": {
+    "name": "Japanese METI",
+    "url": "https://www.meti.go.jp/english/"
+  },
+  "metr": {
+    "name": "METR",
+    "url": "https://metr.org"
+  },
+  "mfachina": {
+    "name": "Chinese Ministry of Foreign Affairs",
+    "url": "https://www.mfa.gov.cn/eng/"
+  },
+  "mi5": {
+    "name": "MI5",
+    "url": "https://www.mi5.gov.uk"
+  },
+  "minfinru": {
+    "name": "Russian Ministry of Finance"
+  },
+  "mma": {
+    "name": "Municipal Market Analytics"
+  },
+  "mofjp": {
+    "name": "Japanese Ministry of Finance",
+    "url": "https://www.mof.go.jp/english/"
+  },
+  "moodys": {
+    "name": "Moody's",
+    "url": "https://www.moodys.com"
+  },
+  "msci": {
+    "name": "MSCI Real Assets",
+    "url": "https://www.msci.com"
+  },
+  "msrb": {
+    "name": "MSRB EMMA",
+    "url": "https://emma.msrb.org"
+  },
+  "munichre": {
+    "name": "Munich Re",
+    "url": "https://www.munichre.com"
+  },
+  "nasa": {
+    "name": "NASA",
+    "url": "https://www.nasa.gov"
+  },
+  "nasdaq": {
+    "name": "Nasdaq",
+    "url": "https://www.nasdaq.com"
+  },
+  "nato": {
+    "name": "NATO",
+    "url": "https://www.nato.int"
+  },
+  "nber": {
+    "name": "NBER Business Cycle Dating Committee",
+    "url": "https://www.nber.org"
+  },
+  "nbschina": {
+    "name": "National Bureau of Statistics of China",
+    "url": "https://www.stats.gov.cn/english/"
+  },
+  "ncsc": {
+    "name": "UK NCSC",
+    "url": "https://www.ncsc.gov.uk"
+  },
+  "neurips": {
+    "name": "NeurIPS",
+    "url": "https://neurips.cc"
+  },
+  "nhc": {
+    "name": "US National Hurricane Center",
+    "url": "https://www.nhc.noaa.gov"
+  },
+  "nhk": {
+    "name": "NHK World",
+    "url": "https://www3.nhk.or.jp/nhkworld/"
+  },
+  "nhpc": {
+    "name": "NHPC India",
+    "url": "https://www.nhpcindia.com"
+  },
+  "nhs": {
+    "name": "NHS England",
+    "url": "https://www.england.nhs.uk"
+  },
+  "nikkei": {
+    "name": "Nikkei Asia",
+    "url": "https://asia.nikkei.com"
+  },
+  "nis": {
+    "name": "South Korean intelligence statements"
+  },
+  "nist": {
+    "name": "NIST",
+    "url": "https://www.nist.gov"
+  },
+  "noaa": {
+    "name": "NOAA",
+    "url": "https://www.noaa.gov"
+  },
+  "noaacpc": {
+    "name": "NOAA Climate Prediction Center",
+    "url": "https://www.cpc.ncep.noaa.gov"
+  },
+  "noaaswpc": {
+    "name": "NOAA Space Weather Prediction Center",
+    "url": "https://www.swpc.noaa.gov"
+  },
+  "npc": {
+    "name": "National People's Congress reports"
+  },
+  "nse": {
+    "name": "NSE India",
+    "url": "https://www.nseindia.com"
+  },
+  "nsf": {
+    "name": "NASASpaceflight",
+    "url": "https://www.nasaspaceflight.com"
+  },
+  "nspa": {
+    "name": "NATO Support and Procurement Agency",
+    "url": "https://www.nspa.nato.int"
+  },
+  "nvd": {
+    "name": "US National Vulnerability Database",
+    "url": "https://nvd.nist.gov"
+  },
+  "nyfed": {
+    "name": "Federal Reserve Bank of New York",
+    "url": "https://www.newyorkfed.org"
+  },
+  "obr": {
+    "name": "UK Office for Budget Responsibility",
+    "url": "https://obr.uk"
+  },
+  "odni": {
+    "name": "US ODNI",
+    "url": "https://www.dni.gov"
+  },
+  "oecd": {
+    "name": "OECD",
+    "url": "https://www.oecd.org"
+  },
+  "ofac": {
+    "name": "US Treasury OFAC",
+    "url": "https://ofac.treasury.gov"
+  },
+  "ofsi": {
+    "name": "UK OFSI",
+    "url": "https://www.gov.uk/ofsi"
+  },
+  "ohr": {
+    "name": "Office of the High Representative",
+    "url": "https://www.ohr.int"
+  },
+  "openrouter": {
+    "name": "OpenRouter",
+    "url": "https://openrouter.ai"
+  },
+  "osce": {
+    "name": "OSCE",
+    "url": "https://www.osce.org"
+  },
+  "ostp": {
+    "name": "White House OSTP",
+    "url": "https://www.whitehouse.gov/ostp/"
+  },
+  "parlca": {
+    "name": "Parliament of Canada",
+    "url": "https://www.parl.ca"
+  },
+  "parlge": {
+    "name": "Parliament of Georgia",
+    "url": "https://parliament.ge"
+  },
+  "parliaments": {
+    "name": "National parliaments and official gazettes"
+  },
+  "parlza": {
+    "name": "Parliament of South Africa",
+    "url": "https://www.parliament.gov.za"
+  },
+  "pboc": {
+    "name": "People's Bank of China"
+  },
+  "piie": {
+    "name": "PIIE",
+    "url": "https://www.piie.com"
+  },
+  "pitchbook": {
+    "name": "PitchBook",
+    "url": "https://pitchbook.com"
+  },
+  "pkw": {
+    "name": "Polish electoral commission",
+    "url": "https://pkw.gov.pl"
+  },
+  "planet4589": {
+    "name": "Jonathan's Space Report",
+    "url": "https://planet4589.org"
+  },
+  "preqin": {
+    "name": "Preqin",
+    "url": "https://www.preqin.com"
+  },
+  "qatarenergy": {
+    "name": "QatarEnergy",
+    "url": "https://www.qatarenergy.qa"
+  },
+  "reuters": {
+    "name": "Reuters",
+    "url": "https://www.reuters.com"
+  },
+  "rocketlab": {
+    "name": "Rocket Lab",
+    "url": "https://www.rocketlabusa.com"
+  },
+  "samsung": {
+    "name": "Samsung Electronics",
+    "url": "https://www.samsung.com"
+  },
+  "sca": {
+    "name": "Suez Canal Authority",
+    "url": "https://www.suezcanal.gov.eg"
+  },
+  "scotus": {
+    "name": "US Supreme Court",
+    "url": "https://www.supremecourt.gov"
+  },
+  "sec": {
+    "name": "US SEC EDGAR",
+    "url": "https://www.sec.gov/edgar"
+  },
+  "semi": {
+    "name": "SEMI",
+    "url": "https://www.semi.org"
+  },
+  "sipri": {
+    "name": "SIPRI",
+    "url": "https://www.sipri.org"
+  },
+  "smm": {
+    "name": "Shanghai Metals Market",
+    "url": "https://www.metal.com"
+  },
+  "snb": {
+    "name": "Swiss National Bank",
+    "url": "https://www.snb.ch"
+  },
+  "sohr": {
+    "name": "Syrian Observatory for Human Rights"
+  },
+  "spacecom": {
+    "name": "US Space Command",
+    "url": "https://www.spacecom.mil"
+  },
+  "spglobal": {
+    "name": "S&P Global",
+    "url": "https://www.spglobal.com"
+  },
+  "state": {
+    "name": "US Department of State",
+    "url": "https://www.state.gov"
+  },
+  "steamdb": {
+    "name": "SteamDB and developer statements",
+    "url": "https://steamdb.info"
+  },
+  "swissre": {
+    "name": "Swiss Re Institute",
+    "url": "https://www.swissre.com"
+  },
+  "tadawul": {
+    "name": "Saudi Exchange",
+    "url": "https://www.saudiexchange.sa"
+  },
+  "taiwanmnd": {
+    "name": "Taiwan Ministry of National Defense",
+    "url": "https://www.mnd.gov.tw"
+  },
+  "taiwanmoda": {
+    "name": "Taiwan Ministry of Digital Affairs",
+    "url": "https://moda.gov.tw"
+  },
+  "tass": {
+    "name": "Russian official and state media, with independent confirmation"
+  },
+  "techinsights": {
+    "name": "TechInsights",
+    "url": "https://www.techinsights.com"
+  },
+  "telegeography": {
+    "name": "TeleGeography",
+    "url": "https://www.telegeography.com"
+  },
+  "tesourobr": {
+    "name": "Brazilian Treasury",
+    "url": "https://www.gov.br/tesouronacional"
+  },
+  "tomshardware": {
+    "name": "Independent hardware reviews"
+  },
+  "tradingview": {
+    "name": "Market price data"
+  },
+  "treasury": {
+    "name": "US Department of the Treasury",
+    "url": "https://home.treasury.gov"
+  },
+  "trendforce": {
+    "name": "TrendForce",
+    "url": "https://www.trendforce.com"
+  },
+  "trepp": {
+    "name": "Trepp",
+    "url": "https://www.trepp.com"
+  },
+  "tsmc": {
+    "name": "TSMC investor relations",
+    "url": "https://investor.tsmc.com"
+  },
+  "ucdp": {
+    "name": "Uppsala Conflict Data Program",
+    "url": "https://ucdp.uu.se"
+  },
+  "ukmod": {
+    "name": "UK Ministry of Defence",
+    "url": "https://www.gov.uk/government/organisations/ministry-of-defence"
+  },
+  "ukparl": {
+    "name": "UK Parliament",
+    "url": "https://www.parliament.uk"
+  },
+  "un": {
+    "name": "United Nations",
+    "url": "https://www.un.org"
+  },
+  "unoda": {
+    "name": "UN Office for Disarmament Affairs",
+    "url": "https://disarmament.unoda.org"
+  },
+  "unpop": {
+    "name": "UN Population Division",
+    "url": "https://population.un.org"
+  },
+  "unsc": {
+    "name": "UN Security Council",
+    "url": "https://main.un.org/securitycouncil/"
+  },
+  "uploadvr": {
+    "name": "UploadVR",
+    "url": "https://www.uploadvr.com"
+  },
+  "uscourts": {
+    "name": "US federal courts",
+    "url": "https://www.uscourts.gov"
+  },
+  "usni": {
+    "name": "USNI News",
+    "url": "https://news.usni.org"
+  },
+  "ussf": {
+    "name": "US Space Force",
+    "url": "https://www.spaceforce.mil"
+  },
+  "ustr": {
+    "name": "USTR",
+    "url": "https://ustr.gov"
+  },
+  "uxc": {
+    "name": "UxC",
+    "url": "https://www.uxc.com"
+  },
+  "wgc": {
+    "name": "World Gold Council",
+    "url": "https://www.gold.org"
+  },
+  "whitehouse": {
+    "name": "White House",
+    "url": "https://www.whitehouse.gov"
+  },
+  "who": {
+    "name": "WHO",
+    "url": "https://www.who.int"
+  },
+  "wna": {
+    "name": "World Nuclear Association",
+    "url": "https://world-nuclear.org"
+  },
+  "wto": {
+    "name": "WTO",
+    "url": "https://www.wto.org"
+  },
+  "xinhua": {
+    "name": "Chinese official announcements"
+  },
+  "yalebudget": {
+    "name": "Yale Budget Lab",
+    "url": "https://budgetlab.yale.edu"
+  },
+  "yonhap": {
+    "name": "Yonhap News Agency",
+    "url": "https://en.yna.co.kr"
+  },
+  "ysk": {
+    "name": "Turkish electoral authorities"
+  }
+}

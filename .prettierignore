@@ -9,3 +9,4 @@ assets/emojis/
 assets/expressions-gallery.html
 apps/*/dist
 .claude
+forecasts/*/baseline.json
