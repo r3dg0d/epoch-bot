@@ -1,0 +1,215 @@
+{
+  "year": 2027,
+  "title": "2027 Forecast",
+  "tagline": "350 predictions. Two founders. One extraordinary year.",
+  "timezone": "America/Los_Angeles",
+  "baselineSha256": "2d986b00dd10b0de63fd9174453b4c762bcf24387e00f7a75dd3844a4d998305",
+  "founders": [
+    {
+      "key": "PAL",
+      "name": "Palantir",
+      "count": 300,
+      "focus": "Geopolitics, markets, security, energy and technology"
+    },
+    {
+      "key": "VIN",
+      "name": "Vincent",
+      "count": 50,
+      "focus": "AI, self-improvement, automation, robotics and digital worlds",
+      "premise": "Vincent treats rumours that AI labs already have some internal recursive self-improvement as plausible but unconfirmed. They are a premise behind some of these forecasts, not an established fact."
+    }
+  ],
+  "categories": [
+    {
+      "key": "AI",
+      "name": "Artificial Intelligence & AGI"
+    },
+    {
+      "key": "RSI",
+      "name": "Recursive Self-Improvement & ASI"
+    },
+    {
+      "key": "AGT",
+      "name": "Autonomous Agents"
+    },
+    {
+      "key": "CMP",
+      "name": "Computing & Semiconductors"
+    },
+    {
+      "key": "ROB",
+      "name": "Robotics & Autonomous Machines"
+    },
+    {
+      "key": "JOB",
+      "name": "Employment & Automation"
+    },
+    {
+      "key": "ECO",
+      "name": "Economics & Financial Markets"
+    },
+    {
+      "key": "TRD",
+      "name": "Trade, Commodities & Supply Chains"
+    },
+    {
+      "key": "GEO",
+      "name": "Geopolitics & International Relations"
+    },
+    {
+      "key": "MIL",
+      "name": "Military & National Security"
+    },
+    {
+      "key": "CYB",
+      "name": "Cybersecurity"
+    },
+    {
+      "key": "ENE",
+      "name": "Energy & Infrastructure"
+    },
+    {
+      "key": "CLI",
+      "name": "Climate & Natural Hazards"
+    },
+    {
+      "key": "SPC",
+      "name": "Space"
+    },
+    {
+      "key": "MED",
+      "name": "Medicine & Biotechnology"
+    },
+    {
+      "key": "BCI",
+      "name": "Transhumanism & Brain-Computer Interfaces"
+    },
+    {
+      "key": "VRG",
+      "name": "Virtual Reality & Gaming"
+    },
+    {
+      "key": "GEN",
+      "name": "Generative Media & Entertainment"
+    },
+    {
+      "key": "POL",
+      "name": "Society, Politics & Regulation"
+    }
+  ],
+  "highlights": [
+    "VIN-001",
+    "VIN-002",
+    "VIN-005",
+    "VIN-007",
+    "VIN-009",
+    "VIN-011",
+    "VIN-034",
+    "VIN-040",
+    "PAL-001",
+    "PAL-022",
+    "PAL-026",
+    "PAL-041",
+    "PAL-059",
+    "PAL-072",
+    "PAL-118",
+    "PAL-196",
+    "PAL-198",
+    "PAL-209",
+    "PAL-218",
+    "PAL-258"
+  ],
+  "milestones": [
+    "VIN-001",
+    "VIN-002",
+    "VIN-003",
+    "VIN-005",
+    "VIN-006",
+    "VIN-007",
+    "VIN-009",
+    "VIN-010",
+    "VIN-011",
+    "VIN-014",
+    "VIN-015",
+    "VIN-022",
+    "VIN-040",
+    "VIN-041",
+    "VIN-047",
+    "VIN-049",
+    "VIN-050",
+    "PAL-018",
+    "PAL-036",
+    "PAL-072",
+    "PAL-092",
+    "PAL-139",
+    "PAL-193",
+    "PAL-194",
+    "PAL-198",
+    "PAL-201",
+    "PAL-258",
+    "PAL-259",
+    "PAL-261",
+    "PAL-262"
+  ],
+  "consequential": [
+    "VIN-002",
+    "VIN-005",
+    "VIN-007",
+    "VIN-018",
+    "VIN-037",
+    "VIN-050",
+    "PAL-001",
+    "PAL-002",
+    "PAL-004",
+    "PAL-006",
+    "PAL-022",
+    "PAL-026",
+    "PAL-042",
+    "PAL-140"
+  ],
+  "comparisons": [
+    {
+      "theme": "US unemployment",
+      "ids": ["PAL-119", "VIN-037"],
+      "kind": "differ",
+      "note": "Palantir gives 34% to a rate of 5% or more. Vincent gives 32% to the much higher bar of 7% or more, so Vincent sees a severe jump as far more likely."
+    },
+    {
+      "theme": "Chinese AI at the frontier",
+      "ids": ["PAL-018", "VIN-020"],
+      "kind": "differ",
+      "note": "Different tests of the same question. Palantir doubts a Chinese lab will lead one hard maths benchmark. Vincent expects an open Chinese model to match the best US model on most benchmarks."
+    },
+    {
+      "theme": "Humanoid robots",
+      "ids": ["PAL-258", "VIN-040", "VIN-041"],
+      "kind": "differ",
+      "note": "Palantir doubts 50,000 will be working in industry. Vincent expects them to reach homes and do the housework."
+    },
+    {
+      "theme": "Software jobs",
+      "ids": ["PAL-137", "VIN-036"],
+      "kind": "differ",
+      "note": "Palantir puts a 30% engineering cut at one large firm just under even. Vincent expects entry-level job ads to fall 40%."
+    },
+    {
+      "theme": "Brain-computer interfaces",
+      "ids": ["PAL-259", "VIN-049"],
+      "kind": "differ",
+      "note": "Regulatory approval against a public demonstration. Both are below even, but Vincent is much more optimistic."
+    },
+    {
+      "theme": "Collapsing AI prices",
+      "ids": ["PAL-059", "VIN-024"],
+      "kind": "agree",
+      "note": "Both expect top-level AI to become dramatically cheaper, at 82% and 83%."
+    },
+    {
+      "theme": "Open-weight models",
+      "ids": ["PAL-138", "VIN-022"],
+      "kind": "agree",
+      "note": "Both lean towards open models gaining ground, Vincent with far more confidence."
+    }
+  ],
+  "site": "https://thenextepoch.pages.dev"
+}

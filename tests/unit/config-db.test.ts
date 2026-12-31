@@ -213,6 +213,8 @@ describe('database', () => {
         horizon_revisions: 0,
         horizon_ballots: 0,
         horizon_assessments: 0,
+        annual_forecasts: 0,
+        annual_resolutions: 0,
       },
     });
     expect(readFileSync(file)).toEqual(original);

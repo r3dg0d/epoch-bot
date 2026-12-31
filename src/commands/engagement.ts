@@ -1,3 +1,4 @@
+import { AnnualStore } from '../annual/store.js';
 import { emoji } from '../emojis/semantic.js';
 import {
   ActionRowBuilder,
@@ -376,7 +377,7 @@ export const configCommand: Command = {
         .addBooleanOption((o) =>
           o
             .setName('web-search')
-            .setDescription('Search the web before answering /ask, /explain, /debate, /forecast'),
+            .setDescription('Search the web before answering /ask, /explain, /debate, /forecast ask'),
         )
         .addBooleanOption((o) =>
           o.setName('knowledge').setDescription('Use the community knowledge base (/knowledge)'),
@@ -578,6 +579,7 @@ export const configCommand: Command = {
           () =>
             ctx.engagement.forgetMember(gid, id) +
             ctx.forecasts.forget(gid, id) +
+            new AnnualStore(ctx.db).forget(gid, id) +
             ctx.forecastCommunity.forget(gid, id) +
             ctx.following.forget(gid, id) +
             ctx.readingClubs.forget(gid, id),

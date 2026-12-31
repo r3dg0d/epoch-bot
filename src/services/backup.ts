@@ -57,6 +57,8 @@ const RESTORE_PROBES = {
   horizon_revisions: 'entry_id, revision, payload',
   horizon_ballots: 'entry_id, voter_id, impact, plausibility, originality, research, explanation',
   horizon_assessments: 'id, entry_id, status, evidence',
+  annual_forecasts: 'guild_id, year, prediction_id, user_id, revision, probability',
+  annual_resolutions: 'guild_id, year, prediction_id, status, reason, source_url',
 } as const;
 
 /**

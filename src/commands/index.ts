@@ -1,3 +1,4 @@
+import { annualForecastCommand } from './annualForecast.js';
 import { horizonCommand } from './horizon.js';
 import { isRevealed } from '../horizon/model.js';
 import { memberWelcomesCommand } from './memberWelcomes.js';
@@ -58,6 +59,7 @@ export const COMMANDS: Command[] = [
   ),
   intelCommand,
   ...assistantCommands,
+  annualForecastCommand,
   searchCommand,
   ...engagementCommands,
   configCommand,

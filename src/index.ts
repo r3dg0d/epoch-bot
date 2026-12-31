@@ -64,6 +64,7 @@ import { postWeekly, revealDueWeekly } from './explore/weekly.js';
 import { KnowledgeBase } from './intelligence/knowledge.js';
 import { postStaffSummary } from './moderation/staffSummary.js';
 import { syncScheduledEvents } from './features/scheduledEvents.js';
+import { ANNUAL_SCHEDULE, AnnualRunner } from './annual/runner.js';
 import { HORIZON_SCHEDULES, HORIZON_TZ } from './horizon/model.js';
 import { HorizonRunner } from './horizon/service.js';
 import { ensureLaunchEvent, revealHorizon } from './horizon/infrastructure.js';
@@ -430,6 +431,8 @@ async function main() {
     syncCommands,
   });
   for (const { name } of HORIZON_SCHEDULES) scheduler.register(name, () => horizon.tick(), true);
+  const annual = new AnnualRunner(ctx);
+  scheduler.register(ANNUAL_SCHEDULE.name, () => annual.tick(), true);
   scheduler.register('events:sync', async (_guildId, at) => {
     for (const g of client.guilds.cache.values())
       await syncScheduledEvents(ctx, g.id, at).catch((err: unknown) =>
@@ -476,6 +479,7 @@ async function main() {
     scheduler.ensure('global', 'explore:weekly', '0 16 * * 1', 'UTC');
     scheduler.ensure('global', 'explore:reveal', '5 * * * *', 'UTC');
     scheduler.ensure('global', 'moderation:staff-summary', '0 15 * * 1', 'UTC');
+    scheduler.ensure('global', ANNUAL_SCHEDULE.name, ANNUAL_SCHEDULE.cron, ANNUAL_SCHEDULE.tz);
     for (const s of HORIZON_SCHEDULES) scheduler.ensure('global', s.name, s.cron, HORIZON_TZ);
     scheduler.ensure('global', 'events:sync', '*/15 * * * *', 'UTC');
     scheduler.ensure('global', 'reddit:inbox', '* * * * *', 'UTC');

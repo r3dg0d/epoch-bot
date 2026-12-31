@@ -210,6 +210,10 @@ export function personalExport(db: Database, guild: string, user: string) {
       'SELECT id, title, url, created_at FROM si_knowledge WHERE guild_id = ? AND added_by = ? ORDER BY created_at',
       byUser,
     ),
+    annualForecasts: db.all(
+      'SELECT year, prediction_id, revision, probability, created_at FROM annual_forecasts WHERE guild_id = ? AND user_id = ? ORDER BY id',
+      byUser,
+    ),
     exploreBadges: db.all(
       'SELECT badge, earned_at FROM explore_badges WHERE guild_id = ? AND user_id = ? ORDER BY earned_at',
       byUser,

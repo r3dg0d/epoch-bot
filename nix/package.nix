@@ -29,6 +29,7 @@ buildNpmPackage {
       ../apps/epoch-bridge/src/server/publish.ts
       ../migrations
       ../presets
+      ../forecasts
       ../assets/emojis
       ../assets/explore
       ../assets/horizon

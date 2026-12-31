@@ -66,7 +66,7 @@ async function sendAnswer(
       .catch((err: unknown) => ctx.log.warn({ err: (err as Error).message }, 'answer follow-up failed'));
 }
 
-function make(
+export function make(
   name: AssistantMode,
   description: string,
   optName: string,
@@ -123,12 +123,6 @@ export const assistantCommands: Command[] = [
     'Steel-man both sides of a proposition',
     'proposition',
     'e.g. “AGI will arrive before 2035”',
-  ),
-  make(
-    'forecast',
-    'Structured forecast with scenarios (clearly labelled as speculation)',
-    'question',
-    'What should be forecast?',
   ),
   {
     data: new SlashCommandBuilder()

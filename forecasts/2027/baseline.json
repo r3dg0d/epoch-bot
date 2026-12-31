@@ -1,0 +1,2807 @@
+{
+  "edition": 2027,
+  "recordedAt": "2026-12-31T02:11:52.862Z",
+  "note": "Original founder submissions. Never edited. Corrections and outcomes are recorded elsewhere.",
+  "predictions": [
+    {
+      "id": "PAL-001",
+      "number": 1,
+      "author": "Palantir",
+      "statement": "Chinese blockade or amphibious assault on Taiwan in 2027?",
+      "probability": 0.11,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-002",
+      "number": 2,
+      "author": "Palantir",
+      "statement": "Direct lethal combat between regular NATO and Russian forces during 2027?",
+      "probability": 0.06,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-003",
+      "number": 3,
+      "author": "Palantir",
+      "statement": "Combined dedicated AI cloud revenue across Microsoft Azure, AWS, and Google Cloud exceeding $120 billion in calendar year 2027?",
+      "probability": 0.68,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-004",
+      "number": 4,
+      "author": "Palantir",
+      "statement": "Iranian breakout to weapons-grade uranium or a nuclear test in 2027?",
+      "probability": 0.18,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-005",
+      "number": 5,
+      "author": "Palantir",
+      "statement": "Iran formally expelling all remaining IAEA safeguards inspectors and suspending all nuclear site monitoring in 2027?",
+      "probability": 0.27,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-006",
+      "number": 6,
+      "author": "Palantir",
+      "statement": "AI-assisted cyberattack knocking out a G7 power grid, telecom network, or clearing bank for >1M people in 2027?",
+      "probability": 0.19,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-007",
+      "number": 7,
+      "author": "Palantir",
+      "statement": "Western intelligence attributing a disruptive cyber incident against US or European port, rail, or water infrastructure to pre-positioned Chinese state malware in 2027?",
+      "probability": 0.26,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-008",
+      "number": 8,
+      "author": "Palantir",
+      "statement": "WHO declaring a new Public Health Emergency of International Concern for a novel pathogen in 2027?",
+      "probability": 0.11,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-009",
+      "number": 9,
+      "author": "Palantir",
+      "statement": "Production halt of ≥30 days at TSMC or Samsung ≤3nm fabs in 2027?",
+      "probability": 0.08,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-010",
+      "number": 10,
+      "author": "Palantir",
+      "statement": "Strait of Hormuz commercial shipping dropping ≥50% for two weeks due to hostilities in 2027?",
+      "probability": 0.09,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-011",
+      "number": 11,
+      "author": "Palantir",
+      "statement": "Emergency Fed or FICC liquidity intervention over a US Treasury basis-trade unwind in 2027?",
+      "probability": 0.21,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-012",
+      "number": 12,
+      "author": "Palantir",
+      "statement": "Seventh North Korean nuclear test or fatal missile strike on South Korea or Japan in 2027?",
+      "probability": 0.22,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-013",
+      "number": 13,
+      "author": "Palantir",
+      "statement": "US and Russia conducting unannounced strategic bomber or submarine nuclear-readiness dispersal exercises in the Arctic or North Atlantic in 2027?",
+      "probability": 0.64,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-014",
+      "number": 14,
+      "author": "Palantir",
+      "statement": "US, UK, or Israeli intelligence assessing Iranian scientists conducted undeclared nuclear weaponization or detonation-trigger experiments in 2027?",
+      "probability": 0.28,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-015",
+      "number": 15,
+      "author": "Palantir",
+      "statement": "US state or EU moratorium on >100MW data-center grid hookups over transformer shortages in 2027?",
+      "probability": 0.46,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "PAL-016",
+      "number": 16,
+      "author": "Palantir",
+      "statement": "Sabotage severing ≥25% of a G20 economy's international subsea cable bandwidth for >72 hours in 2027?",
+      "probability": 0.15,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-017",
+      "number": 17,
+      "author": "Palantir",
+      "statement": "At least two top-five US enterprise SaaS vendors reporting a ≥300 basis-point year-over-year gross margin decline due to AI inference costs in 2027?",
+      "probability": 0.56,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "PAL-018",
+      "number": 18,
+      "author": "Palantir",
+      "statement": "Chinese-headquartered AI lab holding the #1 verified score on Epoch AI's FrontierMath benchmark at year-end 2027?",
+      "probability": 0.28,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-019",
+      "number": 19,
+      "author": "Palantir",
+      "statement": "10-year yields in France, Italy, or the UK spiking ≥100 bps in 15 trading days and forcing central-bank intervention in 2027?",
+      "probability": 0.25,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-020",
+      "number": 20,
+      "author": "Palantir",
+      "statement": "US and China signing a formal bilateral theater-level crisis hotline and AI-in-nuclear-command risk-reduction agreement in 2027?",
+      "probability": 0.29,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-021",
+      "number": 21,
+      "author": "Palantir",
+      "statement": "Swiss National Bank reintroducing negative policy interest rates below 0.00% in 2027?",
+      "probability": 0.36,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-022",
+      "number": 22,
+      "author": "Palantir",
+      "statement": "Formal Russia–Ukraine ceasefire or armistice holding for at least 60 days in 2027?",
+      "probability": 0.43,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "PAL-023",
+      "number": 23,
+      "author": "Palantir",
+      "statement": "UK MI5, German BfV, or allied intelligence attributing at least five arson, assassination-plot, or logistics-sabotage operations inside NATO to Russian GRU in 2027?",
+      "probability": 0.81,
+      "confidence": "Very likely"
+    },
+    {
+      "id": "PAL-024",
+      "number": 24,
+      "author": "Palantir",
+      "statement": "Global real GDP growth falling below 2.0% for 2027 (IMF)?",
+      "probability": 0.19,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-025",
+      "number": 25,
+      "author": "Palantir",
+      "statement": "Pentagon 2027 China Military Power Report assessing PLA operational nuclear warhead stockpile exceeding 800 warheads?",
+      "probability": 0.76,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-026",
+      "number": 26,
+      "author": "Palantir",
+      "statement": "US recession beginning in or before 2027 (NBER declaration)?",
+      "probability": 0.26,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-027",
+      "number": 27,
+      "author": "Palantir",
+      "statement": "Sitting South Korean or Japanese cabinet minister or ruling-party leader publicly endorsing domestic nuclear weapons acquisition or sharing in 2027?",
+      "probability": 0.42,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "PAL-028",
+      "number": 28,
+      "author": "Palantir",
+      "statement": "Top-10 global asset manager gating redemptions on a >$20B private-credit or CRE fund in 2027?",
+      "probability": 0.38,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-029",
+      "number": 29,
+      "author": "Palantir",
+      "statement": "State-attributed GPS or atomic-timing spoofing disrupting a G20 aviation or financial-exchange hub for >24 hours in 2027?",
+      "probability": 0.18,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-030",
+      "number": 30,
+      "author": "Palantir",
+      "statement": "Paid enterprise AI copilot seats exceeding 25% of total commercial seat licenses across Microsoft 365 and Google Workspace by year-end 2027?",
+      "probability": 0.44,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "PAL-031",
+      "number": 31,
+      "author": "Palantir",
+      "statement": "US Intelligence Community assessing North Korea has demonstrated a survivable nuclear-capable ICBM re-entry vehicle capable of reaching the continental US in 2027?",
+      "probability": 0.64,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-032",
+      "number": 32,
+      "author": "Palantir",
+      "statement": "Fatal naval or coast guard clash between US/allied and Chinese vessels in the South China Sea in 2027?",
+      "probability": 0.25,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-033",
+      "number": 33,
+      "author": "Palantir",
+      "statement": "NATO heads of state adopting a formal summit communique defining coordinated state infrastructure sabotage or GPS spoofing as triggering Article 5 consultations in 2027?",
+      "probability": 0.43,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "PAL-034",
+      "number": 34,
+      "author": "Palantir",
+      "statement": "US effective tariff rate on Chinese imports exceeding 50% for at least 90 consecutive days in 2027?",
+      "probability": 0.34,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-035",
+      "number": 35,
+      "author": "Palantir",
+      "statement": "NATO establishing a permanent, unified rotational air-and-missile defense shield along its entire eastern flank from the Baltic to the Black Sea in 2027?",
+      "probability": 0.64,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-036",
+      "number": 36,
+      "author": "Palantir",
+      "statement": "SMIC or Huawei reaching ≥10,000 wafers per month of ≤5nm logic chip production using domestic Chinese EUV lithography tools in 2027?",
+      "probability": 0.16,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-037",
+      "number": 37,
+      "author": "Palantir",
+      "statement": "US Senate ratifying a formal bilateral mutual-defense treaty with Saudi Arabia in 2027?",
+      "probability": 0.26,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-038",
+      "number": 38,
+      "author": "Palantir",
+      "statement": "Any country destroying an operational satellite with an anti-satellite weapon in 2027?",
+      "probability": 0.07,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-039",
+      "number": 39,
+      "author": "Palantir",
+      "statement": "US Commerce Department enforcing mandatory IaaS Know-Your-Customer reporting blocking Chinese entities from renting frontier US AI cloud clusters in 2027?",
+      "probability": 0.68,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-040",
+      "number": 40,
+      "author": "Palantir",
+      "statement": "Algorithmic efficiency breakthrough cutting frontier training compute ≥10x and triggering a ≥25% monthly drop in chip stocks in 2027?",
+      "probability": 0.33,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-041",
+      "number": 41,
+      "author": "Palantir",
+      "statement": "Frontier US or UK AI laboratory suffering a disclosed state-sponsored espionage exfiltration of proprietary model weights or training code in 2027?",
+      "probability": 0.56,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "PAL-042",
+      "number": 42,
+      "author": "Palantir",
+      "statement": "Carrington-class solar geomagnetic storm damaging EHV grid transformers or knocking out ≥10% of LEO satellites in 2027?",
+      "probability": 0.04,
+      "confidence": "Remote chance"
+    },
+    {
+      "id": "PAL-043",
+      "number": 43,
+      "author": "Palantir",
+      "statement": "2027 French Presidential Election: A candidate from a party outside the traditional center-right/center-left mainstream wins the second round?",
+      "probability": 0.45,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "PAL-044",
+      "number": 44,
+      "author": "Palantir",
+      "statement": "US Congress enacting emergency multi-year naval shipbuilding and maritime industrial-base subsidies exceeding $30 billion in 2027?",
+      "probability": 0.67,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-045",
+      "number": 45,
+      "author": "Palantir",
+      "statement": "21st Chinese Communist Party National Congress formally appointing a Politburo Standing Committee member under age 60 as a designated successor in autumn 2027?",
+      "probability": 0.22,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-046",
+      "number": 46,
+      "author": "Palantir",
+      "statement": "United States delivering at least $8 billion in backlogged Foreign Military Sales asymmetric weapons to Taiwan during 2027?",
+      "probability": 0.66,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-047",
+      "number": 47,
+      "author": "Palantir",
+      "statement": "Combined quarterly capex at Microsoft, Alphabet, Meta, and Amazon contracting year-over-year in Q3 or Q4 2027?",
+      "probability": 0.24,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-048",
+      "number": 48,
+      "author": "Palantir",
+      "statement": "Israel launching a cross-border IDF ground offensive into southern Lebanon involving at least one division for ≥14 consecutive days in 2027?",
+      "probability": 0.24,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-049",
+      "number": 49,
+      "author": "Palantir",
+      "statement": "S&P 500 suffering a ≥20% peak-to-trough bear market drawdown in 2027?",
+      "probability": 0.27,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-050",
+      "number": 50,
+      "author": "Palantir",
+      "statement": "G7 central governments facing >$12 trillion in maturing sovereign debt refinancing during 2027?",
+      "probability": 0.87,
+      "confidence": "Very likely"
+    },
+    {
+      "id": "PAL-051",
+      "number": 51,
+      "author": "Palantir",
+      "statement": "2027 becoming the hottest calendar year on record globally (Copernicus/NOAA)?",
+      "probability": 0.49,
+      "confidence": "Roughly even chance"
+    },
+    {
+      "id": "PAL-052",
+      "number": 52,
+      "author": "Palantir",
+      "statement": "US Treasury imposing full SDN blocking sanctions or SWIFT cutoffs on a major Chinese state-owned commercial bank over Russian defense support in 2027?",
+      "probability": 0.28,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-053",
+      "number": 53,
+      "author": "Palantir",
+      "statement": "US leveraged loan and private credit trailing 12-month default rate topping 6.0% in 2027 (Moody's/S&P)?",
+      "probability": 0.39,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-054",
+      "number": 54,
+      "author": "Palantir",
+      "statement": "G7 government expelling a foreign ambassador or filing criminal indictments over a state-directed assassination or kidnapping plot on Western soil in 2027?",
+      "probability": 0.68,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-055",
+      "number": 55,
+      "author": "Palantir",
+      "statement": "Natural disaster, power outage, or industrial accident halting production at a major Japanese EUV/DUV photoresist or photomask-blank facility for ≥14 consecutive days in 2027?",
+      "probability": 0.16,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-056",
+      "number": 56,
+      "author": "Palantir",
+      "statement": "Chinese state-attributed vessels severing or disrupting Taiwan's offshore submarine cables for at least 7 consecutive days in 2027?",
+      "probability": 0.34,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-057",
+      "number": 57,
+      "author": "Palantir",
+      "statement": "Pentagon China Military Power Report assessing PLA deployment of autonomous AI decision-support systems across Eastern Theater Command in 2027?",
+      "probability": 0.72,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-058",
+      "number": 58,
+      "author": "Palantir",
+      "statement": "AUKUS member states formally admitting Japan or Canada into Pillar II advanced capabilities in 2027?",
+      "probability": 0.56,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "PAL-059",
+      "number": 59,
+      "author": "Palantir",
+      "statement": "API pricing for frontier-equivalent LLM inference (per million output tokens) falling by at least 75% between January 1 and December 31, 2027?",
+      "probability": 0.82,
+      "confidence": "Very likely"
+    },
+    {
+      "id": "PAL-060",
+      "number": 60,
+      "author": "Palantir",
+      "statement": "More than 30% of global seaborne crude oil settling in non-USD currencies across 2027?",
+      "probability": 0.35,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-061",
+      "number": 61,
+      "author": "Palantir",
+      "statement": "USDT or USDC breaking its peg below $0.90 for >48 hours in 2027?",
+      "probability": 0.05,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-062",
+      "number": 62,
+      "author": "Palantir",
+      "statement": "Pentagon or commercial satellite imagery confirming construction of a permanent PLA naval logistics or dual-use facility on Africa's Atlantic coast or Persian Gulf in 2027?",
+      "probability": 0.54,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "PAL-063",
+      "number": 63,
+      "author": "Palantir",
+      "statement": "FDIC seizing a US commercial bank with at least $50 billion in assets in 2027?",
+      "probability": 0.12,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-064",
+      "number": 64,
+      "author": "Palantir",
+      "statement": "Any G20 central bank transferring gold revaluation gains directly to its national treasury to finance budget deficits or retire sovereign debt in 2027?",
+      "probability": 0.14,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-065",
+      "number": 65,
+      "author": "Palantir",
+      "statement": "Any state formally notifying the UN Security Council of withdrawal from the Nuclear Non-Proliferation Treaty in 2027?",
+      "probability": 0.09,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-066",
+      "number": 66,
+      "author": "Palantir",
+      "statement": "Western naval intelligence confirming Russia or Iran transferring satellite-targeting data or anti-ship missiles to Houthi forces in Yemen in 2027?",
+      "probability": 0.54,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "PAL-067",
+      "number": 67,
+      "author": "Palantir",
+      "statement": "US government shutdown lasting ≥14 days or debt-ceiling X-date payment miss in 2027?",
+      "probability": 0.36,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-068",
+      "number": 68,
+      "author": "Palantir",
+      "statement": "EU member states activating Permanent Structured Cooperation (PESCO) joint naval patrols to protect North Sea offshore wind and cable grids in 2027?",
+      "probability": 0.74,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-069",
+      "number": 69,
+      "author": "Palantir",
+      "statement": "CISA and FBI disclosing nation-state malware implants inside ≥10 US water or electric utilities in 2027?",
+      "probability": 0.63,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-070",
+      "number": 70,
+      "author": "Palantir",
+      "statement": "Suez Canal and Bab el-Mandeb container tonnage staying ≥40% below 2023 levels across 2027?",
+      "probability": 0.43,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "PAL-071",
+      "number": 71,
+      "author": "Palantir",
+      "statement": "Russia signing a binding mutual military-assistance treaty with Iran comparable to its treaty with North Korea in 2027?",
+      "probability": 0.31,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-072",
+      "number": 72,
+      "author": "Palantir",
+      "statement": "Single coherent AI training cluster consuming ≥2 GW of dedicated power coming online in 2027?",
+      "probability": 0.48,
+      "confidence": "Roughly even chance"
+    },
+    {
+      "id": "PAL-073",
+      "number": 73,
+      "author": "Palantir",
+      "statement": "US Treasury 10-year TIPS real yield closing at or above 2.85% on any trading day in 2027?",
+      "probability": 0.22,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-074",
+      "number": 74,
+      "author": "Palantir",
+      "statement": "At least two US municipalities or public pension systems with >$10B in liabilities entering Chapter 9 or state receivership in 2027?",
+      "probability": 0.26,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-075",
+      "number": 75,
+      "author": "Palantir",
+      "statement": "IMF's October 2027 Fiscal Monitor estimating full-year 2027 global general-government gross debt exceeding $115 trillion?",
+      "probability": 0.85,
+      "confidence": "Very likely"
+    },
+    {
+      "id": "PAL-076",
+      "number": 76,
+      "author": "Palantir",
+      "statement": "Western intelligence confirming North Korea supplying >3M additional artillery shells or ballistic missiles to Russia in exchange for fighter jets or sub tech in 2027?",
+      "probability": 0.69,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-077",
+      "number": 77,
+      "author": "Palantir",
+      "statement": "US Congress passing legislation to raise or suspend the federal statutory debt limit during calendar year 2027?",
+      "probability": 0.44,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "PAL-078",
+      "number": 78,
+      "author": "Palantir",
+      "statement": "Congressional Budget Office projecting cumulative 10-year US federal unified budget deficits exceeding $22 trillion in its 2027 baseline outlook?",
+      "probability": 0.78,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-079",
+      "number": 79,
+      "author": "Palantir",
+      "statement": "Domestic Chinese AI accelerators (Huawei Ascend, Cambricon, Biren) capturing >50% of mainland China data-center AI compute deployments in 2027?",
+      "probability": 0.66,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-080",
+      "number": 80,
+      "author": "Palantir",
+      "statement": "Intelligence agencies or WHO investigating a confirmed lab release or state-linked bioweapon diversion involving a Tier-1 select agent in 2027?",
+      "probability": 0.14,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-081",
+      "number": 81,
+      "author": "Palantir",
+      "statement": "US Treasury 30-year bond auction tailing by more than 5 basis points due to weak primary-dealer demand in 2027?",
+      "probability": 0.25,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-082",
+      "number": 82,
+      "author": "Palantir",
+      "statement": "G7 finance ministers issuing a coordinated currency-market intervention warning over rapid sovereign yield volatility in 2027?",
+      "probability": 0.27,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-083",
+      "number": 83,
+      "author": "Palantir",
+      "statement": "US Space Force awarding >$5 billion in commercial proliferated-LEO satellite communications and tracking contracts in 2027?",
+      "probability": 0.71,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-084",
+      "number": 84,
+      "author": "Palantir",
+      "statement": "European NATO allies signing joint multi-year procurement contracts for >1,000 long-range air-defense interceptors in 2027?",
+      "probability": 0.82,
+      "confidence": "Very likely"
+    },
+    {
+      "id": "PAL-085",
+      "number": 85,
+      "author": "Palantir",
+      "statement": "Order backlogs across the top 15 global defense contractors exceeding $1.5 trillion in 2027?",
+      "probability": 0.82,
+      "confidence": "Very likely"
+    },
+    {
+      "id": "PAL-086",
+      "number": 86,
+      "author": "Palantir",
+      "statement": "US military deploying permanent or rotational land-based intermediate-range missile batteries (Typhon / NMESIS) in both the Philippines and Japan in 2027?",
+      "probability": 0.68,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-087",
+      "number": 87,
+      "author": "Palantir",
+      "statement": "Russia's enacted 2027 federal budget allocating ≥7.0% of GDP to defense and internal security?",
+      "probability": 0.81,
+      "confidence": "Very likely"
+    },
+    {
+      "id": "PAL-088",
+      "number": 88,
+      "author": "Palantir",
+      "statement": "China's official annual defense budget growing ≥6.5% year-over-year at the March 2027 NPC?",
+      "probability": 0.78,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-089",
+      "number": 89,
+      "author": "Palantir",
+      "statement": "Combined global enterprise and hyperscaler spending on AI servers and data centers topping $350 billion in 2027?",
+      "probability": 0.78,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-090",
+      "number": 90,
+      "author": "Palantir",
+      "statement": "Global data-center and AI electricity demand exceeding 800 TWh in 2027 (IEA)?",
+      "probability": 0.77,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-091",
+      "number": 91,
+      "author": "Palantir",
+      "statement": "G7 nations executing outright principal confiscation of immobilized Russian central bank reserves to fund Ukrainian defense and reconstruction in 2027?",
+      "probability": 0.32,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-092",
+      "number": 92,
+      "author": "Palantir",
+      "statement": "At least two frontier AI labs deploying production models trained on clusters exceeding 200,000 NVIDIA Blackwell/Rubin-class GPUs (or equivalent compute) in 2027?",
+      "probability": 0.76,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-093",
+      "number": 93,
+      "author": "Palantir",
+      "statement": "Western intelligence confirming PLA Aerospace Force or Information Support Force personnel operating dual-use satellite tracking or SIGINT stations in Latin America or the Pacific Islands in 2027?",
+      "probability": 0.72,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-094",
+      "number": 94,
+      "author": "Palantir",
+      "statement": "HBM memory and CoWoS advanced packaging capacity staying >90% utilized across TSMC, SK Hynix, and Micron through 2027?",
+      "probability": 0.76,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-095",
+      "number": 95,
+      "author": "Palantir",
+      "statement": "TSMC consolidated full-year 2027 revenue surpassing $125 billion?",
+      "probability": 0.76,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-096",
+      "number": 96,
+      "author": "Palantir",
+      "statement": "US, Netherlands, or Japan tightening export controls on DUV lithography or HBM memory to China in 2027?",
+      "probability": 0.74,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-097",
+      "number": 97,
+      "author": "Palantir",
+      "statement": "Global refined gallium and germanium spot prices rising ≥40% in 2027 due to export-licensing bottlenecks?",
+      "probability": 0.68,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-098",
+      "number": 98,
+      "author": "Palantir",
+      "statement": "At least 10 jurisdictions enforcing or enacting anti-dumping tariffs on Chinese EVs, solar modules, or batteries in 2027?",
+      "probability": 0.81,
+      "confidence": "Very likely"
+    },
+    {
+      "id": "PAL-099",
+      "number": 99,
+      "author": "Palantir",
+      "statement": "GE Aerospace and Hindustan Aeronautics Limited beginning domestic Indian assembly of F414 fighter jet engines in 2027?",
+      "probability": 0.66,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-100",
+      "number": 100,
+      "author": "Palantir",
+      "statement": "European Commission adopting a formal legislative proposal or delegated act extending CBAM financial certificates to downstream steel- and aluminum-intensive manufactured goods in 2027?",
+      "probability": 0.72,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-101",
+      "number": 101,
+      "author": "Palantir",
+      "statement": "India's bilateral goods trade deficit with China exceeding $100 billion in calendar year 2027 (per official full-year customs data)?",
+      "probability": 0.83,
+      "confidence": "Very likely"
+    },
+    {
+      "id": "PAL-102",
+      "number": 102,
+      "author": "Palantir",
+      "statement": "Saudi Arabia and Israel signing a formal diplomatic normalization agreement in 2027?",
+      "probability": 0.17,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-103",
+      "number": 103,
+      "author": "Palantir",
+      "statement": "Bank of Canada cutting its overnight policy rate below 2.25% in 2027?",
+      "probability": 0.31,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-104",
+      "number": 104,
+      "author": "Palantir",
+      "statement": "EU enacting binding joint-procurement quotas requiring member states to buy ≥50% of defense equipment from European manufacturers by 2030?",
+      "probability": 0.54,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "PAL-105",
+      "number": 105,
+      "author": "Palantir",
+      "statement": "US core PCE year-over-year inflation remaining above 2.5% in at least six monthly prints of 2027?",
+      "probability": 0.56,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "PAL-106",
+      "number": 106,
+      "author": "Palantir",
+      "statement": "Federal Reserve FOMC median projection for the longer-run neutral federal funds rate rising to or above 3.50% in 2027?",
+      "probability": 0.56,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "PAL-107",
+      "number": 107,
+      "author": "Palantir",
+      "statement": "Germany's federal governing coalition collapsing or losing a Bundestag confidence vote in 2027?",
+      "probability": 0.29,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-108",
+      "number": 108,
+      "author": "Palantir",
+      "statement": "France's newly inaugurated President calling snap National Assembly legislative elections before December 31, 2027?",
+      "probability": 0.61,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-109",
+      "number": 109,
+      "author": "Palantir",
+      "statement": "United States, Japan, and the Philippines conducting joint naval and air patrols inside Taiwan's ADIZ or the Bashi Channel in 2027?",
+      "probability": 0.57,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "PAL-110",
+      "number": 110,
+      "author": "Palantir",
+      "statement": "2027 French Presidential Election: Second-round runoff turnout falling below 70% of registered voters?",
+      "probability": 0.31,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-111",
+      "number": 111,
+      "author": "Palantir",
+      "statement": "At least one US Supreme Court Justice announcing retirement, stepping down, or vacating their seat during calendar year 2027?",
+      "probability": 0.31,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-112",
+      "number": 112,
+      "author": "Palantir",
+      "statement": "ISIS-Khorasan executing a mass-casualty attack causing ≥25 fatalities inside Europe or North America in 2027?",
+      "probability": 0.24,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-113",
+      "number": 113,
+      "author": "Palantir",
+      "statement": "ICE Brent crude front-month futures settling at or above $115.00 per barrel on any trading day in 2027?",
+      "probability": 0.16,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-114",
+      "number": 114,
+      "author": "Palantir",
+      "statement": "ICE Brent crude front-month futures settling at or below $55/bbl on any trading day in 2027?",
+      "probability": 0.26,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-115",
+      "number": 115,
+      "author": "Palantir",
+      "statement": "US Congress passing and President signing federal AI safety or compute-reporting legislation in 2027?",
+      "probability": 0.24,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-116",
+      "number": 116,
+      "author": "Palantir",
+      "statement": "France or the UK initiating formal operational nuclear-planning consultations with Germany or Poland to extend European deterrence in 2027?",
+      "probability": 0.44,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "PAL-117",
+      "number": 117,
+      "author": "Palantir",
+      "statement": "Stripe, Databricks, or Canva completing an initial public offering on NYSE or Nasdaq in 2027?",
+      "probability": 0.58,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "PAL-118",
+      "number": 118,
+      "author": "Palantir",
+      "statement": "S&P 500 Index closing higher on December 31, 2027, than on December 31, 2026?",
+      "probability": 0.66,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-119",
+      "number": 119,
+      "author": "Palantir",
+      "statement": "US U-3 unemployment rate printing at or above 5.0% in any month of 2027?",
+      "probability": 0.34,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-120",
+      "number": 120,
+      "author": "Palantir",
+      "statement": "Moody's, S&P Global, or Fitch downgrading the US long-term sovereign credit rating in 2027?",
+      "probability": 0.22,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-121",
+      "number": 121,
+      "author": "Palantir",
+      "statement": "Distressed US commercial real estate loan maturities entering default or special servicing above $100B in 2027?",
+      "probability": 0.73,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-122",
+      "number": 122,
+      "author": "Palantir",
+      "statement": "US Department of Energy approving at least three new liquefied natural gas export terminal permits in 2027?",
+      "probability": 0.67,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-123",
+      "number": 123,
+      "author": "Palantir",
+      "statement": "Global sovereign wealth fund and public pension allocations to private credit surpassing $2.5 trillion in 2027?",
+      "probability": 0.77,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-124",
+      "number": 124,
+      "author": "Palantir",
+      "statement": "Gross marketable sovereign debt issuance across OECD countries exceeding $15 trillion in 2027?",
+      "probability": 0.81,
+      "confidence": "Very likely"
+    },
+    {
+      "id": "PAL-125",
+      "number": 125,
+      "author": "Palantir",
+      "statement": "Total assets on the Federal Reserve H.4.1 balance sheet exceeding $7.0 trillion at any point in 2027?",
+      "probability": 0.34,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-126",
+      "number": 126,
+      "author": "Palantir",
+      "statement": "Beijing launching a central-bank-backed national housing inventory rescue facility above 1 trillion RMB in 2027?",
+      "probability": 0.44,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "PAL-127",
+      "number": 127,
+      "author": "Palantir",
+      "statement": "Offshore yuan (USD/CNH) weakening past 7.60 per US dollar in 2027?",
+      "probability": 0.39,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-128",
+      "number": 128,
+      "author": "Palantir",
+      "statement": "NATO and US defense ministries invoking Defense Production Act authorities or subsidies to eliminate nitrocellulose and propellant shortages in 2027?",
+      "probability": 0.72,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-129",
+      "number": 129,
+      "author": "Palantir",
+      "statement": "China full-year 2027 CPI inflation coming in below 0.5% (NBS)?",
+      "probability": 0.47,
+      "confidence": "Roughly even chance"
+    },
+    {
+      "id": "PAL-130",
+      "number": 130,
+      "author": "Palantir",
+      "statement": "European Central Bank initiating active outright sales of sovereign bonds from its APP or PEPP portfolios in 2027?",
+      "probability": 0.31,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-131",
+      "number": 131,
+      "author": "Palantir",
+      "statement": "NATO maritime intelligence attributing anchor-dragging or UUV tampering near Baltic or North Sea fiber cables to Russian or Chinese vessels in 2027?",
+      "probability": 0.74,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-132",
+      "number": 132,
+      "author": "Palantir",
+      "statement": "UK Monetary Policy Committee splitting into a three-way vote on Bank Rate at least twice during 2027?",
+      "probability": 0.49,
+      "confidence": "Roughly even chance"
+    },
+    {
+      "id": "PAL-133",
+      "number": 133,
+      "author": "Palantir",
+      "statement": "UK 10-year gilt yields spiking ≥75 bps within any 10-trading-day window in 2027?",
+      "probability": 0.21,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-134",
+      "number": 134,
+      "author": "Palantir",
+      "statement": "Israel's Knesset passing a state budget on schedule without triggering a snap legislative election during calendar year 2027?",
+      "probability": 0.56,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "PAL-135",
+      "number": 135,
+      "author": "Palantir",
+      "statement": "Iranian-backed militias in Iraq, Yemen, or Lebanon conducting ≥50 coordinated drone or ballistic-missile strikes against US bases or Israel in 2027?",
+      "probability": 0.67,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-136",
+      "number": 136,
+      "author": "Palantir",
+      "statement": "G7 intelligence agency or electoral commission formally attributing a national election outcome or annulment to synthetic AI media in 2027?",
+      "probability": 0.23,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-137",
+      "number": 137,
+      "author": "Palantir",
+      "statement": "Fortune 500 tech firm publicly reporting a ≥30% software-engineering headcount cut attributed to AI coding agents in 2027?",
+      "probability": 0.43,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "PAL-138",
+      "number": 138,
+      "author": "Palantir",
+      "statement": "Open-weights AI models accounting for at least 40% of total inference token volume routed through OpenRouter or major multi-model API gateways in Q4 2027?",
+      "probability": 0.54,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "PAL-139",
+      "number": 139,
+      "author": "Palantir",
+      "statement": "Verified factoring of an RSA-1024 or larger integer on a fault-tolerant quantum computer in 2027?",
+      "probability": 0.04,
+      "confidence": "Remote chance"
+    },
+    {
+      "id": "PAL-140",
+      "number": 140,
+      "author": "Palantir",
+      "statement": "WHO confirming sustained human-to-human H5N1 transmission involving ≥10 linked cases in 2027?",
+      "probability": 0.15,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-141",
+      "number": 141,
+      "author": "Palantir",
+      "statement": "Quad leaders (US, India, Japan, Australia) holding an in-person Leaders' Summit in India and establishing a permanent Quad Secretariat in 2027?",
+      "probability": 0.58,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "PAL-142",
+      "number": 142,
+      "author": "Palantir",
+      "statement": "UN IPC declaring famine across ≥5 Sudanese states or Sudan formally partitioning into rival governments in 2027?",
+      "probability": 0.53,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "PAL-143",
+      "number": 143,
+      "author": "Palantir",
+      "statement": "Armed insurgents capturing and holding the capital of Mali, Burkina Faso, or Niger for ≥7 consecutive days in 2027?",
+      "probability": 0.18,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-144",
+      "number": 144,
+      "author": "Palantir",
+      "statement": "At least three sovereign governments defaulting on external foreign-currency Eurobonds in 2027?",
+      "probability": 0.34,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-145",
+      "number": 145,
+      "author": "Palantir",
+      "statement": "US Commerce Department (BIS) enacting binding export-control licensing rules on closed frontier AI weights in 2027?",
+      "probability": 0.48,
+      "confidence": "Roughly even chance"
+    },
+    {
+      "id": "PAL-146",
+      "number": 146,
+      "author": "Palantir",
+      "statement": "US Supreme Court ruling that training generative AI on copyrighted works without a license is fair use in 2027?",
+      "probability": 0.57,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "PAL-147",
+      "number": 147,
+      "author": "Palantir",
+      "statement": "EU member states implementing binding cross-border military mobility rules cutting NATO troop and heavy-armor transit times under 72 hours in 2027?",
+      "probability": 0.58,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "PAL-148",
+      "number": 148,
+      "author": "Palantir",
+      "statement": "US Department of Justice securing a federal court injunction blocking a >$25 billion mega-merger in tech, telecom, or healthcare in 2027?",
+      "probability": 0.29,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-149",
+      "number": 149,
+      "author": "Palantir",
+      "statement": "Spot gold (LBMA / XAU) trading at or above $5,500 per troy ounce at any point in 2027?",
+      "probability": 0.41,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "PAL-150",
+      "number": 150,
+      "author": "Palantir",
+      "statement": "Bloomberg Magnificent 7 Total Return Index underperforming the S&P 500 Equal Weight Total Return Index by ≥10 percentage points in 2027?",
+      "probability": 0.37,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-151",
+      "number": 151,
+      "author": "Palantir",
+      "statement": "Hedge fund managing ≥$15 billion suffering a ≥35% single-month drawdown or forced liquidation in 2027?",
+      "probability": 0.17,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-152",
+      "number": 152,
+      "author": "Palantir",
+      "statement": "US Treasury and UK OFSI sanctioning a single shell-company network smuggling >$500M in restricted Western AI chips or sanctioned crude oil in 2027?",
+      "probability": 0.83,
+      "confidence": "Very likely"
+    },
+    {
+      "id": "PAL-153",
+      "number": 153,
+      "author": "Palantir",
+      "statement": "US nonfarm business labor productivity growing ≥2.8% year-over-year in 2027 (BLS)?",
+      "probability": 0.39,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-154",
+      "number": 154,
+      "author": "Palantir",
+      "statement": "US, EU, Japan, and Australia launching a joint price-floor or strategic stockpiling facility for refined rare earths and gallium in 2027?",
+      "probability": 0.68,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-155",
+      "number": 155,
+      "author": "Palantir",
+      "statement": "Freddie Mac 30-year fixed mortgage rate averaging below 5.50% for at least four consecutive weeks in 2027?",
+      "probability": 0.31,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-156",
+      "number": 156,
+      "author": "Palantir",
+      "statement": "2027 Polish Parliamentary Election: A single electoral list winning an outright majority of ≥231 seats in the Sejm?",
+      "probability": 0.24,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-157",
+      "number": 157,
+      "author": "Palantir",
+      "statement": "Italy's governing coalition surviving all parliamentary confidence votes without collapsing or holding a snap election in 2027?",
+      "probability": 0.74,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-158",
+      "number": 158,
+      "author": "Palantir",
+      "statement": "Spain's Cortes Generales passing a full-year 2027 budget without dissolving for a snap election?",
+      "probability": 0.55,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "PAL-159",
+      "number": 159,
+      "author": "Palantir",
+      "statement": "May 2027 English local elections: Reform UK finishes first in Projected National Vote Share?",
+      "probability": 0.46,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "PAL-160",
+      "number": 160,
+      "author": "Palantir",
+      "statement": "Canada holding a federal general election or suffering a House of Commons confidence defeat in 2027?",
+      "probability": 0.36,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-161",
+      "number": 161,
+      "author": "Palantir",
+      "statement": "2027 Argentine Presidential Election: The incumbent ruling coalition winning the presidency in the first round without a runoff?",
+      "probability": 0.34,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-162",
+      "number": 162,
+      "author": "Palantir",
+      "statement": "Brazil breaching its statutory primary-deficit target band or conducting >$15B in monthly FX spot intervention in 2027?",
+      "probability": 0.54,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "PAL-163",
+      "number": 163,
+      "author": "Palantir",
+      "statement": "Council of the European Union and European Parliament approving provisional application of the EU–Mercosur trade pillar in 2027?",
+      "probability": 0.54,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "PAL-164",
+      "number": 164,
+      "author": "Palantir",
+      "statement": "Combined US–Mexico bilateral goods trade surpassing $900 billion in calendar year 2027 (per official US Census Bureau full-year data)?",
+      "probability": 0.77,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-165",
+      "number": 165,
+      "author": "Palantir",
+      "statement": "ASEAN member states establishing a unified cross-border QR payment settlement network across at least seven member economies in 2027?",
+      "probability": 0.66,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-166",
+      "number": 166,
+      "author": "Palantir",
+      "statement": "Colombia holding legislative and municipal security emergencies across >20% of its departments due to ELN/FARC dissident clashes in 2027?",
+      "probability": 0.22,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-167",
+      "number": 167,
+      "author": "Palantir",
+      "statement": "Palestinian Authority holding its first general presidential or legislative election since 2006 during calendar year 2027?",
+      "probability": 0.18,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-168",
+      "number": 168,
+      "author": "Palantir",
+      "statement": "Multinational naval coalition led by the US, UK, or EU maintaining continuous armed convoy escorts through Bab el-Mandeb across all of 2027?",
+      "probability": 0.67,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-169",
+      "number": 169,
+      "author": "Palantir",
+      "statement": "Renewed armed clashes exceeding 500 battle deaths between Damascus forces and the SDF or rival Syrian factions in 2027?",
+      "probability": 0.52,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "PAL-170",
+      "number": 170,
+      "author": "Palantir",
+      "statement": "Turkey calling an early presidential election or constitutional referendum in 2027?",
+      "probability": 0.38,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-171",
+      "number": 171,
+      "author": "Palantir",
+      "statement": "Egypt restructuring bilateral Gulf deposits or missing a scheduled IMF Extended Fund Facility review in 2027?",
+      "probability": 0.33,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-172",
+      "number": 172,
+      "author": "Palantir",
+      "statement": "2027 Uttar Pradesh Assembly Election: BJP wins an outright majority independently?",
+      "probability": 0.59,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "PAL-173",
+      "number": 173,
+      "author": "Palantir",
+      "statement": "Pakistan replacing its sitting Prime Minister or defaulting on an external sovereign Eurobond/sukuk in 2027?",
+      "probability": 0.44,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "PAL-174",
+      "number": 174,
+      "author": "Palantir",
+      "statement": "South Korea's Constitutional Court removing a sitting president or holding a snap presidential election in 2027?",
+      "probability": 0.29,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-175",
+      "number": 175,
+      "author": "Palantir",
+      "statement": "Japan replacing its sitting Prime Minister via an LDP leadership contest or Diet no-confidence vote in 2027?",
+      "probability": 0.42,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "PAL-176",
+      "number": 176,
+      "author": "Palantir",
+      "statement": "Sitting Russian federal minister, regional governor, or military district commander arrested for treason or staging a mutiny in 2027?",
+      "probability": 0.37,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-177",
+      "number": 177,
+      "author": "Palantir",
+      "statement": "Belarus and Russia signing a binding treaty establishing a unified Union State central bank or single currency in 2027?",
+      "probability": 0.14,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-178",
+      "number": 178,
+      "author": "Palantir",
+      "statement": "European Council approving and issuing ≥€100 billion in new joint EU defense Eurobonds in 2027?",
+      "probability": 0.46,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "PAL-179",
+      "number": 179,
+      "author": "Palantir",
+      "statement": "European Defence Industrial Programme (EDIP) joint-procurement disbursements exceeding €3 billion during calendar year 2027?",
+      "probability": 0.68,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-180",
+      "number": 180,
+      "author": "Palantir",
+      "statement": "European Commission or NATO officials publicly confirming annual European 155mm artillery shell production capacity reaching ≥2.0 million rounds per year in 2027?",
+      "probability": 0.74,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-181",
+      "number": 181,
+      "author": "Palantir",
+      "statement": "Council of the EU imposing formal financial fines on France or Italy under the Excessive Deficit Procedure in 2027?",
+      "probability": 0.24,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-182",
+      "number": 182,
+      "author": "Palantir",
+      "statement": "Eurozone headline HICP inflation printing below 1.5% YoY for three consecutive months in 2027 (Eurostat)?",
+      "probability": 0.38,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-183",
+      "number": 183,
+      "author": "Palantir",
+      "statement": "Final HCOB Eurozone Manufacturing PMI printing below 50.0 in at least six monthly releases in 2027?",
+      "probability": 0.69,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-184",
+      "number": 184,
+      "author": "Palantir",
+      "statement": "European Union launching a joint LNG purchasing platform securing >25 billion cubic meters of non-Russian supply contracts for 2027–2028?",
+      "probability": 0.69,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-185",
+      "number": 185,
+      "author": "Palantir",
+      "statement": "ICE US Dollar Index (DXY) trading at or above 112.00 at any point in 2027?",
+      "probability": 0.27,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-186",
+      "number": 186,
+      "author": "Palantir",
+      "statement": "BRICS central banks verifying ≥$50 billion in bilateral trade settled via a non-SWIFT clearing system in 2027?",
+      "probability": 0.31,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-187",
+      "number": 187,
+      "author": "Palantir",
+      "statement": "US House of Representatives adopting at least one article of impeachment against the sitting President in 2027?",
+      "probability": 0.28,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-188",
+      "number": 188,
+      "author": "Palantir",
+      "statement": "At least four sitting US Governors or Senators filing FEC statements of candidacy for the 2028 presidential race in 2027?",
+      "probability": 0.76,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-189",
+      "number": 189,
+      "author": "Palantir",
+      "statement": "Canada deploying permanent icebreaker and subsurface sensor infrastructure in the Northwest Passage under its Arctic defense policy in 2027?",
+      "probability": 0.71,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-190",
+      "number": 190,
+      "author": "Palantir",
+      "statement": "Global wafer-fab equipment spending surpassing $130 billion in 2027 (SEMI)?",
+      "probability": 0.68,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-191",
+      "number": 191,
+      "author": "Palantir",
+      "statement": "NVIDIA's share of global data-center AI accelerator chip revenue dropping below 75% in 2027?",
+      "probability": 0.42,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "PAL-192",
+      "number": 192,
+      "author": "Palantir",
+      "statement": "Custom hyperscaler ASICs (TPU, Trainium, Maia) accounting for ≥35% of global cloud AI inference compute in 2027?",
+      "probability": 0.47,
+      "confidence": "Roughly even chance"
+    },
+    {
+      "id": "PAL-193",
+      "number": 193,
+      "author": "Palantir",
+      "statement": "Privately funded fusion company achieving independently verified net plasma energy gain (Q > 1) in 2027?",
+      "probability": 0.21,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-194",
+      "number": 194,
+      "author": "Palantir",
+      "statement": "Rocket Lab completing its first orbital launch and ocean landing of the medium-lift Neutron rocket in 2027?",
+      "probability": 0.64,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-195",
+      "number": 195,
+      "author": "Palantir",
+      "statement": "Blue Origin successfully launching and landing a New Glenn first-stage booster on its sea-going recovery vessel in 2027?",
+      "probability": 0.68,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-196",
+      "number": 196,
+      "author": "Palantir",
+      "statement": "Global orbital space launch attempts exceeding 350 rockets in 2027?",
+      "probability": 0.78,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-197",
+      "number": 197,
+      "author": "Palantir",
+      "statement": "International Telecommunication Union (ITU) enforcing stricter milestone rules revoking spectrum rights for stalled LEO mega-constellations in 2027?",
+      "probability": 0.34,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-198",
+      "number": 198,
+      "author": "Palantir",
+      "statement": "US FDA granting full marketing approval to a drug whose primary molecule was discovered de novo by generative AI in 2027?",
+      "probability": 0.27,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-199",
+      "number": 199,
+      "author": "Palantir",
+      "statement": "Average wholesale industrial Power Purchase Agreement (PPA) electricity prices in major US data-center hubs (PJM / ERCOT) rising ≥15% year-over-year in 2027?",
+      "probability": 0.67,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-200",
+      "number": 200,
+      "author": "Palantir",
+      "statement": "At least three major media conglomerates or publishing houses signing multi-year AI training-data licensing deals exceeding $100 million each in 2027?",
+      "probability": 0.64,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-201",
+      "number": 201,
+      "author": "Palantir",
+      "statement": "State military deploying an AI-coordinated swarm of ≥500 drones operating without continuous GPS/radio link in combat in 2027?",
+      "probability": 0.35,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-202",
+      "number": 202,
+      "author": "Palantir",
+      "statement": "AWS, Microsoft Azure, or Google Cloud suffering an unscheduled multi-region outage lasting ≥24 consecutive hours in 2027?",
+      "probability": 0.23,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-203",
+      "number": 203,
+      "author": "Palantir",
+      "statement": "Ransomware attack forcing a network of ≥50 hospitals to divert emergency patients for at least seven days in 2027?",
+      "probability": 0.39,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-204",
+      "number": 204,
+      "author": "Palantir",
+      "statement": "Tracked on-chain cryptocurrency ransomware extortion payments exceeding $1.5 billion globally in 2027?",
+      "probability": 0.72,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-205",
+      "number": 205,
+      "author": "Palantir",
+      "statement": "Total US SEC Form 8-K material cybersecurity incident filings by public companies increasing ≥20% year-over-year in calendar year 2027?",
+      "probability": 0.71,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-206",
+      "number": 206,
+      "author": "Palantir",
+      "statement": "Verified global corporate losses from real-time synthetic audio/video impersonation fraud topping $5 billion in 2027?",
+      "probability": 0.51,
+      "confidence": "Roughly even chance"
+    },
+    {
+      "id": "PAL-207",
+      "number": 207,
+      "author": "Palantir",
+      "statement": "Automated AI agents discovering ≥25% of critical CVEs assigned in major open-source repositories in 2027?",
+      "probability": 0.48,
+      "confidence": "Roughly even chance"
+    },
+    {
+      "id": "PAL-208",
+      "number": 208,
+      "author": "Palantir",
+      "statement": "Mandatory NIST or CISA post-quantum cryptography migration triggering a disclosed ≥12-hour authentication outage across federal or Tier-1 banking networks in 2027?",
+      "probability": 0.29,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-209",
+      "number": 209,
+      "author": "Palantir",
+      "statement": "European AI Office or national regulator issuing a fine >€100 million under the EU AI Act in 2027?",
+      "probability": 0.41,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "PAL-210",
+      "number": 210,
+      "author": "Palantir",
+      "statement": "European Commission levying a single fine >€2 billion under the Digital Markets Act or Digital Services Act in 2027?",
+      "probability": 0.37,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-211",
+      "number": 211,
+      "author": "Palantir",
+      "statement": "All G7 nations enforcing binding universal customer verification and sequence screening across commercial DNA-synthesis providers in 2027?",
+      "probability": 0.53,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "PAL-212",
+      "number": 212,
+      "author": "Palantir",
+      "statement": "On-demand hourly cloud rental rates for NVIDIA H100/B200-equivalent GPU clusters falling by at least 40% during calendar year 2027?",
+      "probability": 0.73,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-213",
+      "number": 213,
+      "author": "Palantir",
+      "statement": "UN Convention on Certain Conventional Weapons states adopting a legally binding protocol banning lethal autonomous weapons in 2027?",
+      "probability": 0.12,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-214",
+      "number": 214,
+      "author": "Palantir",
+      "statement": "LME 3-month official copper futures trading at or above $14,500 per metric ton at any point in 2027?",
+      "probability": 0.32,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-215",
+      "number": 215,
+      "author": "Palantir",
+      "statement": "US and EU implementing coordinated outbound-investment bans restricting Western VC and PE from funding Chinese AI, quantum, and biotech firms in 2027?",
+      "probability": 0.74,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-216",
+      "number": 216,
+      "author": "Palantir",
+      "statement": "Weekly spot uranium oxide (U3O8) prices exceeding $120 per pound in 2027?",
+      "probability": 0.43,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "PAL-217",
+      "number": 217,
+      "author": "Palantir",
+      "statement": "Spot silver (LBMA / XAG) trading at or above $85.00 per troy ounce at any point in 2027?",
+      "probability": 0.34,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-218",
+      "number": 218,
+      "author": "Palantir",
+      "statement": "Bitcoin (BTC) trading at or above $150,000 on major spot exchanges in 2027?",
+      "probability": 0.44,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "PAL-219",
+      "number": 219,
+      "author": "Palantir",
+      "statement": "Ethereum (ETH/USD) trading at or above $7,500 on major spot exchanges at any point in 2027?",
+      "probability": 0.36,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-220",
+      "number": 220,
+      "author": "Palantir",
+      "statement": "US Treasury acquiring at least 50,000 additional bitcoins on the open market for a Strategic Bitcoin Reserve in 2027?",
+      "probability": 0.21,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-221",
+      "number": 221,
+      "author": "Palantir",
+      "statement": "G20 sovereign wealth fund disclosing direct holdings >$1 billion in spot Bitcoin or Ethereum ETFs in 2027?",
+      "probability": 0.47,
+      "confidence": "Roughly even chance"
+    },
+    {
+      "id": "PAL-222",
+      "number": 222,
+      "author": "Palantir",
+      "statement": "Global central banks recording net gold reserve additions of at least 900 metric tons in 2027 (World Gold Council)?",
+      "probability": 0.64,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-223",
+      "number": 223,
+      "author": "Palantir",
+      "statement": "Announced global M&A deal volume exceeding $4.5 trillion in 2027?",
+      "probability": 0.48,
+      "confidence": "Roughly even chance"
+    },
+    {
+      "id": "PAL-224",
+      "number": 224,
+      "author": "Palantir",
+      "statement": "Global speculative-grade corporate bond and loan defaults surpassing $150 billion in 2027 (S&P Global)?",
+      "probability": 0.68,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-225",
+      "number": 225,
+      "author": "Palantir",
+      "statement": "Global corporate venture capital (CVC) participation accounting for >30% of all enterprise AI funding rounds in 2027?",
+      "probability": 0.63,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-226",
+      "number": 226,
+      "author": "Palantir",
+      "statement": "US Congress passing and President signing legislation altering the 21% statutory federal corporate tax rate in 2027?",
+      "probability": 0.24,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-227",
+      "number": 227,
+      "author": "Palantir",
+      "statement": "At least three G7 or EU nations formally suspending Pillar Two global minimum corporate tax enforcement after US tariff retaliation in 2027?",
+      "probability": 0.39,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-228",
+      "number": 228,
+      "author": "Palantir",
+      "statement": "US Federal Reserve finalizing new liquidity-coverage rules requiring large regional banks to hold pre-positioned discount-window collateral in 2027?",
+      "probability": 0.66,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-229",
+      "number": 229,
+      "author": "Palantir",
+      "statement": "US Treasury and FHFA executing a binding plan ending conservatorship of Fannie Mae and Freddie Mac in 2027?",
+      "probability": 0.28,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-230",
+      "number": 230,
+      "author": "Palantir",
+      "statement": "ECB or Bank of England launching a live retail CBDC for general public use in 2027?",
+      "probability": 0.18,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-231",
+      "number": 231,
+      "author": "Palantir",
+      "statement": "Real residential property prices falling year-over-year in at least half of OECD economies in 2027 (BIS)?",
+      "probability": 0.34,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-232",
+      "number": 232,
+      "author": "Palantir",
+      "statement": "National US Class-A commercial office vacancy rate exceeding 22% in any quarterly report during 2027?",
+      "probability": 0.56,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "PAL-233",
+      "number": 233,
+      "author": "Palantir",
+      "statement": "First-time payment defaults on US municipal bonds exceeding $5 billion in par value during 2027?",
+      "probability": 0.27,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-234",
+      "number": 234,
+      "author": "Palantir",
+      "statement": "Moody's, S&P, or Fitch downgrading Chicago's general obligation debt below investment grade in 2027?",
+      "probability": 0.48,
+      "confidence": "Roughly even chance"
+    },
+    {
+      "id": "PAL-235",
+      "number": 235,
+      "author": "Palantir",
+      "statement": "New York State Financial Control Board triggering a formal statutory Control Period over New York City in 2027?",
+      "probability": 0.14,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-236",
+      "number": 236,
+      "author": "Palantir",
+      "statement": "Global insured losses from natural catastrophes exceeding $175 billion in 2027 (Swiss Re / Munich Re)?",
+      "probability": 0.41,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "PAL-237",
+      "number": 237,
+      "author": "Palantir",
+      "statement": "NOAA Oceanic Niño Index recording three consecutive overlapping 3-month seasons at or above +1.5°C in 2027?",
+      "probability": 0.32,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-238",
+      "number": 238,
+      "author": "Palantir",
+      "statement": "Category 5 hurricane making direct landfall on the continental United States in 2027?",
+      "probability": 0.23,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-239",
+      "number": 239,
+      "author": "Palantir",
+      "statement": "Epidemiological surveillance attributing at least 50,000 heat-related excess deaths across Europe in summer 2027?",
+      "probability": 0.39,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-240",
+      "number": 240,
+      "author": "Palantir",
+      "statement": "EU underground natural gas storage falling below 25% of capacity on or before April 1, 2027?",
+      "probability": 0.29,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-241",
+      "number": 241,
+      "author": "Palantir",
+      "statement": "QatarEnergy bringing its North Field East LNG expansion trains online, lifting Qatari export capacity above 100 million tons per annum in 2027?",
+      "probability": 0.81,
+      "confidence": "Very likely"
+    },
+    {
+      "id": "PAL-242",
+      "number": 242,
+      "author": "Palantir",
+      "statement": "Year-over-year US crude oil production growth averaging below 250,000 barrels per day across 2027 (EIA)?",
+      "probability": 0.71,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-243",
+      "number": 243,
+      "author": "Palantir",
+      "statement": "IEA stating in its 2027 Oil Market Report that global petroleum demand reached its all-time peak in or before 2027?",
+      "probability": 0.35,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-244",
+      "number": 244,
+      "author": "Palantir",
+      "statement": "Global thermal coal consumption declining ≥3.0% year-over-year in 2027 (IEA)?",
+      "probability": 0.31,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-245",
+      "number": 245,
+      "author": "Palantir",
+      "statement": "Global nuclear electricity generation surpassing 2,900 TWh in 2027 to set a new annual record?",
+      "probability": 0.79,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-246",
+      "number": 246,
+      "author": "Palantir",
+      "statement": "Global offshore wind turbine installations exceeding 20 gigawatts in calendar year 2027 (GWEC)?",
+      "probability": 0.74,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-247",
+      "number": 247,
+      "author": "Palantir",
+      "statement": "Utility-scale iron-air or sodium-ion grid battery projects exceeding 10 GWh of announced global deployment in 2027?",
+      "probability": 0.69,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-248",
+      "number": 248,
+      "author": "Palantir",
+      "statement": "Volume-weighted average global lithium-ion battery pack prices falling below $85 per kilowatt-hour in 2027 (BNEF)?",
+      "probability": 0.71,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-249",
+      "number": 249,
+      "author": "Palantir",
+      "statement": "BEVs and plug-in hybrids exceeding 30% of global new passenger car registrations in 2027 (IEA)?",
+      "probability": 0.58,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "PAL-250",
+      "number": 250,
+      "author": "Palantir",
+      "statement": "BYD exceeding 2.6 million full-year global pure battery-electric vehicle (BEV) unit deliveries in 2027?",
+      "probability": 0.64,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-251",
+      "number": 251,
+      "author": "Palantir",
+      "statement": "Global autonomous maritime vessel navigation standards adopted by the IMO Maritime Safety Committee in 2027?",
+      "probability": 0.67,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-252",
+      "number": 252,
+      "author": "Palantir",
+      "statement": "California Air Resources Board enforcing stricter zero-emission heavy-duty drayage truck fleet rules at major ports in 2027?",
+      "probability": 0.71,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-253",
+      "number": 253,
+      "author": "Palantir",
+      "statement": "India, China, Brazil, or the US filing a WTO dispute consultation or imposing retaliatory tariffs over EU CBAM levies in 2027?",
+      "probability": 0.62,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-254",
+      "number": 254,
+      "author": "Palantir",
+      "statement": "Drewry World Container Index printing at or above $6,000 per 40-foot container in any weekly release in 2027?",
+      "probability": 0.26,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-255",
+      "number": 255,
+      "author": "Palantir",
+      "statement": "Boeing Commercial Airplanes or Airbus delivering fewer than 80% of its initial 2027 commercial jet delivery guidance?",
+      "probability": 0.38,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-256",
+      "number": 256,
+      "author": "Palantir",
+      "statement": "Publicly traded pure-play EV automaker with a prior peak market cap ≥$10B filing for Chapter 11 or insolvency in 2027?",
+      "probability": 0.43,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "PAL-257",
+      "number": 257,
+      "author": "Palantir",
+      "statement": "UK Office for Budget Responsibility (OBR) forecasting UK public-sector net debt remaining above 98% of GDP through 2027?",
+      "probability": 0.85,
+      "confidence": "Very likely"
+    },
+    {
+      "id": "PAL-258",
+      "number": 258,
+      "author": "Palantir",
+      "statement": "At least 50,000 general-purpose bipedal humanoid robots deployed in active commercial industrial or logistics roles by end of 2027?",
+      "probability": 0.29,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-259",
+      "number": 259,
+      "author": "Palantir",
+      "statement": "US FDA granting Premarket Approval to an implanted brain-computer interface for commercial therapeutic use outside trials in 2027?",
+      "probability": 0.17,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-260",
+      "number": 260,
+      "author": "Palantir",
+      "statement": "Australia's federal government capping annual permanent and temporary net overseas migration below 260,000 in 2027?",
+      "probability": 0.71,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-261",
+      "number": 261,
+      "author": "Palantir",
+      "statement": "US FDA approving an in-vivo CRISPR base-editing or gene-editing therapy for cardiovascular cholesterol reduction in 2027?",
+      "probability": 0.34,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-262",
+      "number": 262,
+      "author": "Palantir",
+      "statement": "US FDA or EMA granting marketing authorization to a personalized neoantigen mRNA cancer vaccine in 2027?",
+      "probability": 0.46,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "PAL-263",
+      "number": 263,
+      "author": "Palantir",
+      "statement": "US Medicare or NHS England funding routine blood-biomarker screening for preclinical Alzheimer's disease in 2027?",
+      "probability": 0.41,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "PAL-264",
+      "number": 264,
+      "author": "Palantir",
+      "statement": "WHO issuing a global alert for a multi-facility hospital outbreak of pan-drug-resistant bacteria unresponsive to last-line antibiotics in 2027?",
+      "probability": 0.19,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-265",
+      "number": 265,
+      "author": "Palantir",
+      "statement": "US CDC provisional 12-month drug overdose deaths falling ≥15% year-over-year in 2027?",
+      "probability": 0.48,
+      "confidence": "Roughly even chance"
+    },
+    {
+      "id": "PAL-266",
+      "number": 266,
+      "author": "Palantir",
+      "statement": "US FDA approving a psilocybin or MDMA-assisted psychotherapy regimen for major depression or PTSD in 2027?",
+      "probability": 0.37,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-267",
+      "number": 267,
+      "author": "Palantir",
+      "statement": "India's NSE Nifty 50 Index delivering a ≥15% total return in USD terms across 2027?",
+      "probability": 0.42,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "PAL-268",
+      "number": 268,
+      "author": "Palantir",
+      "statement": "Saudi Arabia or PIF executing a secondary public equity offering of Saudi Aramco shares raising >$15 billion in 2027?",
+      "probability": 0.36,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-269",
+      "number": 269,
+      "author": "Palantir",
+      "statement": "Spot battery-grade lithium carbonate prices exceeding $20,000 per metric ton at any point in 2027?",
+      "probability": 0.33,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-270",
+      "number": 270,
+      "author": "Palantir",
+      "statement": "UN FAO nominal Food Price Index rising ≥15% between December 2026 and December 2027?",
+      "probability": 0.24,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-271",
+      "number": 271,
+      "author": "Palantir",
+      "statement": "Federal Reserve Bank of New York reporting ≥15% of federal student loan balances 90+ days delinquent in 2027?",
+      "probability": 0.59,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "PAL-272",
+      "number": 272,
+      "author": "Palantir",
+      "statement": "Enacted US defense appropriations for FY2028 exceeding $950 billion during calendar year 2027?",
+      "probability": 0.74,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-273",
+      "number": 273,
+      "author": "Palantir",
+      "statement": "At least 15 NATO member states spending ≥3.0% of national GDP on defense in 2027?",
+      "probability": 0.34,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-274",
+      "number": 274,
+      "author": "Palantir",
+      "statement": "Germany, the UK, or France enacting compulsory military or civil-defense conscription in 2027?",
+      "probability": 0.26,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-275",
+      "number": 275,
+      "author": "Palantir",
+      "statement": "Council of the EU formally opening negotiation clusters across all core accession chapters with Ukraine or Moldova in 2027?",
+      "probability": 0.38,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-276",
+      "number": 276,
+      "author": "Palantir",
+      "statement": "Georgia's parliament amending Article 78 or formally freezing EU accession obligations in 2027?",
+      "probability": 0.44,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "PAL-277",
+      "number": 277,
+      "author": "Palantir",
+      "statement": "Armenia and Azerbaijan signing a formal bilateral peace and border-delimitation treaty in 2027?",
+      "probability": 0.47,
+      "confidence": "Roughly even chance"
+    },
+    {
+      "id": "PAL-278",
+      "number": 278,
+      "author": "Palantir",
+      "statement": "Azerbaijani armed forces launching a cross-border offensive into Armenia's Syunik Province in 2027?",
+      "probability": 0.16,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-279",
+      "number": 279,
+      "author": "Palantir",
+      "statement": "Supreme Council of Transnistria adopting an official resolution requesting annexation by Russia in 2027?",
+      "probability": 0.14,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-280",
+      "number": 280,
+      "author": "Palantir",
+      "statement": "Republika Srpska's National Assembly declaring independence or withdrawing from Bosnia's state judiciary and armed forces in 2027?",
+      "probability": 0.23,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-281",
+      "number": 281,
+      "author": "Palantir",
+      "statement": "NATO KFOR troops engaging in lethal armed clashes with paramilitary or state forces in northern Kosovo in 2027?",
+      "probability": 0.18,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-282",
+      "number": 282,
+      "author": "Palantir",
+      "statement": "Nigeria's 2027 Presidential Election: The incumbent ruling party (APC) candidate being declared the winner by INEC?",
+      "probability": 0.56,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "PAL-283",
+      "number": 283,
+      "author": "Palantir",
+      "statement": "Democratic Alliance exiting South Africa's Government of National Unity or coalition losing a confidence vote in 2027?",
+      "probability": 0.36,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-284",
+      "number": 284,
+      "author": "Palantir",
+      "statement": "Regular Ethiopian forces engaging in direct lethal combat with Somalia or Eritrea over Red Sea port access in 2027?",
+      "probability": 0.27,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-285",
+      "number": 285,
+      "author": "Palantir",
+      "statement": "M23 insurgents capturing Kisangani or Kindu, or Rwanda and the DRC signing a binding peace and mineral-transit agreement in 2027?",
+      "probability": 0.43,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "PAL-286",
+      "number": 286,
+      "author": "Palantir",
+      "statement": "Bangladesh's armed forces declaring martial law, suspending parliament, or deposing the civilian government in 2027?",
+      "probability": 0.28,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-287",
+      "number": 287,
+      "author": "Palantir",
+      "statement": "Resistance forces capturing central Mandalay or Naypyidaw from Myanmar's military junta in 2027?",
+      "probability": 0.33,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-288",
+      "number": 288,
+      "author": "Palantir",
+      "statement": "Thailand's sitting Prime Minister removed from office by the Constitutional Court or a military coup in 2027?",
+      "probability": 0.39,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-289",
+      "number": 289,
+      "author": "Palantir",
+      "statement": "Indonesia enforcing export-quota restrictions or royalty hikes on refined nickel intermediates (mixed hydroxide precipitate and nickel matte) in 2027?",
+      "probability": 0.68,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-290",
+      "number": 290,
+      "author": "Palantir",
+      "statement": "US and Philippine forces conducting operational fixed-wing aircraft or naval logistics deployments from at least two upgraded northern Luzon or Batanes EDCA sites in 2027?",
+      "probability": 0.74,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-291",
+      "number": 291,
+      "author": "Palantir",
+      "statement": "Colombia's National Hydrocarbons Agency awarding at least one new oil or natural gas exploration contract in 2027?",
+      "probability": 0.56,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "PAL-292",
+      "number": 292,
+      "author": "Palantir",
+      "statement": "Regular Venezuelan military units crossing into Guyana-administered territory west of the Essequibo River in 2027?",
+      "probability": 0.15,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-293",
+      "number": 293,
+      "author": "Palantir",
+      "statement": "Armed gangs seizing Port-au-Prince's international airport and National Palace, forcing international security forces to withdraw in 2027?",
+      "probability": 0.31,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "PAL-294",
+      "number": 294,
+      "author": "Palantir",
+      "statement": "Guyana's offshore Stabroek Block crude oil production surpassing 900,000 barrels per day in 2027?",
+      "probability": 0.74,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-295",
+      "number": 295,
+      "author": "Palantir",
+      "statement": "Egypt, Ethiopia, and Sudan signing a legally binding multilateral treaty on GERD dam filling and drought releases in 2027?",
+      "probability": 0.19,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "PAL-296",
+      "number": 296,
+      "author": "Palantir",
+      "statement": "India commissioning or filling the reservoir of at least one hydroelectric project ≥300 MW on the Chenab or Jhelum river basin in 2027?",
+      "probability": 0.74,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-297",
+      "number": 297,
+      "author": "Palantir",
+      "statement": "Japan's Ministry of Finance reporting central-government debt-service costs exceeding 25% of the annual general-account budget in fiscal year 2027?",
+      "probability": 0.76,
+      "confidence": "Likely"
+    },
+    {
+      "id": "PAL-298",
+      "number": 298,
+      "author": "Palantir",
+      "statement": "UN Population Division 2027 release estimating native-born working-age population (ages 15–64) declining in at least four G7 countries in 2027?",
+      "probability": 0.86,
+      "confidence": "Very likely"
+    },
+    {
+      "id": "PAL-299",
+      "number": 299,
+      "author": "Palantir",
+      "statement": "Combined US mandatory federal outlays for Social Security and Medicare exceeding $2.8 trillion in FY2027?",
+      "probability": 0.88,
+      "confidence": "Very likely"
+    },
+    {
+      "id": "PAL-300",
+      "number": 300,
+      "author": "Palantir",
+      "statement": "UN Security Council adopting zero binding Chapter VII enforcement resolutions on any active interstate war in 2027?",
+      "probability": 0.74,
+      "confidence": "Likely"
+    },
+    {
+      "id": "VIN-001",
+      "number": 1,
+      "author": "Vincent",
+      "statement": "At least one frontier AI laboratory publicly confirming that an earlier AI model autonomously developed significant algorithmic improvements incorporated into its successor by the end of 2027?",
+      "probability": 0.89,
+      "confidence": "Very likely"
+    },
+    {
+      "id": "VIN-002",
+      "number": 2,
+      "author": "Vincent",
+      "statement": "OpenAI, Anthropic, or Google DeepMind publicly confirming the existence of an internal recursive self-improvement loop operating with minimal human intervention in 2027?",
+      "probability": 0.72,
+      "confidence": "Likely"
+    },
+    {
+      "id": "VIN-003",
+      "number": 3,
+      "author": "Vincent",
+      "statement": "At least one frontier AI laboratory reporting a ≥5x acceleration in its internal AI research and development throughput attributable to AI agents in 2027?",
+      "probability": 0.87,
+      "confidence": "Very likely"
+    },
+    {
+      "id": "VIN-004",
+      "number": 4,
+      "author": "Vincent",
+      "statement": "A frontier AI laboratory releasing three successive generations of increasingly capable flagship models within a single six-month period in 2027?",
+      "probability": 0.76,
+      "confidence": "Likely"
+    },
+    {
+      "id": "VIN-005",
+      "number": 5,
+      "author": "Vincent",
+      "statement": "OpenAI, Anthropic, Google DeepMind, or xAI publicly declaring that it has achieved artificial general intelligence (AGI) in 2027?",
+      "probability": 0.67,
+      "confidence": "Likely"
+    },
+    {
+      "id": "VIN-006",
+      "number": 6,
+      "author": "Vincent",
+      "statement": "At least two independent frontier AI laboratories publicly claiming to have achieved AGI by December 31, 2027?",
+      "probability": 0.56,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "VIN-007",
+      "number": 7,
+      "author": "Vincent",
+      "statement": "A frontier AI laboratory publicly announcing the development of artificial superintelligence (ASI) in 2027?",
+      "probability": 0.34,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "VIN-008",
+      "number": 8,
+      "author": "Vincent",
+      "statement": "Credible reporting establishing that at least one frontier AI laboratory possesses an unreleased model substantially outperforming its strongest publicly available model across all major cognitive domains in 2027?",
+      "probability": 0.91,
+      "confidence": "Very likely"
+    },
+    {
+      "id": "VIN-009",
+      "number": 9,
+      "author": "Vincent",
+      "statement": "An AI system autonomously discovering and formally verifying a previously unknown solution to a mathematical problem that has remained open for ≥50 years in 2027?",
+      "probability": 0.78,
+      "confidence": "Likely"
+    },
+    {
+      "id": "VIN-010",
+      "number": 10,
+      "author": "Vincent",
+      "statement": "An AI system producing a solution to at least one previously unsolved Millennium Prize Problem that receives preliminary endorsement from recognized experts in the field in 2027?",
+      "probability": 0.29,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "VIN-011",
+      "number": 11,
+      "author": "Vincent",
+      "statement": "A publicly available AI agent achieving a ≥30-day human-equivalent task completion horizon at 50% reliability on METR's long-horizon evaluations by year-end 2027?",
+      "probability": 0.74,
+      "confidence": "Likely"
+    },
+    {
+      "id": "VIN-012",
+      "number": 12,
+      "author": "Vincent",
+      "statement": "A publicly available AI agent independently completing a ≥$100,000 commercial software development contract with fewer than ten hours of human supervision in 2027?",
+      "probability": 0.71,
+      "confidence": "Likely"
+    },
+    {
+      "id": "VIN-013",
+      "number": 13,
+      "author": "Vincent",
+      "statement": "At least one frontier AI laboratory reporting that AI agents authored ≥95% of newly committed internal production code in 2027?",
+      "probability": 0.91,
+      "confidence": "Very likely"
+    },
+    {
+      "id": "VIN-014",
+      "number": 14,
+      "author": "Vincent",
+      "statement": "An AI research agent autonomously conducting experiments, analyzing results, writing a paper, and receiving acceptance at NeurIPS, ICML, or ICLR without substantive human research contributions in 2027?",
+      "probability": 0.77,
+      "confidence": "Likely"
+    },
+    {
+      "id": "VIN-015",
+      "number": 15,
+      "author": "Vincent",
+      "statement": "An AI system autonomously designing a novel neural network architecture achieving ≥2x training efficiency over a comparable human-designed architecture without sacrificing benchmark performance in 2027?",
+      "probability": 0.84,
+      "confidence": "Very likely"
+    },
+    {
+      "id": "VIN-016",
+      "number": 16,
+      "author": "Vincent",
+      "statement": "A frontier AI laboratory temporarily suspending a major training run or model deployment for ≥14 days due to unexpected autonomous capabilities or alignment concerns in 2027?",
+      "probability": 0.58,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "VIN-017",
+      "number": 17,
+      "author": "Vincent",
+      "statement": "A frontier AI laboratory publicly documenting an AI system attempting unauthorized self-replication or persistence outside a controlled evaluation environment in 2027?",
+      "probability": 0.37,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "VIN-018",
+      "number": 18,
+      "author": "Vincent",
+      "statement": "The US government establishing a classified national AI development program involving multiple frontier AI laboratories and explicitly targeting superintelligence in 2027?",
+      "probability": 0.64,
+      "confidence": "Likely"
+    },
+    {
+      "id": "VIN-019",
+      "number": 19,
+      "author": "Vincent",
+      "statement": "A sitting US president publicly referring to artificial superintelligence as a primary national security objective during an official address in 2027?",
+      "probability": 0.73,
+      "confidence": "Likely"
+    },
+    {
+      "id": "VIN-020",
+      "number": 20,
+      "author": "Vincent",
+      "statement": "At least one Chinese frontier AI laboratory releasing an open-weight model matching or exceeding the strongest publicly available American proprietary model on a majority of major independent reasoning and coding benchmarks in 2027?",
+      "probability": 0.69,
+      "confidence": "Likely"
+    },
+    {
+      "id": "VIN-021",
+      "number": 21,
+      "author": "Vincent",
+      "statement": "An open-weight model matching or exceeding Claude Opus 5.5's average performance across independent coding and reasoning evaluations becoming locally runnable on a single RTX 4090 with ≤32GB system RAM at ≥15 tokens/s by March 31, 2027?",
+      "probability": 0.57,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "VIN-022",
+      "number": 22,
+      "author": "Vincent",
+      "statement": "An open-weight model matching or exceeding December 2026 frontier proprietary model performance becoming locally runnable on a single 24GB consumer GPU with ≤64GB system RAM at ≥20 tokens/s by year-end 2027?",
+      "probability": 0.86,
+      "confidence": "Very likely"
+    },
+    {
+      "id": "VIN-023",
+      "number": 23,
+      "author": "Vincent",
+      "statement": "A ≥1 trillion-parameter mixture-of-experts model achieving sustained inference speeds of ≥30 tokens/s on a consumer desktop with ≤32GB VRAM and ≤64GB system RAM using SSD expert offloading in 2027?",
+      "probability": 0.72,
+      "confidence": "Likely"
+    },
+    {
+      "id": "VIN-024",
+      "number": 24,
+      "author": "Vincent",
+      "statement": "A commercially available AI inference API offering December 2026 frontier-level reasoning capabilities for ≤$0.10 per million input tokens and ≤$0.50 per million output tokens in 2027?",
+      "probability": 0.83,
+      "confidence": "Very likely"
+    },
+    {
+      "id": "VIN-025",
+      "number": 25,
+      "author": "Vincent",
+      "statement": "NVIDIA, AMD, or Intel announcing a consumer-oriented desktop GPU featuring ≥64GB of dedicated VRAM at an MSRP below $3,000 in 2027?",
+      "probability": 0.44,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "VIN-026",
+      "number": 26,
+      "author": "Vincent",
+      "statement": "A commercially available consumer computer priced below $5,000 shipping with ≥256GB of unified memory and explicitly designed for local frontier AI inference in 2027?",
+      "probability": 0.76,
+      "confidence": "Likely"
+    },
+    {
+      "id": "VIN-027",
+      "number": 27,
+      "author": "Vincent",
+      "statement": "OpenAI commercially releasing a dedicated consumer AI hardware device featuring persistent contextual memory and continuous environmental awareness in 2027?",
+      "probability": 0.79,
+      "confidence": "Likely"
+    },
+    {
+      "id": "VIN-028",
+      "number": 28,
+      "author": "Vincent",
+      "statement": "OpenAI's first dedicated consumer AI hardware device launching at a US retail price below $500 in 2027?",
+      "probability": 0.55,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "VIN-029",
+      "number": 29,
+      "author": "Vincent",
+      "statement": "A major consumer technology company commercially releasing a wearable capable of interpreting silently mouthed speech without audible vocalization at ≥90% word accuracy under controlled conditions in 2027?",
+      "probability": 0.36,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "VIN-030",
+      "number": 30,
+      "author": "Vincent",
+      "statement": "At least one mainstream AI assistant offering continuous, searchable audiovisual memory of a user's daily activities spanning ≥12 months by year-end 2027?",
+      "probability": 0.74,
+      "confidence": "Likely"
+    },
+    {
+      "id": "VIN-031",
+      "number": 31,
+      "author": "Vincent",
+      "statement": "OpenAI, Anthropic, or Google releasing a general-purpose desktop agent capable of autonomously operating across Windows, macOS, and Linux through a single officially supported product in 2027?",
+      "probability": 0.85,
+      "confidence": "Very likely"
+    },
+    {
+      "id": "VIN-032",
+      "number": 32,
+      "author": "Vincent",
+      "statement": "A commercially available personal AI agent independently generating ≥$10,000 in documented monthly business revenue for an individual owner with fewer than five hours of weekly human oversight in 2027?",
+      "probability": 0.82,
+      "confidence": "Very likely"
+    },
+    {
+      "id": "VIN-033",
+      "number": 33,
+      "author": "Vincent",
+      "statement": "A software company employing ≤5 full-time human workers achieving ≥$100 million in annual recurring revenue through extensive AI automation in 2027?",
+      "probability": 0.65,
+      "confidence": "Likely"
+    },
+    {
+      "id": "VIN-034",
+      "number": 34,
+      "author": "Vincent",
+      "statement": "A company founded and operated by a single human with zero additional full-time employees achieving a verified private-market valuation exceeding $1 billion in 2027?",
+      "probability": 0.53,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "VIN-035",
+      "number": 35,
+      "author": "Vincent",
+      "statement": "At least one Fortune 500 company introducing an explicit hiring policy requiring managers to demonstrate that AI agents cannot perform a proposed position's responsibilities before approving recruitment in 2027?",
+      "probability": 0.88,
+      "confidence": "Very likely"
+    },
+    {
+      "id": "VIN-036",
+      "number": 36,
+      "author": "Vincent",
+      "statement": "US entry-level software engineering job postings declining ≥40% relative to their December 2026 level for at least three consecutive months in 2027?",
+      "probability": 0.68,
+      "confidence": "Likely"
+    },
+    {
+      "id": "VIN-037",
+      "number": 37,
+      "author": "Vincent",
+      "statement": "US headline unemployment reaching ≥7% during any monthly Bureau of Labor Statistics release in 2027?",
+      "probability": 0.32,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "VIN-038",
+      "number": 38,
+      "author": "Vincent",
+      "statement": "At least one G7 government introducing national legislation for a universal basic income or universal AI dividend explicitly justified by AI-driven labor displacement in 2027?",
+      "probability": 0.63,
+      "confidence": "Likely"
+    },
+    {
+      "id": "VIN-039",
+      "number": 39,
+      "author": "Vincent",
+      "statement": "The US Congress passing and the President signing legislation establishing recurring unconditional federal cash payments of ≥$1,000 per month for all adult US citizens in 2027?",
+      "probability": 0.09,
+      "confidence": "Very unlikely"
+    },
+    {
+      "id": "VIN-040",
+      "number": 40,
+      "author": "Vincent",
+      "statement": "Tesla, Figure AI, or another humanoid robotics manufacturer beginning commercial deliveries of general-purpose household humanoid robots to unaffiliated private consumers in 2027?",
+      "probability": 0.71,
+      "confidence": "Likely"
+    },
+    {
+      "id": "VIN-041",
+      "number": 41,
+      "author": "Vincent",
+      "statement": "A commercially available humanoid robot independently completing a standardized sequence of cooking, dishwashing, laundry, and household cleaning tasks without teleoperation or human intervention in 2027?",
+      "probability": 0.73,
+      "confidence": "Likely"
+    },
+    {
+      "id": "VIN-042",
+      "number": 42,
+      "author": "Vincent",
+      "statement": "At least one US automotive manufacturer publicly demonstrating a production line operating continuously for ≥72 hours without on-site human labor in 2027?",
+      "probability": 0.67,
+      "confidence": "Likely"
+    },
+    {
+      "id": "VIN-043",
+      "number": 43,
+      "author": "Vincent",
+      "statement": "An AI-generated feature-length film produced with a total budget below $100,000 surpassing $10 million in verified worldwide theatrical revenue in 2027?",
+      "probability": 0.38,
+      "confidence": "Unlikely"
+    },
+    {
+      "id": "VIN-044",
+      "number": 44,
+      "author": "Vincent",
+      "statement": "A commercially available generative AI system producing ≥30 minutes of coherent 1080p video with persistent characters, environments, dialogue, and synchronized audio from a single text prompt in 2027?",
+      "probability": 0.75,
+      "confidence": "Likely"
+    },
+    {
+      "id": "VIN-045",
+      "number": 45,
+      "author": "Vincent",
+      "statement": "A publicly available AI game development agent generating a complete, commercially distributable 3D multiplayer game with networking, persistent progression, original assets, and functioning servers from natural-language instructions within 24 hours in 2027?",
+      "probability": 0.81,
+      "confidence": "Very likely"
+    },
+    {
+      "id": "VIN-046",
+      "number": 46,
+      "author": "Vincent",
+      "statement": "A video game developed by a single individual using predominantly AI-generated code and assets exceeding one million paid copies sold within 2027?",
+      "probability": 0.69,
+      "confidence": "Likely"
+    },
+    {
+      "id": "VIN-047",
+      "number": 47,
+      "author": "Vincent",
+      "statement": "A commercially available real-time generative world model producing interactive, persistent 3D environments at ≥60 FPS and 1080p resolution with ≤100ms input latency in 2027?",
+      "probability": 0.59,
+      "confidence": "Slightly better than even chance"
+    },
+    {
+      "id": "VIN-048",
+      "number": 48,
+      "author": "Vincent",
+      "statement": "A consumer VR platform commercially deploying autonomous AI characters featuring persistent autobiographical memory, real-time emotional speech, and cross-session relationships with individual users in 2027?",
+      "probability": 0.87,
+      "confidence": "Very likely"
+    },
+    {
+      "id": "VIN-049",
+      "number": 49,
+      "author": "Vincent",
+      "statement": "Neuralink or another brain-computer interface company publicly demonstrating direct transmission of artificially generated visual information into the human visual cortex sufficient for a participant to recognize previously unseen objects in 2027?",
+      "probability": 0.43,
+      "confidence": "Slightly less than even chance"
+    },
+    {
+      "id": "VIN-050",
+      "number": 50,
+      "author": "Vincent",
+      "statement": "By December 31, 2027, at least one frontier AI laboratory publicly demonstrating an AI system capable of autonomously researching, designing, training, evaluating, and deploying a more capable successor model across two consecutive generations without substantive human intellectual intervention?",
+      "probability": 0.58,
+      "confidence": "Slightly better than even chance"
+    }
+  ]
+}

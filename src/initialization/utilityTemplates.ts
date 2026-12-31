@@ -112,7 +112,7 @@ export const UTILITY_TEMPLATES: InitTemplate[] = [
         [
           `${ctx.emoji.p('assistant')}Talk with EPOCH, The Next Epoch’s synthetic intelligence (SI). **Mention @EPOCH** or **reply to one of its messages** to ask something; start a thread to keep a longer conversation together.`,
           `**Topics**\nScientific research · synthetic intelligence and superintelligence · transhumanism and radical longevity · neuroscience and brain-computer interfaces · robotics · space exploration · philosophy · programming and open source · virtual reality · future technologies · questions about the community.`,
-          `**Commands**\n${list(cmd(ctx, 'ask'), cmd(ctx, 'explain'), cmd(ctx, 'summarize'), cmd(ctx, 'debate'), cmd(ctx, 'forecast'))}\n${list(cmd(ctx, 'research search'), cmd(ctx, 'research query'), cmd(ctx, 'research sources'), cmd(ctx, 'epoch help'))}`,
+          `**Commands**\n${list(cmd(ctx, 'ask'), cmd(ctx, 'explain'), cmd(ctx, 'summarize'), cmd(ctx, 'debate'), cmd(ctx, 'forecast ask'))}\n${list(cmd(ctx, 'research search'), cmd(ctx, 'research query'), cmd(ctx, 'research sources'), cmd(ctx, 'epoch help'))}`,
           `**How EPOCH labels claims**\n${bullets([
             '**Established evidence** — well replicated, broad consensus',
             '**Peer-reviewed research** — published after review, not necessarily replicated',
